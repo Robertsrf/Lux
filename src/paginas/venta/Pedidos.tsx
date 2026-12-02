@@ -22,6 +22,8 @@ import type { LineaConOferta } from '../../lib/ofertas';
 import { codigoDeLineas, codigoRotoDe, textoDeCodigo, useCodigosDePedidos } from '../../hooks/useCodigosDePedidos';
 import type { CodigoDeCobro, CodigoRoto } from '../../hooks/useCodigosDePedidos';
 import '../../estilos/codigo.css';
+import { AgregarPieza, ElegirPiezaNueva } from './EditarPieza';
+import type { PiezaNueva } from './EditarPieza';
 import { useTasa } from '../../hooks/useTasa';
 import { useSesion } from '../../hooks/useSesion';
 import { useFotosGrandes } from '../../hooks/useFotosGrandes';
@@ -535,8 +537,10 @@ function textoCodigoRoto(c: CodigoRoto): string {
  * como "Devolución", hoy) o queda a su favor en el pedido. Sin dinero de
  * por medio, lo hacen las dos caras.
  */
-function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmin, alCerrar, alTerminar }: {
+function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmin, cambiar = false, alCerrar, alTerminar }: {
   pedido: LineaPedido;
+  /** Cambiar por otra (#78): entra la nueva y sale esta, en una operación. */
+  cambiar?: boolean;
   /** Todas las lineas del pedido, para saber que pasa con su codigo. */
   lineas: LineaPedido[];
   codigo: CodigoDeCobro | null;
@@ -555,6 +559,7 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
   const [monto, setMonto] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nueva, setNueva] = useState<PiezaNueva | null>(null);
 
   const nombre = nombreConVariante(item.nombre, item.variante);
   const total = Number(pedido.total_usd ?? 0);
@@ -567,7 +572,8 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
     })),
     item.modelo_id,
   );
-  const totalNuevo = Math.max(0, restarCifras(total, totalDeLineas([{ precio, cantidad }])) + (efecto?.sube ?? 0));
+  const totalNuevo = Math.max(0, restarCifras(total, totalDeLineas([{ precio, cantidad }])) + (efecto?.sube ?? 0)
+    + (cambiar && nueva ? totalDeLineas([{ precio: nueva.usd, cantidad }]) : 0));
   const verificado = Number(pedido.verificado_bcv ?? 0);
   const pagado = Number(pedido.pagado_bcv ?? 0);
   // Con pagos reportados sin revisar que pasarían del total nuevo, la base
@@ -583,33 +589,55 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
   const sobraEnSuMoneda = tasa
     ? (enDolares ? centavoArriba(binanceDesdeBs(bsDeBcv(sobra, tasa.tasa_bcv), tasa.tasa_venta) ?? 0) : bsDeBcv(sobra, tasa.tasa_bcv))
     : null;
-  const quitaTodas = Number(pedido.piezas_total ?? 0) - cantidad <= 0;
-  const listo = motivo.trim() !== '' && !quitaTodas && !sinRevisarSobra
+  // Al cambiar, la nueva entra antes de que salga esta: se puede cambiar hasta la única.
+  const quitaTodas = !cambiar && Number(pedido.piezas_total ?? 0) - cantidad <= 0;
+  const faltaNueva = cambiar && (nueva === null || nueva.libre < cantidad);
+  const listo = motivo.trim() !== '' && !quitaTodas && !sinRevisarSobra && !faltaNueva
     && (!haySobra || (esAdmin && devolver !== null && (!devolver || (valor > 0 && devuelve !== null && devuelve.bcv <= sobra + 0.01))));
 
   async function quitar() {
     setTrabajando(true);
     setError(null);
-    const { data, error: err } = await supabase.rpc('quitar_de_pedido', {
-      p_reserva_id: pedido.reserva_id,
-      p_modelo_id: item.modelo_id,
-      p_cantidad: cantidad,
+    const dinero = {
       p_motivo: motivo.trim(),
       p_devolver: haySobra ? devolver : null,
       p_metodo: haySobra && devolver ? metodo : null,
       p_monto: haySobra && devolver ? valor : null,
-    });
+    };
+    const { data, error: err } = cambiar && nueva
+      ? await supabase.rpc('cambiar_en_pedido', {
+        p_reserva_id: pedido.reserva_id, p_quitar_modelo: item.modelo_id, p_quitar_cantidad: cantidad,
+        p_agregar_modelo: nueva.modelo_id, p_agregar_cantidad: cantidad, ...dinero,
+      })
+      : await supabase.rpc('quitar_de_pedido', {
+        p_reserva_id: pedido.reserva_id, p_modelo_id: item.modelo_id, p_cantidad: cantidad, ...dinero,
+      });
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     const roto = codigoRotoDe(data);
-    alTerminar(`${cantidad === 1 ? 'Quitada' : `Quitadas ${cantidad}`} del pedido: ${nombre}. Ya está libre para la venta.`
+    alTerminar((cambiar && nueva
+      ? `Cambiada en el pedido: ${nombre} por ${nueva.nombre}. La que salió ya está libre para la venta.`
+      : `${cantidad === 1 ? 'Quitada' : `Quitadas ${cantidad}`} del pedido: ${nombre}. Ya está libre para la venta.`)
       + (haySobra ? (devolver ? ' La devolución quedó en la caja como salida de hoy.' : ' Lo que sobraba queda a su favor en el pedido.') : '')
       + (roto ? textoCodigoRoto(roto) : ''));
   }
 
   return (
     <div className="panel quitar-pieza">
-      <span className="panel__titulo">Quitar del pedido: {nombre}</span>
+      <span className="panel__titulo">{cambiar ? 'Cambiar en el pedido' : 'Quitar del pedido'}: {nombre}</span>
+      {cambiar ? (
+        <ElegirPiezaNueva
+          destino={{ tipo: 'pedido', id: pedido.reserva_id, tasaBcv: tasa?.tasa_bcv ?? null }}
+          clienteId={pedido.cliente_id ?? null}
+          excluir={item.modelo_id}
+          elegida={nueva}
+          alElegir={setNueva}
+          idBase={`cp-${pedido.reserva_id}`}
+        />
+      ) : null}
+      {cambiar && nueva && nueva.libre < cantidad ? (
+        <p className="campo__error" role="alert">De la nueva quedan {nueva.libre} libres: cambia menos.</p>
+      ) : null}
       <div className="fila">
         {tieneEnPedido > 1 ? (
           <div className="campo">
@@ -623,7 +651,7 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
           <label htmlFor={`qp-motivo-${pedido.reserva_id}`}>Por qué</label>
           <input
             id={`qp-motivo-${pedido.reserva_id}`} autoComplete="off" value={motivo} maxLength={200}
-            placeholder="La devolvió, cambió de idea…" onChange={(e) => setMotivo(e.target.value)}
+            placeholder={cambiar ? 'Nos equivocamos de pieza…' : 'La devolvió, cambió de idea…'} onChange={(e) => setMotivo(e.target.value)}
           />
         </div>
       </div>
@@ -687,11 +715,11 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
 
       {error ? <p className="campo__error" role="alert">{error}</p> : null}
       <div className="acciones">
-        <button type="button" className="boton boton--peligro" disabled={trabajando || !listo} onClick={() => void quitar()}>
-          {trabajando ? 'Guardando' : 'Quitar del pedido'}
+        <button type="button" className={cambiar ? 'boton' : 'boton boton--peligro'} disabled={trabajando || !listo} onClick={() => void quitar()}>
+          {trabajando ? 'Guardando' : cambiar ? 'Cambiar en el pedido' : 'Quitar del pedido'}
         </button>
         <button type="button" className="boton boton--secundario" disabled={trabajando} onClick={alCerrar}>
-          No quitar
+          {cambiar ? 'No cambiar' : 'No quitar'}
         </button>
       </div>
     </div>
@@ -719,7 +747,14 @@ function ArmadosDelPedido({ armados }: { armados: ArmadoPedido[] }) {
   );
 }
 
-/** Lo que se le ha quitado a un pedido: qué, quién, cuándo, por qué y qué pasó con el dinero. */
+/** "Se quitó", "Se quitaron 2", "Se agregó", "Se agregaron 2" (#78: también se agregan). */
+function textoDelCambio(antes: number, despues: number): string {
+  const n = Math.abs(antes - despues);
+  if (despues > antes) return n === 1 ? 'Se agregó' : `Se agregaron ${n}`;
+  return n === 1 ? 'Se quitó' : `Se quitaron ${n}`;
+}
+
+/** Lo que se le ha quitado o agregado a un pedido: qué, quién, cuándo, por qué y qué pasó con el dinero. */
 function CambiosDelPedido({ cambios }: { cambios: PedidoCambio[] }) {
   if (cambios.length === 0) return null;
   return (
@@ -728,7 +763,7 @@ function CambiosDelPedido({ cambios }: { cambios: PedidoCambio[] }) {
       <ul className="cambios-pedido">
         {cambios.map((x) => (
           <li key={x.id}>
-            Se {x.antes - x.despues === 1 ? 'quitó' : `quitaron ${x.antes - x.despues}`} {nombreConVariante(x.nombre, x.variante)}
+            {textoDelCambio(x.antes, x.despues)} {nombreConVariante(x.nombre, x.variante)}
             {' '}· {formatearBcv(Number(x.total_antes))} → {formatearBcv(Number(x.total_despues))}
             {x.dinero === 'devuelto' ? ` · se le devolvieron ${formatearBs(Number(x.devuelto_bs))}` : ''}
             {x.dinero === 'a_favor' ? ' · lo que sobraba quedó a su favor' : ''}
@@ -751,8 +786,10 @@ function CambiosDelPedido({ cambios }: { cambios: PedidoCambio[] }) {
  * partes y lo ya pagado pasa del total nuevo, el administrador decide si se
  * le devuelve (sale de la caja como "Devolución", hoy) o se queda.
  */
-function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVenta, abonos, tasa, esAdmin, alCerrar, alTerminar }: {
+function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVenta, abonos, tasa, esAdmin, cambiar = false, alCerrar, alTerminar }: {
   venta: LineaPorVerificar;
+  /** Cambiar por otra (#78): entra la nueva (a la tasa de la venta) y sale esta. */
+  cambiar?: boolean;
   /** Todas las lineas de la venta, para saber que pasa con su codigo. */
   lineas: LineaPorVerificar[];
   codigo: CodigoDeCobro | null;
@@ -773,6 +810,7 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
   const [monto, setMonto] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nueva, setNueva] = useState<PiezaNueva | null>(null);
 
   const nombre = nombreConVariante(item.nombre, item.variante);
   const totalBs = Number(venta.total_bs ?? 0);
@@ -783,7 +821,8 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
     })),
     item.modelo_id,
   );
-  const totalNuevoBs = Math.max(0, restarCifras(totalBs, totalDeLineas([{ precio: Number(item.precio_unitario_bs), cantidad }])) + (efecto?.sube ?? 0));
+  const totalNuevoBs = Math.max(0, restarCifras(totalBs, totalDeLineas([{ precio: Number(item.precio_unitario_bs), cantidad }])) + (efecto?.sube ?? 0)
+    + (cambiar && nueva ? totalDeLineas([{ precio: nueva.bs, cantidad }]) : 0));
   // La tasa BCV de la venta, de sus propios totales: la deuda se mide con
   // la de ese día, como la mide la base.
   const tasaVenta = venta.total_bcv ? totalBs / Number(venta.total_bcv) : null;
@@ -801,35 +840,56 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
   const sobraEnSuMoneda = tasa
     ? (enDolares ? centavoArriba(binanceDesdeBs(bsDeBcv(sobra, tasa.tasa_bcv), tasa.tasa_venta) ?? 0) : bsDeBcv(sobra, tasa.tasa_bcv))
     : null;
-  const quitaTodas = piezasEnVenta - cantidad <= 0;
-  const listo = motivo.trim() !== '' && !quitaTodas && !sinRevisarSobra
+  const quitaTodas = !cambiar && piezasEnVenta - cantidad <= 0;
+  const faltaNueva = cambiar && (nueva === null || nueva.libre < cantidad);
+  const listo = motivo.trim() !== '' && !quitaTodas && !sinRevisarSobra && !faltaNueva
     && (!haySobra || (esAdmin && devolver !== null && (!devolver || (valor > 0 && devuelve !== null && devuelve.bcv <= sobra + 0.01))));
 
   async function quitar() {
     setTrabajando(true);
     setError(null);
-    const { data, error: err } = await supabase.rpc('quitar_de_venta', {
-      p_venta_id: venta.venta_id,
-      p_modelo_id: item.modelo_id,
-      p_cantidad: cantidad,
+    const dinero = {
       p_motivo: motivo.trim(),
       p_devolver: haySobra ? devolver : null,
       p_metodo: haySobra && devolver ? metodo : null,
       p_monto: haySobra && devolver ? valor : null,
-    });
+    };
+    const { data, error: err } = cambiar && nueva
+      ? await supabase.rpc('cambiar_en_venta', {
+        p_venta_id: venta.venta_id, p_quitar_modelo: item.modelo_id, p_quitar_cantidad: cantidad,
+        p_agregar_modelo: nueva.modelo_id, p_ubicacion_id: nueva.ubicacion_id, p_agregar_cantidad: cantidad, ...dinero,
+      })
+      : await supabase.rpc('quitar_de_venta', {
+        p_venta_id: venta.venta_id, p_modelo_id: item.modelo_id, p_cantidad: cantidad, ...dinero,
+      });
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     const roto = codigoRotoDe(data);
-    // La venta queda en lo que dice la base cuando se rompio un codigo.
-    const queda = roto ? roto.total_despues : totalNuevoBs;
-    alTerminar(`${cantidad === 1 ? 'Quitada' : `Quitadas ${cantidad}`} de la venta ${venta.venta_id}: ${nombre}. Volvió a su ubicación y la venta queda en ${formatearBs(queda)}.`
+    // La venta queda en lo que dice la base.
+    const queda = roto ? roto.total_despues : Number((data as { total_bs?: number } | null)?.total_bs ?? totalNuevoBs);
+    alTerminar((cambiar && nueva
+      ? `Cambiada en la venta ${venta.venta_id}: ${nombre} por ${nueva.nombre}. La que salió volvió a su ubicación y la venta queda en ${formatearBs(queda)}.`
+      : `${cantidad === 1 ? 'Quitada' : `Quitadas ${cantidad}`} de la venta ${venta.venta_id}: ${nombre}. Volvió a su ubicación y la venta queda en ${formatearBs(queda)}.`)
       + (haySobra ? (devolver ? ' La devolución quedó en la caja como salida de hoy.' : ' Lo que sobraba se queda.') : '')
       + (roto ? textoCodigoRoto(roto) : ''));
   }
 
   return (
     <div className="panel quitar-pieza">
-      <span className="panel__titulo">Quitar de la venta: {nombre}</span>
+      <span className="panel__titulo">{cambiar ? 'Cambiar en la venta' : 'Quitar de la venta'}: {nombre}</span>
+      {cambiar ? (
+        <ElegirPiezaNueva
+          destino={{ tipo: 'venta', id: venta.venta_id, tasaBcv: tasaVenta }}
+          clienteId={venta.cliente_id ?? null}
+          excluir={item.modelo_id}
+          elegida={nueva}
+          alElegir={setNueva}
+          idBase={`cv-${venta.venta_id}`}
+        />
+      ) : null}
+      {cambiar && nueva && nueva.libre < cantidad ? (
+        <p className="campo__error" role="alert">De la nueva quedan {nueva.libre} libres ahí: cambia menos.</p>
+      ) : null}
       <div className="fila">
         {tieneEnVenta > 1 ? (
           <div className="campo">
@@ -843,7 +903,7 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
           <label htmlFor={`qv-motivo-${venta.venta_id}`}>Por qué</label>
           <input
             id={`qv-motivo-${venta.venta_id}`} autoComplete="off" value={motivo} maxLength={200}
-            placeholder="La devolvió, no le quedó…" onChange={(e) => setMotivo(e.target.value)}
+            placeholder={cambiar ? 'Nos equivocamos de pieza…' : 'La devolvió, no le quedó…'} onChange={(e) => setMotivo(e.target.value)}
           />
         </div>
       </div>
@@ -906,11 +966,11 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
 
       {error ? <p className="campo__error" role="alert">{error}</p> : null}
       <div className="acciones">
-        <button type="button" className="boton boton--peligro" disabled={trabajando || !listo} onClick={() => void quitar()}>
-          {trabajando ? 'Guardando' : 'Quitar de la venta'}
+        <button type="button" className={cambiar ? 'boton' : 'boton boton--peligro'} disabled={trabajando || !listo} onClick={() => void quitar()}>
+          {trabajando ? 'Guardando' : cambiar ? 'Cambiar en la venta' : 'Quitar de la venta'}
         </button>
         <button type="button" className="boton boton--secundario" disabled={trabajando} onClick={alCerrar}>
-          No quitar
+          {cambiar ? 'No cambiar' : 'No quitar'}
         </button>
       </div>
     </div>
@@ -926,7 +986,7 @@ function CambiosDeLaVenta({ cambios }: { cambios: VentaCambio[] }) {
       <ul className="cambios-pedido">
         {cambios.map((x) => (
           <li key={x.id}>
-            Se {x.antes - x.despues === 1 ? 'quitó' : `quitaron ${x.antes - x.despues}`} {nombreConVariante(x.nombre, x.variante)}
+            {textoDelCambio(x.antes, x.despues)} {nombreConVariante(x.nombre, x.variante)}
             {' '}· {formatearBs(Number(x.total_antes_bs))} → {formatearBs(Number(x.total_despues_bs))}
             {x.dinero === 'devuelto' ? ` · se le devolvieron ${formatearBs(Number(x.devuelto_bs))}` : ''}
             {x.dinero === 'se_queda' ? ' · lo que sobraba se quedó' : ''}
@@ -964,8 +1024,10 @@ function PedidoDeTienda({ cabecera: c, items, codigo, abonos, cambios, armados, 
 }) {
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // La pieza que se está quitando del pedido, si hay una.
+  // La pieza que se está quitando (o cambiando) del pedido, si hay una.
   const [quitando, setQuitando] = useState<FilaPieza | null>(null);
+  const [cambiando, setCambiando] = useState(false);
+  const [agregando, setAgregando] = useState(false);
   const nombre = [c.cliente_nombre, c.cliente_apellido].filter(Boolean).join(' ') || 'Sin nombre';
   const total = Number(c.total_usd ?? 0);
   const falta = Number(c.falta_bcv ?? 0);
@@ -1128,24 +1190,57 @@ function PedidoDeTienda({ cabecera: c, items, codigo, abonos, cambios, armados, 
           sku: i.sku + (i.variantes_nota ? ` · ${i.variantes_nota}` : ''), donde: i.ubicacion, cantidad: i.cantidad,
           precio: i.precio_linea_usd,
         }))}
-        // Quitar una pieza: solo de un pedido abierto con precio por pieza, y
-        // si el pedido tiene más de una (la última se cancela).
-        accion={c.con_precio && abierto && Number(c.piezas_total ?? 0) > 1 ? (fila) => (
-          <button
-            type="button"
-            className="boton boton--secundario boton--pequeno"
-            disabled={trabajando}
-            onClick={() => setQuitando(fila)}
-            aria-label={`Quitar del pedido ${nombreConVariante(fila.nombre, fila.variante)}`}
-          >
-            Quitar
-          </button>
+        // Cambiar y quitar: solo de un pedido abierto con precio por pieza.
+        // Quitar, si el pedido tiene más de una (la última se cancela);
+        // cambiar, siempre: la nueva entra antes de que salga esta (#78).
+        accion={c.con_precio && abierto ? (fila) => (
+          <>
+            <button
+              type="button"
+              className="boton boton--secundario boton--pequeno"
+              disabled={trabajando}
+              onClick={() => { setAgregando(false); setCambiando(true); setQuitando(fila); }}
+              aria-label={`Cambiar en el pedido ${nombreConVariante(fila.nombre, fila.variante)}`}
+            >
+              Cambiar
+            </button>
+            {Number(c.piezas_total ?? 0) > 1 ? (
+              <button
+                type="button"
+                className="boton boton--secundario boton--pequeno"
+                disabled={trabajando}
+                onClick={() => { setAgregando(false); setCambiando(false); setQuitando(fila); }}
+                aria-label={`Quitar del pedido ${nombreConVariante(fila.nombre, fila.variante)}`}
+              >
+                Quitar
+              </button>
+            ) : null}
+          </>
         ) : undefined}
       />
 
+      {c.con_precio && abierto && !quitando && !agregando ? (
+        <div className="acciones acciones--sueltas">
+          <button type="button" className="boton boton--secundario boton--pequeno" disabled={trabajando} onClick={() => setAgregando(true)}>
+            Agregar una pieza
+          </button>
+        </div>
+      ) : null}
+
+      {agregando ? (
+        <AgregarPieza
+          destino={{ tipo: 'pedido', id: c.reserva_id, tasaBcv: tasa?.tasa_bcv ?? null }}
+          clienteId={c.cliente_id ?? null}
+          totalAntes={total}
+          alCerrar={() => setAgregando(false)}
+          alTerminar={(m) => { setAgregando(false); alTerminar(m); }}
+        />
+      ) : null}
+
       {quitando ? (
         <QuitarPieza
-          key={quitando.modelo_id}
+          key={`${quitando.modelo_id}-${cambiando ? 'c' : 'q'}`}
+          cambiar={cambiando}
           pedido={c}
           lineas={items}
           codigo={codigo}
@@ -1339,6 +1434,8 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
   const [error, setError] = useState<string | null>(null);
   // La pieza que se está quitando de la venta, si hay una.
   const [quitando, setQuitando] = useState<LineaPorVerificar | null>(null);
+  const [cambiando, setCambiando] = useState(false);
+  const [agregando, setAgregando] = useState(false);
   // Una venta cobrada completa que en realidad se paga por partes: el
   // formulario se abre con un botón, porque casi todas sí se pagaron enteras.
   const [abonando, setAbonando] = useState(false);
@@ -1355,11 +1452,13 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
   const conPagoQueLlego = abonos.some((a) => !a.anulado_en && a.verificado_en);
   // Quitar es para cuando se lleva menos de lo que se cobró. La última
   // pieza no se quita: eso es anular la venta, que ya tiene su botón.
-  // A crédito (#71): la clienta se llevó las piezas. Quitar y anular las
-  // darían por vueltas a la vitrina: solo el administrador, cuando las trae.
+  // A crédito (#71): la clienta se llevó las piezas. Desde el #78 la
+  // vendedora también la corrige ("por si nos equivocamos"); anularla
+  // entera sigue siendo del administrador.
   const aCredito = Boolean(cabecera.credito_vence);
   const vencida = aCredito && falta > 0 && (cabecera.credito_vence ?? '') < fechaVenezuelaMas(0);
-  const sePuedeQuitar = piezas > 1 && (!aCredito || esAdmin);
+  const sePuedeQuitar = piezas > 1;
+  const tasaDeLaVenta = cabecera.total_bcv ? Number(cabecera.total_bs ?? 0) / Number(cabecera.total_bcv) : null;
 
   async function verificar() {
     setTrabajando(true);
@@ -1452,19 +1551,28 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
                   <td>
                     <div className="celda-nombre">{nombreConVariante(i.nombre, i.variante)}</div>
                     <div className="celda-nota">{i.sku}</div>
-                    {sePuedeQuitar ? (
-                      <div className="celda-accion">
+                    <div className="celda-accion">
                       <button
                         type="button"
                         className="boton boton--secundario boton--pequeno"
                         disabled={trabajando}
-                        aria-label={`Quitar de la venta ${nombreConVariante(i.nombre, i.variante)}`}
-                        onClick={() => setQuitando(i)}
+                        aria-label={`Cambiar en la venta ${nombreConVariante(i.nombre, i.variante)}`}
+                        onClick={() => { setAgregando(false); setCambiando(true); setQuitando(i); }}
                       >
-                        Quitar
+                        Cambiar
                       </button>
-                      </div>
-                    ) : null}
+                      {sePuedeQuitar ? (
+                        <button
+                          type="button"
+                          className="boton boton--secundario boton--pequeno"
+                          disabled={trabajando}
+                          aria-label={`Quitar de la venta ${nombreConVariante(i.nombre, i.variante)}`}
+                          onClick={() => { setAgregando(false); setCambiando(false); setQuitando(i); }}
+                        >
+                          Quitar
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="util">{i.ubicacion ?? '—'}</td>
                   <td className="num">{i.cantidad}</td>
@@ -1488,9 +1596,28 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
         </table>
       </div>
 
+      {!quitando && !agregando ? (
+        <div className="acciones acciones--sueltas">
+          <button type="button" className="boton boton--secundario boton--pequeno" disabled={trabajando} onClick={() => setAgregando(true)}>
+            Agregar una pieza
+          </button>
+        </div>
+      ) : null}
+
+      {agregando ? (
+        <AgregarPieza
+          destino={{ tipo: 'venta', id: cabecera.venta_id, tasaBcv: tasaDeLaVenta }}
+          clienteId={cabecera.cliente_id ?? null}
+          totalAntes={Number(cabecera.total_bs ?? 0)}
+          alCerrar={() => setAgregando(false)}
+          alTerminar={(m) => { setAgregando(false); alTerminar(m); }}
+        />
+      ) : null}
+
       {quitando ? (
         <QuitarDeVenta
-          key={quitando.modelo_id}
+          key={`${quitando.modelo_id}-${cambiando ? 'c' : 'q'}`}
+          cambiar={cambiando}
           venta={cabecera}
           lineas={items}
           codigo={codigo}

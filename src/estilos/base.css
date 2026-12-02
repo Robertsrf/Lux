@@ -4104,3 +4104,30 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
   .tambien-estas { bottom: calc(var(--e-3) + 92px + 72px + var(--e-2) + env(safe-area-inset-bottom, 0px)); }
   .tambien-estas__lista { grid-template-columns: 1fr; }
 }
+
+/* --- Agregar y cambiar piezas de un pedido o una venta (#78) ----------- */
+
+.celda-accion { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.pieza-nueva { margin: var(--e-3) 0; }
+.pieza-nueva__lista { list-style: none; margin: var(--e-2) 0 0; padding: 0; display: grid; gap: var(--e-2); }
+.pieza-nueva__opcion {
+  width: 100%; min-height: var(--objetivo-tactil);
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nombre precio" "quedan precio";
+  align-items: center; column-gap: var(--e-3);
+  padding: var(--e-2) var(--e-3); text-align: left; cursor: pointer;
+  background: var(--superficie); color: var(--texto); font: inherit;
+  border: 1px solid var(--linea); border-radius: var(--radio);
+  transition: border-color var(--rapido), background var(--rapido);
+}
+.pieza-nueva__opcion .celda-nombre { grid-area: nombre; }
+.pieza-nueva__opcion .campo__pista { grid-area: quedan; margin: 0; }
+.pieza-nueva__opcion:hover { border-color: var(--salvia); background: var(--verde-suave); }
+.pieza-nueva__opcion:focus-visible { outline: none; box-shadow: var(--anillo-foco); }
+.pieza-nueva__precio {
+  grid-area: precio; font-family: var(--fuente-display); font-size: var(--t-16);
+  font-variant-numeric: tabular-nums; color: var(--texto-fuerte);
+}
+.pieza-nueva--elegida {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); flex-wrap: wrap;
+  padding: var(--e-3); background: var(--superficie); border-radius: var(--radio);
+}
