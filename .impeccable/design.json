@@ -381,6 +381,14 @@
       "css": ".ds-carrito { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 24px; background: #1F4045; color: #EDE5D3; border-radius: 999px; box-shadow: 0 4px 8px rgba(31,64,69,.08), 0 16px 40px rgba(31,64,69,.10); } .ds-carrito-piezas { font-family: 'Jost', system-ui, sans-serif; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(237,229,211,.72); } .ds-carrito-tramo { color: #D0AE8A; } .ds-carrito-total { font-family: 'Fraunces', Georgia, serif; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; } .ds-carrito-btn { min-height: 52px; padding: 0 24px; font-family: 'Jost', system-ui, sans-serif; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: #14292C; background: #D0AE8A; border: 1px solid #D0AE8A; border-radius: 999px; cursor: pointer; transition: background 150ms cubic-bezier(.22,1,.36,1); } .ds-carrito-btn:hover { background: #EDE5D3; border-color: #EDE5D3; }"
     },
     {
+      "name": "¿Te interesan también estas?",
+      "kind": "custom",
+      "refersTo": "suggestion-strip",
+      "description": "Mostrador (#78): al poner una pieza que forma juego, una tarjeta clara flota justo encima de la barra del carrito con hasta cuatro piezas del mismo juego libres en esa ubicación. Filas táctiles de 56 px: miniatura, nombre en EB Garamond 16 px, Bs y $ BCV en Fraunces 16 px del mismo tamaño. Un toque agrega; ✕ la cierra; no sale en el cobro.",
+      "html": "<aside class=\"ds-tambien\"><p class=\"ds-tambien-t\">¿Te interesan también estas?</p><button class=\"ds-tambien-p\"><span class=\"ds-tambien-n\">Aretes Luna</span><span class=\"ds-tambien-pr\"><span>Bs 2.000,00</span><span>$20,00 BCV</span></span></button></aside>",
+      "css": ".ds-tambien { width: 360px; padding: 12px 12px 12px 16px; background: #FFFFFF; border: 1px solid #E0D8C7; border-radius: 22px; box-shadow: 0 4px 8px rgba(31,64,69,.08), 0 16px 40px rgba(31,64,69,.10); } .ds-tambien-t { margin: 0 0 8px; font-family: 'Jost', system-ui, sans-serif; font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: #506664; } .ds-tambien-p { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left; background: #FAF6EE; border: 1px solid transparent; border-radius: 12px; cursor: pointer; } .ds-tambien-n { font-family: 'EB Garamond', Georgia, serif; font-size: 16px; color: #14292C; } .ds-tambien-pr { display: grid; justify-items: end; gap: 2px; font-family: 'Fraunces', Georgia, serif; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: #14292C; }"
+    },
+    {
       "name": "Hoja para elegir variante",
       "kind": "custom",
       "refersTo": "sheet",
