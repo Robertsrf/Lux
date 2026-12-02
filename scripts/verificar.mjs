@@ -20,6 +20,8 @@
  * CUÁNDO CORRERLO
  * Después de tocar una vista, un permiso, una función o una política. Y antes
  * de publicar. Tarda unos segundos y no escribe nada: son todo lecturas.
+ * Las secciones corren a la vez (no dependen unas de otras) y el informe
+ * sale en el orden de siempre.
  *
  * QUÉ NO HACE
  * No registra una venta de prueba. Eso escribiría en producción, y una
@@ -72,10 +74,11 @@ const cliente = () => createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON
 let fallos = 0;
 /** La fecha de hoy en Venezuela (UTC-4, sin horario de verano). */
 const hoyVe = () => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
-const dice = (bien, etiqueta, detalle) => {
-  if (!bien) fallos++;
-  console.log('  ' + (bien ? '  ok  ' : ' MAL  ') + etiqueta.padEnd(44) + (detalle ?? ''));
-};
+const linea = (bien, etiqueta, detalle) =>
+  '  ' + (bien ? '  ok  ' : ' MAL  ') + etiqueta.padEnd(44) + (detalle ?? '');
+
+/** Una clave que habla de costo: ninguna respuesta de la vendedora, la clienta o el revendedor la trae. */
+const claveDeCosto = /costo|piso|margen|operativo/i;
 
 async function entrar(correo, clave, quien) {
   const db = cliente();
@@ -139,7 +142,11 @@ async function main() {
   const A = await entrar('admin@lux.local', codigoAdmin, 'administrador');
   const P = cliente();
 
-  console.log('\nLA VENDEDORA NO VE COSTOS');
+  /** Cada sección del informe: su título y lo que comprueba. */
+  const secciones = [];
+  const seccion = (titulo, fn) => secciones.push({ titulo, fn });
+
+  seccion('LA VENDEDORA NO VE COSTOS', async (dice, nota) => {
   for (const [fn, args] of FUNCIONES_CERRADAS) {
     const { data, error } = await V.rpc(fn, args);
     dice(!!error, fn + '()', error ? 'rechazada ' + error.code : 'RESPONDIO ' + JSON.stringify(data));
@@ -157,7 +164,9 @@ async function main() {
   const abCrudo = await V.from('abonos').select('id').limit(1);
   dice(!!abCrudo.error, 'la tabla abonos, en crudo', abCrudo.error ? 'rechazada ' + abCrudo.error.code : 'RESPONDIO');
 
-  console.log('\nLA VENDEDORA SI PUEDE TRABAJAR');
+  });
+
+  seccion('LA VENDEDORA SI PUEDE TRABAJAR', async (dice, nota) => {
   const cv = await V.from('v_catalogo_venta').select('id, precio_usd, precio_minimo_usd').limit(5);
   const conPiso = (cv.data ?? []).filter((r) => r.precio_minimo_usd !== null).length;
   // Esta es la importante: precio_minimo_de() llama por dentro a
@@ -292,7 +301,9 @@ async function main() {
   dice(!!fus.error, 'admin_fusionar_clientes() le dice que no',
     fus.error ? 'rechazada' : 'LA DEJO PASAR');
 
-  console.log('\nEL ADMINISTRADOR SI VE LO SUYO');
+  });
+
+  seccion('EL ADMINISTRADOR SI VE LO SUYO', async (dice, nota) => {
   const oa = await A.rpc('costo_operativo_admin');
   dice(!oa.error && Number(oa.data) > 0, 'costo_operativo_admin() le da el numero',
     oa.error ? 'error ' + oa.error.code : String(oa.data));
@@ -304,7 +315,9 @@ async function main() {
   const rebA = await A.from('v_rebajas').select('venta_id, motivo_rebaja').limit(1);
   dice(!rebA.error, 'v_rebajas', rebA.error ? 'ERROR ' + rebA.error.code : 'responde');
 
-  console.log('\nLA CLIENTA VE EL CATALOGO Y NADA MAS');
+  });
+
+  seccion('LA CLIENTA VE EL CATALOGO Y NADA MAS', async (dice, nota) => {
   const pub = await P.from('v_disponible_publico').select('id, precio_usd').limit(1);
   dice(!pub.error && (pub.data?.length ?? 0) > 0, 'v_disponible_publico sin sesion',
     pub.error ? 'ERROR ' + pub.error.code : 'con piezas');
@@ -382,7 +395,9 @@ async function main() {
     definidor, que la vendedora cobre sus apartados y no toque lo demás, y
     que su catálogo público no traiga ni lo que él le paga a Lux.
   */
-  console.log('\nLOS REVENDEDORES');
+  });
+
+  seccion('LOS REVENDEDORES', async (dice, nota) => {
   for (const [quien, S] of [['sin sesion', P], ['ella', V]]) {
     for (const tabla of ['revendedores', 'revendedor_sesiones', 'apartados', 'apartado_items', 'revendedor_clientes']) {
       const { data, error } = await S.from(tabla).select('*').limit(1);
@@ -450,7 +465,9 @@ async function main() {
     pieza con su costo) no responden a nadie. Todas las llamadas van con
     datos que la función rechaza antes de escribir.
   */
-  console.log('\nLOS APARTADOS Y LOS ABONOS');
+  });
+
+  seccion('LOS APARTADOS Y LOS ABONOS', async (dice, nota) => {
   for (const [tabla, cambio] of [['reservas', { cliente_nombre: 'x' }], ['reserva_items', { cantidad: 1 }]]) {
     const { error } = await V.from(tabla).update(cambio).eq('id', -1);
     dice(error?.code === '42501', `${tabla}: ella no la reescribe`, error ? 'rechazada ' + error.code : 'LA DEJO ESCRIBIR');
@@ -536,7 +553,9 @@ async function main() {
     cifras. La visita se prueba con un visitante vacio, que la funcion
     ignora: asi verificar no infla la cifra de la tienda.
   */
-  console.log('\nLAS VISITAS AL CATALOGO');
+  });
+
+  seccion('LAS VISITAS AL CATALOGO', async (dice, nota) => {
   const visitaP = await P.rpc('registrar_visita', { p_visitante: null });
   dice(!visitaP.error, 'registrar_visita() abre sin sesion', visitaP.error ? 'ERROR ' + visitaP.error.code : 'responde');
   const cuentaP = await P.rpc('visitas_catalogo', { p_dias: 7 });
@@ -559,7 +578,9 @@ async function main() {
     lee las cifras del programa. Solo las de la oferta; una clave de mas podria
     ser un margen o un piso, que con el descuento despejan el costo.
   */
-  console.log('\nLA GUIA DE REVENDEDORES');
+  });
+
+  seccion('LA GUIA DE REVENDEDORES', async (dice, nota) => {
   const progP = await P.rpc('rv_programa');
   dice(!progP.error && !!progP.data, 'rv_programa() abre sin sesion', progP.error ? 'ERROR ' + progP.error.code : 'responde');
   const clavesProg = Object.keys(progP.data ?? {}).sort().join(',');
@@ -572,7 +593,9 @@ async function main() {
     se prueban con datos que la función rechaza antes de escribir (monto
     cero): si responde ese "no", la pudo ejecutar.
   */
-  console.log('\nLA CAJA, SOLO EL DUENO');
+  });
+
+  seccion('LA CAJA, SOLO EL DUENO', async (dice, nota) => {
   const hoy = new Date().toISOString().slice(0, 10);
   for (const [quien, S, filas] of [['sin sesion', P, false], ['ella', V, false], ['el administrador', A, true]]) {
     const { data, error } = await S.from('v_caja').select('id, concepto, monto_bcv').limit(1);
@@ -641,7 +664,9 @@ async function main() {
     mas: por dentro llama a precio_de_linea, que conoce el costo.
     Todo con datos que la base rechaza antes de escribir (id -1).
   */
-  console.log('\nEL CONTEO Y EL TOTAL DEL CATALOGO');
+  });
+
+  seccion('EL CONTEO Y EL TOTAL DEL CATALOGO', async (dice, nota) => {
   for (const [tabla, cambio] of [['existencias', { cantidad: 0 }], ['conteos', { notas: 'x' }], ['conteo_detalle', { cantidad_contada: 0 }]]) {
     for (const [quien, S] of [['ella', V], ['el administrador', A]]) {
       const { error } = await S.from(tabla).update(cambio).eq('id', -1);
@@ -696,7 +721,9 @@ async function main() {
     nunca en crudo, y nada de esto abre sin sesion. Todo con id -1: la base
     rechaza antes de escribir.
   */
-  console.log('\nLAS DEVOLUCIONES');
+  });
+
+  seccion('LAS DEVOLUCIONES', async (dice, nota) => {
   for (const [quien, S] of [['ella', V], ['el administrador', A]]) {
     const { error } = await S.from('pedido_cambios').select('id').limit(1);
     dice(error?.code === '42501', `pedido_cambios: ${quien} no la lee en crudo`, error ? 'rechazada ' + error.code : 'LA DEJO LEER');
@@ -777,7 +804,9 @@ async function main() {
     `v_proximamente`, sin cantidad, ubicación ni pisos. Anotar y liberar
     son del dueño. Todo con id -1: la base rechaza antes de escribir.
   */
-  console.log('\nEL LOTE EN CAMINO');
+  });
+
+  seccion('EL LOTE EN CAMINO', async (dice, nota) => {
   for (const [quien, S] of [['sin sesion', P], ['ella', V], ['el administrador', A]]) {
     const { error } = await S.from('por_llegar').select('id').limit(1);
     dice(error?.code === '42501', `por_llegar: ${quien} no la lee en crudo`, error ? 'rechazada ' + error.code : 'LA DEJO LEER');
@@ -833,7 +862,9 @@ async function main() {
     `v_pedido_armado`. La marca `armado` sale en el catálogo público: dice
     dije o base, ningún costo.
   */
-  console.log('\nLOS DIJES');
+  });
+
+  seccion('LOS DIJES', async (dice, nota) => {
   for (const [quien, S] of [['sin sesion', P], ['ella', V], ['el administrador', A]]) {
     const { error } = await S.rpc('tramo_de_carrito', { p_items: [] });
     dice(error?.code === '42501', `tramo_de_carrito(): ${quien}, cerrada`, error ? 'rechazada ' + error.code : 'RESPONDIO');
@@ -881,7 +912,9 @@ async function main() {
     de las dos se llama a mano. La del disparador puede responder "no
     existe" en vez de "permiso": cualquier rechazo vale.
   */
-  console.log('\nEL CATALOGO CLARO');
+  });
+
+  seccion('EL CATALOGO CLARO', async (dice, nota) => {
   const reglasP = await P.rpc('reglas_pedido');
   dice(!reglasP.error && !!reglasP.data, 'reglas_pedido() abre sin sesion', reglasP.error ? 'ERROR ' + reglasP.error.code : 'responde');
   const clavesReglas = Object.keys(reglasP.data ?? {}).sort().join(',');
@@ -906,7 +939,9 @@ async function main() {
     cada pieza en su grupo son del dueño. Reacomodar no se corre aquí con
     el dueño: movería sus precios.
   */
-  console.log('\nBORRAR DE UN LOTE Y REACOMODAR');
+  });
+
+  seccion('BORRAR DE UN LOTE Y REACOMODAR', async (dice, nota) => {
   for (const [quien, S] of [['sin sesion', P], ['ella', V], ['el administrador', A]]) {
     const { error } = await S.rpc('costo_bcv_con', { p_costo_puesto_usd: 1, p_es_dije: false, p_brecha: 1, p_merma: 1, p_tienda: 1 });
     dice(error?.code === '42501', `costo_bcv_con(): ${quien}, cerrada`, error ? 'rechazada ' + error.code : 'RESPONDIO');
@@ -928,7 +963,9 @@ async function main() {
     con la llave maestra, así que tiene que decirle que no a todos menos a
     él. 'listar' no toca nada: solo responde si el permiso deja pasar.
   */
-  console.log('\nLAS VENDEDORAS DEL LOCAL');
+  });
+
+  seccion('LAS VENDEDORAS DEL LOCAL', async (dice, nota) => {
   for (const [quien, S, filas] of [['sin sesion', P, false], ['ella', V, false], ['el administrador', A, true]]) {
     const { data, error } = await S.from('v_vendedoras').select('id, numero_vendedora').limit(1);
     const bien = filas ? !error : (!!error || (data?.length ?? 0) === 0);
@@ -955,7 +992,9 @@ async function main() {
     no trae ni una clave de costo, piso o margen, ni dice qué códigos existen.
     Todo con id -1 o con datos que no escriben nada: la base rechaza antes.
   */
-  console.log('\nLA LANDING Y LAS OFERTAS');
+  });
+
+  seccion('LA LANDING Y LAS OFERTAS', async (dice, nota) => {
   const TABLAS_OFERTAS = [
     'landing_secciones', 'catalogo_miradas', 'ofertas_casa', 'oferta_casa_items',
     'seleccion_manual', 'combos_rearmados', 'combos_semana', 'combo_semana_items',
@@ -967,7 +1006,6 @@ async function main() {
       dice(error?.code === '42501', `${tabla}: ${quien} no la lee en crudo`, error ? 'rechazada ' + error.code : 'LA DEJO LEER');
     }
   }
-  const claveDeCosto = /costo|piso|margen|operativo/i;
   /** Las claves de un jsonb, en cualquier nivel. */
   const clavesDe = (x) => (x && typeof x === 'object')
     ? Object.entries(x).flatMap(([k, v]) => [k, ...clavesDe(v)])
@@ -1112,7 +1150,9 @@ async function main() {
     `rv_mi_inventario`, con su testigo. Vender para su inventario es de la
     tienda, nunca sin sesión.
   */
-  console.log('\nEL INVENTARIO DEL REVENDEDOR');
+  });
+
+  seccion('EL INVENTARIO DEL REVENDEDOR', async (dice, nota) => {
   for (const [quien, S] of [['sin sesion', P], ['ella', V], ['el administrador', A]]) {
     const { error } = await S.from('revendedor_ajustes').select('*').limit(1);
     dice(error?.code === '42501', `revendedor_ajustes: ${quien} no la lee en crudo`, error ? 'rechazada ' + error.code : 'LA DEJO LEER');
@@ -1214,8 +1254,29 @@ async function main() {
       await R.rpc('rv_salir', { p_sesion: s });
     }
   } else {
-    console.log('  (sin LUX_REVENDEDOR: se saltan las que entran como revendedor)');
+    nota('  (sin LUX_REVENDEDOR: se saltan las que entran como revendedor)');
   }
+
+  });
+
+  // Todas las secciones a la vez: son independientes y casi todo es leer.
+  // Cada una escribe en su búfer y el informe sale en el orden de siempre.
+  // Una sección que se cae cuenta como fallo y no tumba a las demás.
+  const informes = await Promise.all(secciones.map(async ({ titulo, fn }) => {
+    const lineas = [];
+    const suya = (bien, etiqueta, detalle) => {
+      if (!bien) fallos++;
+      lineas.push(linea(bien, etiqueta, detalle));
+    };
+    try {
+      await fn(suya, (texto) => lineas.push(texto));
+    } catch (e) {
+      fallos++;
+      lineas.push(linea(false, 'la seccion se cayo', e instanceof Error ? e.message : String(e)));
+    }
+    return '\n' + titulo + '\n' + lineas.join('\n');
+  }));
+  for (const informe of informes) console.log(informe);
 
   console.log('');
   if (fallos) {
