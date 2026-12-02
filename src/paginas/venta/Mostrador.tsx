@@ -19,6 +19,8 @@ import type { LineaCobroConCodigo } from '../../hooks/useCarrito';
 import { VisorFoto, useDobleToque, useVisorFoto } from '../../componentes/VisorFoto';
 import type { FotoAmpliada } from '../../componentes/VisorFoto';
 import { ElegirVariante } from '../../componentes/ElegirVariante';
+import { TambienEstas } from '../../componentes/TambienEstas';
+import type { Enlace } from '../../lib/vanCon';
 import { MoverUbicacion } from '../../componentes/MoverUbicacion';
 import { Icono } from '../../componentes/Iconos';
 import { Recordatorio } from '../../componentes/Recordatorio';
@@ -206,6 +208,12 @@ export function Mostrador() {
 
   const [meta, setMeta] = useState<MetaVendedora | null>(null);
   const [familiaAbierta, setFamiliaAbierta] = useState<number | null>(null);
+  // Las piezas que van juntas (#78): los enlaces, una vez; la pieza que se
+  // acaba de poner, para sugerir las de su juego; y la familia sugerida
+  // que se abre en la hoja aunque no este en la lista filtrada.
+  const [enlaces, setEnlaces] = useState<Enlace[]>([]);
+  const [sugerirDe, setSugerirDe] = useState<{ familia: number; nombre: string } | null>(null);
+  const [familiaSugerida, setFamiliaSugerida] = useState<Familia<ModeloEnUbicacion> | null>(null);
   // El producto que se esta moviendo de ubicacion, si hay uno.
   const [moviendo, setMoviendo] = useState<number | null>(null);
   // La referencia del pago movil, la transferencia o Binance: con ella se
@@ -300,6 +308,17 @@ export function Mostrador() {
     return () => { vigente = false; };
   }, [ubicacionId]);
 
+  useEffect(() => {
+    let vigente = true;
+    void (async () => {
+      // Sin el #78 la vista no existe: sin enlaces, el Mostrador sigue igual.
+      const { data, error: err } = await supabase.from('v_enlaces').select('familia, enlazada').limit(5000);
+      if (vigente && !err) setEnlaces((data as Enlace[] | null) ?? []);
+    })();
+    return () => { vigente = false; };
+  }, []);
+  useEffect(() => { setSugerirDe(null); }, [ubicacionId]);
+
   const cargar = useCallback(async () => {
     if (ubicacionId === null) return;
     setCargando(true);
@@ -341,6 +360,7 @@ export function Mostrador() {
     return m;
   }, [carrito.lineas]);
   const puestasDe = (m: ModeloEnUbicacion) => enCarrito.get(claveDe(m)) ?? 0;
+  const modelosEnCarrito = useMemo(() => new Set(carrito.lineas.map((l) => l.modelo_id)), [carrito.lineas]);
 
   const familias = useMemo(() => agruparPorFamilia(modelos), [modelos]);
   const porModelo = useMemo(() => new Map(modelos.map((m) => [m.modelo_id, m])), [modelos]);
@@ -396,10 +416,15 @@ export function Mostrador() {
       return;
     }
     carrito.agregar(m);
+    sugerirPara(f);
+  }
+
+  function sugerirPara(f: Familia<ModeloEnUbicacion>) {
+    if (enlaces.some((e) => e.familia === f.clave)) setSugerirDe({ familia: f.clave, nombre: f.cabeza.nombre });
   }
 
   function agregarPorId(id: number) {
-    const m = porModelo.get(id);
+    const m = porModelo.get(id) ?? familiaSugerida?.variantes.find((v) => v.modelo_id === id);
     if (m) carrito.agregar(m);
   }
 
@@ -535,6 +560,7 @@ export function Mostrador() {
     setNombreCliente(null);
     setSinCliente(false);
     setPaso('venta');
+    setSugerirDe(null);
     await Promise.all([cargar(), cargarMeta()]);
   }
 
@@ -1320,7 +1346,10 @@ export function Mostrador() {
   /* -------------------------------------------------------- cuadricula */
 
   const ubicacion = ubicaciones.find((u) => u.id === ubicacionId);
-  const abierta = familiaAbierta === null ? null : familias.find((f) => f.clave === familiaAbierta) ?? null;
+  const abierta = familiaAbierta === null
+    ? null
+    : familias.find((f) => f.clave === familiaAbierta)
+      ?? (familiaSugerida?.clave === familiaAbierta ? familiaSugerida : null);
   const filtrando = Boolean(texto.trim() || tipo);
 
   return (
@@ -1591,8 +1620,27 @@ export function Mostrador() {
               },
             };
           })}
-          alElegir={(id) => { agregarPorId(id); setFamiliaAbierta(null); }}
+          alElegir={(id) => {
+            agregarPorId(id);
+            // Una medida de lo sugerido no cambia la sugerencia; una de la lista si.
+            if (abierta !== familiaSugerida) sugerirPara(abierta);
+            setFamiliaAbierta(null);
+          }}
           alCerrar={cerrarHoja}
+        />
+      ) : null}
+
+      {carrito.totales.piezas > 0 && sugerirDe && ubicacionId !== null ? (
+        <TambienEstas
+          familia={sugerirDe.familia}
+          nombre={sugerirDe.nombre}
+          enlaces={enlaces}
+          ubicacionId={ubicacionId}
+          columnas={COLUMNAS}
+          enCarrito={modelosEnCarrito}
+          alAgregar={(m) => carrito.agregar(m)}
+          alElegir={(f) => { setFamiliaSugerida(f); setFamiliaAbierta(f.clave); }}
+          alCerrar={() => setSugerirDe(null)}
         />
       ) : null}
 
