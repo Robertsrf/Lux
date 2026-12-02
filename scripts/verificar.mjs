@@ -736,6 +736,37 @@ async function main() {
   const vcP = await P.from('v_venta_cambios').select('venta_id').limit(1);
   dice(!!vcP.error || (vcP.data?.length ?? 0) === 0, 'v_venta_cambios sin sesion', vcP.error ? 'rechazada ' + vcP.error.code : (vcP.data?.length ?? 0) + ' filas');
 
+  // Agregar y cambiar piezas (esquema-enlaces-y-editar.sql, #78): de las dos
+  // caras, cerradas sin sesion. Con id -1, "no existe" prueba que la pudo
+  // ejecutar sin tocar nada.
+  const editar = [
+    ['agregar_a_pedido', { p_reserva_id: -1, p_modelo_id: -1, p_cantidad: 1, p_motivo: 'verificar' }],
+    ['agregar_a_venta', { p_venta_id: -1, p_modelo_id: -1, p_ubicacion_id: -1, p_cantidad: 1, p_motivo: 'verificar' }],
+    ['cambiar_en_pedido', { p_reserva_id: -1, p_quitar_modelo: -1, p_quitar_cantidad: 1, p_agregar_modelo: -2, p_agregar_cantidad: 1, p_motivo: 'verificar' }],
+    ['cambiar_en_venta', { p_venta_id: -1, p_quitar_modelo: -1, p_quitar_cantidad: 1, p_agregar_modelo: -2, p_ubicacion_id: -1, p_agregar_cantidad: 1, p_motivo: 'verificar' }],
+  ];
+  for (const [fn, args] of editar) {
+    const rV = await V.rpc(fn, args);
+    dice(!!rV.error && /no existe|no est/i.test(rV.error.message), `puede editar un pedido o una venta (${fn})`, rV.error ? rV.error.message : 'RESPONDIO');
+    const rP = await P.rpc(fn, args);
+    dice(rP.error?.code === '42501', `${fn}() sin sesion, rechazada`, rP.error ? 'rechazada ' + rP.error.code : 'RESPONDIO');
+  }
+
+  // Las piezas que van juntas (#78): ella lee los enlaces (solo ids), no los cambia.
+  const enV = await V.from('v_enlaces').select('*').limit(1);
+  dice(!enV.error && Object.keys(enV.data?.[0] ?? { familia: 0, enlazada: 0 }).every((k) => k === 'familia' || k === 'enlazada'),
+    'v_enlaces: ella la lee, solo ids', enV.error ? 'ERROR ' + enV.error.code : 'responde');
+  const enP = await P.from('v_enlaces').select('familia').limit(1);
+  dice(!!enP.error || (enP.data?.length ?? 0) === 0, 'v_enlaces sin sesion', enP.error ? 'rechazada ' + enP.error.code : (enP.data?.length ?? 0) + ' filas');
+  const peV = await V.from('producto_enlaces').select('familia_a').limit(1);
+  dice(peV.error?.code === '42501', 'producto_enlaces: ella no la lee en crudo', peV.error ? 'rechazada ' + peV.error.code : 'LA DEJO LEER');
+  const aeV = await V.rpc('admin_enlaces_de', { p_familia: -1, p_familias: [] });
+  dice(!!aeV.error && /administrador/i.test(aeV.error.message), 'admin_enlaces_de(): ella no enlaza', aeV.error ? 'rechazada' : 'RESPONDIO');
+  const aeP = await P.rpc('admin_enlaces_de', { p_familia: -1, p_familias: [] });
+  dice(aeP.error?.code === '42501', 'admin_enlaces_de() sin sesion, rechazada', aeP.error ? 'rechazada ' + aeP.error.code : 'RESPONDIO');
+  const aeA = await A.rpc('admin_enlaces_de', { p_familia: -1, p_familias: [] });
+  dice(!!aeA.error && /no existe/i.test(aeA.error.message), 'admin_enlaces_de(): el dueno si (producto -1)', aeA.error ? aeA.error.message : 'RESPONDIO');
+
   /*
     EL LOTE EN CAMINO (esquema-lote-en-camino.sql).
 

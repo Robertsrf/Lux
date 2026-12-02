@@ -140,7 +140,7 @@ const DONDE: Partial<Record<Zona, string>> = {
 
 /** "anillo" → "Anillos". Lo que no está aquí sale con mayúscula, tal cual. */
 const PLURAL: Record<string, string> = {
-  anillo: 'Anillos', arete: 'Aretes', brazalete: 'Brazaletes', cadena: 'Cadenas', collar: 'Collares',
+  anillo: 'Anillos', arete: 'Aretes', cadena: 'Cadenas', collar: 'Collares',
   pulsera: 'Pulseras', set: 'Sets', tobillera: 'Tobilleras', cabello: 'Para el cabello',
 };
 const tituloCategoria = (c: string) => PLURAL[c.toLowerCase()] ?? (c.charAt(0).toUpperCase() + c.slice(1));

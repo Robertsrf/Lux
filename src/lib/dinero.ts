@@ -117,6 +117,24 @@ export function precioConTramo(listaUsd: number, descuentoPct: number | null, pi
 }
 
 /**
+ * Lo que cuesta una pieza que se AGREGA a un pedido o a una venta ya hecha
+ * (#78): su etiqueta de hoy con el descuento fijo de la clienta, nunca
+ * bajo su piso de margen (la cuenta del tramo, la misma de
+ * `precio_de_linea`), y en bolívares a la tasa BCV que se le pase: la de la
+ * venta, no la de hoy (decisión del dueño). Es lo que la pantalla enseña
+ * antes de guardar; la base lo calcula igual y manda.
+ */
+export function precioParaAgregar(
+  listaUsd: number,
+  pisoUsd: number | null,
+  descuentoClientaPct: number | null,
+  tasaBcv: number,
+): { usd: number; bs: number } {
+  const usd = precioConTramo(listaUsd, descuentoClientaPct, pisoUsd);
+  return { usd, bs: bsDeBcv(usd, tasaBcv) };
+}
+
+/**
  * Dolares Binance de unos bolivares: lo que cobra quien paga en dolares en
  * efectivo o por Binance. Es la misma cuenta con la que la base guarda el
  * `total_usd` de cada venta (total en Bs entre la tasa de venta), asi que

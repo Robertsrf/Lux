@@ -439,6 +439,15 @@ En el teléfono (≤ 560 px) lleva el radio de las tarjetas (22 px) y no el de p
 
 La misma barra sirve al **conteo**: "12 de 40 contadas", la ubicación en Fraunces y el botón "Revisar" en oro.
 
+### ¿Te interesan también estas? (mostrador)
+Al poner una pieza que forma juego con otras ("Va con", en su formulario), flota justo encima de la barra del carrito y con su ancho una tarjeta clara (superficie, borde `--linea`, radio 22 px, sombra flotante): el título en label Jost 14 px secundario y hasta cuatro productos libres en esa ubicación, cada uno una fila táctil de 56 px en panel con la miniatura, el nombre en EB Garamond 16 px y los precios en Fraunces 16 px, Bs encima de $ BCV, del mismo tamaño ("desde" si sus medidas cuestan distinto). Un toque agrega; con medidas, abre la hoja. Se cierra con ✕, no sale en el cobro y entra subiendo 8 px (sin movimiento con `prefers-reduced-motion`). Clara y no verde: no compite con la barra.
+
+### Va con (formulario del producto)
+Tarjeta propia debajo del formulario, con su botón "Guardar lo que va con esta" y "Sin guardar" mientras no se guarde: las piezas enlazadas en filas de panel (miniatura, nombre, quitar) y un buscador por nombre o código que ofrece "Va con esta". No sale sin el #78.
+
+### Agregar y cambiar en Pedidos
+"Cambiar" va junto a "Quitar" en cada pieza y abre el mismo panel de Quitar con un buscador arriba ("La pieza que entra"): filas blancas de 56 px con el nombre, cuántas quedan libres y el precio en Fraunces; elegida, dice "Entra a $20,00 BCV · Bs 2.000,00 a la tasa de la venta". El botón de cambiar es primario, no de peligro. "Agregar una pieza" va al pie de cada pedido o venta editable, en su propio panel con el mismo buscador, cuántas, el motivo y el total antes → después.
+
 ### Vitrina (televisor)
 **El estuche que se abre** (15/10/2026). La vitrina es la única superficie del sistema con movimiento de exhibición, pedido por el dueño para que capte la mirada desde la puerta. Es un guion de escenas (nueve tipos desde el 27/10/2026) que se repite hasta que salen todas las piezas, y cada escena entra a su manera. Lo que la rige, de lo que se probó en pantallas de tienda: una idea por escena, pocas palabras y grandes, la pieza como protagonista, movimiento que se ve de reojo y una sola llamada a hacer algo, dicha paso a paso (el riel del QR):
 - **Pieza estelar.** La foto dentro de un arco de vitrina, 3:4, con medio círculo arriba; el arco de oro se dibuja por fuera, en dos líneas. Entra con un telón que se abre desde el centro (`clip-path`, 1,1 s). La foto se acerca un 8 % durante toda la escena y un destello de luz la cruza una vez. Alterna de lado: una vez la foto a la izquierda, la siguiente a la derecha.

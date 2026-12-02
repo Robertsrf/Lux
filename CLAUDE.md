@@ -77,6 +77,8 @@ src/
                 `ver_oferta` y manda las miradas con `keepalive`)
                 grupoSugerido.ts (qué grupo de precio pone la máquina en el
                 formulario de una pieza: sigue al costo hasta que el dueño elige),
+                vanCon.ts (las piezas que van juntas: lo enlazado a un producto
+                y qué sugiere el Mostrador, `enlazadasDe` y `sugerencias`),
                 menu.ts (el menú del administrador por grupos y sus tres de
                 abajo: Inicio, Mostrador, Pedidos; `agruparEnlaces`),
                 inicio.ts ("Para hoy" del Inicio desde `admin_inicio`),
@@ -124,6 +126,9 @@ src/
                 catálogo), CodigoQr (el QR de la vitrina, con `uqr`),
                 Filigrana (las líneas de oro de la vitrina que se dibujan),
                 SiluetaEscote (el busto de cada escote, a línea),
+                VaCon ("Va con": las piezas del mismo juego, en el formulario
+                del producto, #78), TambienEstas ("¿Te interesan también
+                estas?", la franja del Mostrador sobre la barra del carrito),
                 BuscadorCliente, RutaProtegida, DescuentoClienta (el
                 descuento fijo en la ficha de una clienta), CreditoClienta
                 (sus días de crédito y su tope, en su ficha), FichaDeRevendedor
@@ -155,8 +160,10 @@ src/
                 con admin/landing/: secciones, ofertas y resultados),
                 CapacitacionRv ("Capacitación revendedores": el enlace de la guía
                 y de dónde saca cada dato)
-    venta/      Mostrador, Pedidos ("Quitar" una pieza de un pedido sin
-                entregar o de una venta por verificar, con su historia),
+    venta/      Mostrador, Pedidos ("Quitar", "Cambiar" y "Agregar una
+                pieza" en un pedido sin entregar o en una venta por verificar,
+                a crédito también, con su historia; la pieza que entra y su
+                panel viven en EditarPieza, #78),
                 Codigo (/venta/codigo: la tienda revisa un código de oferta y
                 lo pasa al cobro, de las dos caras),
                 Tablero, Cierre, Guia,
@@ -321,7 +328,11 @@ número al azar que guarda su navegador; revocada a todos, se escribe por
 `registrar_visita` y se lee por `visitas_catalogo`) ·
 `reserva_armados` (qué dije va en qué base en un pedido del catálogo, con
 cuántas; revocada a todos, se escribe por `crear_reserva(..., p_armados)` y se
-lee por `v_pedido_armado`).
+lee por `v_pedido_armado`) ·
+`producto_enlaces` (las piezas que van juntas, #78: por PRODUCTO,
+`coalesce(familia_id, id)`, nunca por medida, con `familia_a < familia_b` y un
+enlace que vale en los dos sentidos; revocada a todos, se escribe por
+`admin_enlaces_de` y se lee por `v_enlaces`).
 `modelos.para` dice para quién es el producto: `dama`, `caballero` o `unisex`
 (null: sin marcar); lo llevan todas sus medidas (`modelo_hereda_para` se lo
 copia a una medida nueva) y lo cambia `admin_fijar_para` (#67).
@@ -455,6 +466,7 @@ verificada, ninguna línea baja a cero, ni desde el SQL Editor.
 | `v_seleccion_admin` | La Selección de la casa entera, con por qué está (automática, metida o sacada) | solo admin |
 | `v_ofertas_casa_admin` | Todas las ofertas de la casa (futuras, terminadas, apagadas), con sus piezas y sus códigos (#66) | solo admin |
 | `v_combos_admin` | Los combos del último rearmado, se enseñen o no hoy (#66) | solo admin |
+| `v_enlaces` | Las piezas que van juntas (#78): `familia` y `enlazada`, una fila por sentido. Solo ids, ningún precio | vendedora y admin |
 
 `v_pedido_vendedora`, `v_ventas_por_verificar` y `v_cliente_compras` ganaron al
 final (#66) `oferta_codigo`, `oferta_pct` y el precio sin oferta de cada línea
@@ -491,6 +503,12 @@ que ya llegó, y si tiene historia no borra nada y lo dice) y
 enteras; la llaman el formulario después de `admin_guardar_modelo` y el
 selector de cada producto en el Inventario), `admin_descuento_cliente(cliente, %)`
 (el descuento fijo de una clienta; null o 0 lo quita) y
+`admin_enlaces_de(familia, familias)` (#78: lo que va con un producto; reemplaza
+la lista entera, ignora el propio y los que no existen; solo administrador),
+`agregar_a_pedido(reserva, modelo, cantidad, motivo)`,
+`agregar_a_venta(venta, modelo, ubicación, cantidad, motivo)`,
+`cambiar_en_pedido(...)` y `cambiar_en_venta(...)` (#78, de las dos caras;
+ver "Editar un pedido o un crédito"),
 `admin_enlazar_cliente_revendedor(revendedor, cliente)` (su ficha; null la
 suelta; una ficha es de un solo revendedor), `admin_fijar_credito(cliente,
 días, tope)` (0 o null en días quita el crédito y el tope) y
@@ -942,11 +960,13 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
   por partes abiertas, también las de antes) después del pago del día; si lo
   pasa, no se vende; cuenta solo los pagos COMPROBADOS (`deuda_comprobada_de`):
   un "ya te transferí" que no llega no hace sitio. **Con un crédito vencido sí puede llevarse más**
-  (decisión del dueño): el mostrador solo avisa. **Anular y quitar una pieza
-  de una venta a crédito son del administrador**: la pieza ya salió con la
-  clienta, y la base no deja que otra sesión lo haga (disparadores
-  `venta_credito_anular` y `venta_credito_quitar`; sin sesión, el SQL Editor
-  sí). Con pagos, ni él la anula a secas: `admin_anular_credito` pide decir si
+  (decisión del dueño): el mostrador solo avisa. **Anular una venta a
+  crédito es del administrador**: la pieza ya salió con la clienta, y la base
+  no deja que otra sesión lo haga (disparador `venta_credito_anular`; sin
+  sesión, el SQL Editor sí). **Quitar o cambiar una pieza, desde el #78, lo
+  hace cualquiera de la tienda** ("por si nos equivocamos", ver "Editar un
+  pedido o un crédito"): `venta_credito_quitar` ya solo pide personal activo.
+  Con pagos, ni él la anula a secas: `admin_anular_credito` pide decir si
   el dinero se le devuelve (sale de la caja hoy, "Devolución") o se queda, y
   deja `ventas.credito_cierre`; con eso `caja_flujo` sigue contando sus abonos
   el día que llegaron, como en `admin_cerrar_pedido`. Los pagos se cargan en Pedidos (las dos caras, "A crédito · vence
@@ -1212,6 +1232,50 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
   lo unisex, "Dama y caballero") y sus controles eligen "Todas · Dama ·
   Caballero" por televisor (`lux-vitrina-para`); con un filtro y nada que
   enseñar, ofrece volver a todas. El mostrador y el PDF no filtran.
+- **Las piezas que van juntas** (pedido del dueño del 01/12/2026, #78: "hay
+  sets que están separados en sus piezas"). En el formulario de un producto,
+  **"Va con"** enlaza otros productos del mismo juego (`admin_enlaces_de`,
+  solo el dueño; por producto y en los dos sentidos). En el **Mostrador**, al
+  poner una pieza que tiene enlaces, sale **"¿Te interesan también estas?"**
+  con las del juego que hay libres en esa ubicación (hasta cuatro), un toque
+  las agrega y ✕ la cierra (`TambienEstas`). Así la vendedora enseña piezas
+  que la clienta ni sabía que existían. Solo en el Mostrador: ni el catálogo
+  en línea, ni la vitrina, ni el revendedor (por ahora).
+- **Brazalete es pulsera** (#78, decisión del dueño: "es lo mismo"). Todas las
+  piezas pasaron a 'pulsera', y el disparador `modelo_brazalete_es_pulsera`
+  convierte 'brazalete' al guardar, venga de donde venga. No está en la lista
+  de categorías ni en la vitrina.
+- **Editar un pedido o un crédito** (pedido del dueño del 01/12/2026, #78:
+  "por si nos equivocamos"). En Pedidos, las dos caras pueden **quitar**,
+  **cambiar** una pieza por otra o **agregar una pieza** en un pedido sin
+  entregar y en una venta por verificar, a crédito o no (no en una verificada:
+  eso es "Devolver"; no en una venta que salió de un pedido). Siempre con
+  motivo, que queda en la historia (`pedido_cambios`, `venta_cambios`; una
+  pieza agregada es `despues > antes`).
+  - **Lo que ya estaba no cambia de precio**: está congelado, y no se
+    recalcula el tramo de nadie.
+  - **La pieza que entra** va a su etiqueta de HOY en $ BCV, con el descuento
+    fijo de la clienta si el pedido o la venta tiene su ficha, nunca bajo
+    `piso_margen_de` (`precio_de_linea`), sin tramo ni código. **En una venta,
+    en bolívares a la tasa BCV DE ESA VENTA** (decisión del dueño), con el
+    costo de hoy en su `_snap`. La pantalla lo enseña con `precioParaAgregar`.
+    En un pedido sale de lo libre de todas las ubicaciones; en una venta, de
+    la ubicación que se elige.
+  - **Cambiar** (`cambiar_en_*`) agrega la buena y después quita la
+    equivocada con el `quitar_de_*` de siempre, en una transacción: se puede
+    cambiar hasta la única pieza, y el dinero que sobre lo decide el
+    administrador como en Quitar.
+  - **Un apartado no se suelta al editar** (decisión del dueño): si agregar
+    sube el total de un pedido confirmado, `apartado_pct` baja para que el
+    mínimo en DINERO quede igual (40 % de $10 = $4; con $12, 33,33 %;
+    `ajustar_apartado_pct`, hacia abajo a dos decimales). Así
+    `pedido_al_dia`, el tope de pedidos sin pagar y `apartadas_de` no
+    cambian. El plazo tampoco.
+  - **En un crédito**, agregar mira el tope de la clienta
+    (`deuda_comprobada_de`), como `vender_a_credito`; al cambiar, con la otra
+    pieza ya fuera, y nunca frena un cambio que no le suma deuda
+    (`deuda_para_tope`, `mirar_tope_de_venta`). Anularlo entero sigue siendo
+    del administrador.
 - **Mover una pieza de ubicación** es un toque: el botón "Mover" del Inventario
   (junto a Editar) y el de cada tarjeta del Mostrador, de las dos caras. Lo hace
   `mover_existencia` en una transacción y queda en `movimientos`.
@@ -1668,7 +1732,7 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
 ## Antes de publicar
 
 ```bash
-npm run verificar     # 430 comprobaciones con las dos sesiones (437 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
+npm run verificar     # 444 comprobaciones con las dos sesiones (451 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
 npm run pruebas       # lo que no es base: `lib/ofertas.ts`, `lib/dominio.ts`, el tema del revendedor y su logo, la tarjeta y el reenvío, y los guiones de scripts/
 npm run build         # tsc --noEmit + vite build
 npx wrangler@4.157.0 deploy --dry-run   # si tocaste wrangler.jsonc o cloudflare/

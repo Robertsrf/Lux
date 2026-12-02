@@ -4039,3 +4039,95 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
 .flujo__tabla-lotes { overflow-x: auto; margin-top: var(--e-3); }
 .flujo__destaca { font-weight: 500; color: var(--alerta-texto); }
 
+
+/* --- Va con: las piezas del mismo juego (#78) ------------------------ */
+
+.va-con__lista { list-style: none; margin: 0 0 var(--e-4); padding: 0; display: grid; gap: var(--e-2); }
+.va-con__fila {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-3);
+  padding: var(--e-2) var(--e-3); background: var(--panel); border-radius: var(--radio);
+}
+.va-con__nombre { font-family: var(--fuente-prosa); font-size: var(--t-16); color: var(--texto-fuerte); line-height: 1.3; min-width: 0; }
+.va-con { margin-top: var(--e-4); }
+
+/* --- ¿Te interesan también estas? (#78) -------------------------------
+   Flota justo encima de la barra del carrito, con su mismo ancho: es lo
+   primero que ve la vendedora después de tocar la pieza, sin bajar. Clara
+   (superficie), para no competir con la barra verde. */
+
+.tambien-estas {
+  position: fixed; z-index: var(--z-flotante);
+  left: max(var(--e-4), env(safe-area-inset-left));
+  right: max(var(--e-4), env(safe-area-inset-right));
+  bottom: calc(var(--e-4) + 76px + var(--e-2) + env(safe-area-inset-bottom, 0px));
+  max-width: 1148px; margin: 0 auto;
+  max-height: 46vh; overflow-y: auto;
+  padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4);
+  background: var(--superficie); color: var(--texto);
+  border: 1px solid var(--linea); border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-3);
+  animation: tambien-entra var(--medio) both;
+}
+.tambien-estas__cabeza { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.tambien-estas__titulo {
+  margin: 0; font-size: var(--t-14); font-weight: 500;
+  text-transform: uppercase; letter-spacing: var(--tracking); color: var(--texto-secundario);
+}
+.tambien-estas__lista {
+  list-style: none; margin: var(--e-2) 0 0; padding: 0;
+  display: grid; gap: var(--e-2); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.tambien-estas__pieza {
+  width: 100%; min-height: var(--objetivo-tactil);
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--e-3);
+  padding: var(--e-2) var(--e-3); text-align: left; cursor: pointer;
+  background: var(--panel); color: var(--texto); border: 1px solid transparent; border-radius: var(--radio);
+  font: inherit; transition: border-color var(--rapido), background var(--rapido);
+}
+.tambien-estas__pieza:hover { border-color: var(--salvia); background: var(--verde-suave); }
+.tambien-estas__pieza:focus-visible { outline: none; box-shadow: var(--anillo-foco); }
+.tambien-estas__pieza:active { transform: translateY(1px); }
+.tambien-estas__nombre { font-family: var(--fuente-prosa); font-size: var(--t-16); line-height: 1.25; color: var(--texto-fuerte); min-width: 0; }
+.tambien-estas__precios {
+  display: grid; justify-items: end; gap: 2px;
+  font-family: var(--fuente-display); font-size: var(--t-16); font-variant-numeric: tabular-nums; color: var(--texto-fuerte);
+}
+.tambien-estas__desde { font-family: var(--fuente-ui); font-size: var(--t-12); color: var(--texto-secundario); }
+
+@keyframes tambien-entra { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .tambien-estas { animation: none; } }
+
+@media (max-width: 900px) {
+  .tambien-estas { bottom: calc(var(--e-3) + 92px + 76px + var(--e-2) + env(safe-area-inset-bottom, 0px)); max-height: 38vh; }
+}
+@media (max-width: 560px) {
+  .tambien-estas { bottom: calc(var(--e-3) + 92px + 72px + var(--e-2) + env(safe-area-inset-bottom, 0px)); }
+  .tambien-estas__lista { grid-template-columns: 1fr; }
+}
+
+/* --- Agregar y cambiar piezas de un pedido o una venta (#78) ----------- */
+
+.celda-accion { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.pieza-nueva { margin: var(--e-3) 0; }
+.pieza-nueva__lista { list-style: none; margin: var(--e-2) 0 0; padding: 0; display: grid; gap: var(--e-2); }
+.pieza-nueva__opcion {
+  width: 100%; min-height: var(--objetivo-tactil);
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nombre precio" "quedan precio";
+  align-items: center; column-gap: var(--e-3);
+  padding: var(--e-2) var(--e-3); text-align: left; cursor: pointer;
+  background: var(--superficie); color: var(--texto); font: inherit;
+  border: 1px solid var(--linea); border-radius: var(--radio);
+  transition: border-color var(--rapido), background var(--rapido);
+}
+.pieza-nueva__opcion .celda-nombre { grid-area: nombre; }
+.pieza-nueva__opcion .campo__pista { grid-area: quedan; margin: 0; }
+.pieza-nueva__opcion:hover { border-color: var(--salvia); background: var(--verde-suave); }
+.pieza-nueva__opcion:focus-visible { outline: none; box-shadow: var(--anillo-foco); }
+.pieza-nueva__precio {
+  grid-area: precio; font-family: var(--fuente-display); font-size: var(--t-16);
+  font-variant-numeric: tabular-nums; color: var(--texto-fuerte);
+}
+.pieza-nueva--elegida {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); flex-wrap: wrap;
+  padding: var(--e-3); background: var(--superficie); border-radius: var(--radio);
+}
