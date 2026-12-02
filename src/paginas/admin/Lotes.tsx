@@ -168,7 +168,7 @@ export function Lotes() {
           <strong>El flete se reparte por bulto</strong>, no por lo que vale
           cada pieza. Si vinieron 300 joyas y 20 exhibidores, son 320 bultos y
           cada uno paga lo mismo: al flete le da igual si la caja trae un
-          collar caro o un brazalete barato.
+          collar caro o una pulsera barata.
         </p>
         <p>
           <strong>Los exhibidores no son mercancía.</strong> Su costo y su

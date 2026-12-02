@@ -60,7 +60,7 @@ export function useUbicaciones() {
  * lista vacia.
  */
 const SEMILLA = [
-  'anillo', 'arete', 'brazalete', 'cadena', 'collar',
+  'anillo', 'arete', 'cadena', 'collar',
   'pulsera', 'set', 'tobillera', 'cabello',
 ];
 
