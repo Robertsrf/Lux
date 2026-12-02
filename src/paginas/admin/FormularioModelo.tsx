@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Ayuda, Campo, Cargando } from '../../componentes/Piezas';
 import { Icono } from '../../componentes/Iconos';
+import { VaCon } from '../../componentes/VaCon';
 import {
   aDolaresReales, aMonto, binanceDesdeBs, deMonto, formatearBcv, formatearBinance, formatearBs,
   formatearMonto, formatearPorcentaje, leerCifra, precioEnBs,
@@ -161,6 +162,8 @@ function Formulario() {
   const [para, setPara] = useState<ParaQuien | ''>('');
   const [paraOriginal, setParaOriginal] = useState<ParaQuien | ''>('');
   const [paraDisponible, setParaDisponible] = useState(true);
+  // El producto (la cabeza de su familia), para "Va con" (#78).
+  const [familia, setFamilia] = useState<number | null>(null);
   const campoVariante = useRef<HTMLInputElement>(null);
   const nuevas = useRef(0);
 
@@ -204,6 +207,7 @@ function Formulario() {
         armado: m.armado ?? 'pieza',
       });
       setArmadoOriginal(m.armado ?? 'pieza');
+      setFamilia(m.familia);
       // Aparte, para que sin el #67 el formulario cargue igual.
       const { data: dp, error: errPara } = await supabase.from('v_catalogo_admin').select('para').eq('id', m.id).maybeSingle();
       if (errPara) setParaDisponible(false);
@@ -1205,6 +1209,8 @@ function Formulario() {
           </button>
         </div>
       </form>
+
+      {familia !== null ? <VaCon familia={familia} /> : null}
     </div>
   );
 }

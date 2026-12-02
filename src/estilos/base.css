@@ -4039,3 +4039,13 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
 .flujo__tabla-lotes { overflow-x: auto; margin-top: var(--e-3); }
 .flujo__destaca { font-weight: 500; color: var(--alerta-texto); }
 
+
+/* --- Va con: las piezas del mismo juego (#78) ------------------------ */
+
+.va-con__lista { list-style: none; margin: 0 0 var(--e-4); padding: 0; display: grid; gap: var(--e-2); }
+.va-con__fila {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-3);
+  padding: var(--e-2) var(--e-3); background: var(--panel); border-radius: var(--radio);
+}
+.va-con__nombre { font-family: var(--fuente-prosa); font-size: var(--t-16); color: var(--texto-fuerte); line-height: 1.3; min-width: 0; }
+.va-con { margin-top: var(--e-4); }
