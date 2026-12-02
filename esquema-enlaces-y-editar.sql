@@ -282,9 +282,60 @@ $fn$;
 revoke all on function agregar_a_pedido(bigint, bigint, int, text) from public, anon;
 grant execute on function agregar_a_pedido(bigint, bigint, int, text) to authenticated;
 
+-- Lo que debe la clienta de un crédito, para mirar su tope. Null si la
+-- venta no es a crédito o la clienta no tiene tope. Bloquea su ficha: dos
+-- cambios a la vez no se saltan el tope. Por dentro.
+create or replace function deuda_para_tope(p_venta_id bigint)
+returns numeric
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_cliente bigint;
+  v_tope    numeric;
+begin
+  select cliente_id into v_cliente from ventas where id = p_venta_id and credito_vence is not null;
+  if v_cliente is null then return null; end if;
+  select credito_tope_usd into v_tope from clientes where id = v_cliente for update;
+  if v_tope is null then return null; end if;
+  return deuda_comprobada_de(v_cliente);
+end;
+$fn$;
+revoke all on function deuda_para_tope(bigint) from public, anon, authenticated;
+
+-- Un crédito con tope: lo que debe después no puede pasarlo, salvo que el
+-- cambio no le sume deuda (una clienta que ya estaba sobre su tope puede
+-- cambiar una pieza por otra igual o más barata). Por dentro.
+create or replace function mirar_tope_de_venta(p_venta_id bigint, p_debia numeric)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_cliente bigint;
+  v_tope    numeric;
+  v_debe    numeric;
+begin
+  if p_debia is null then return; end if;
+  select v.cliente_id, c.credito_tope_usd into v_cliente, v_tope
+    from ventas v join clientes c on c.id = v.cliente_id
+   where v.id = p_venta_id;
+  v_debe := deuda_comprobada_de(v_cliente);
+  if v_tope is not null and v_debe > v_tope + 0.005 and v_debe > p_debia + 0.005 then
+    raise exception 'Con esa pieza debería $% BCV (sin contar pagos sin comprobar) y su tope es $% BCV.',
+      to_char(v_debe, 'FM999G999G990D00'), to_char(v_tope, 'FM999G999G990D00');
+  end if;
+end;
+$fn$;
+revoke all on function mirar_tope_de_venta(bigint, numeric) from public, anon, authenticated;
+
 -- Agregar una pieza a una venta por verificar (a crédito o no). Sale de
 -- esa ubicación, libre, y entra en bolívares a la tasa BCV DE LA VENTA.
-create or replace function agregar_a_venta(
+-- El tope del crédito lo mira quien la llama (`agregar_a_venta` enseguida;
+-- `cambiar_en_venta` cuando ya salió la otra pieza). Por dentro.
+create or replace function agregar_a_venta_dentro(
   p_venta_id     bigint,
   p_modelo_id    bigint,
   p_ubicacion_id bigint,
@@ -305,8 +356,6 @@ declare
   p          record;
   v_bs       numeric(14,2);
   v_total_bs numeric(14,2);
-  v_tope     numeric;
-  v_debe     numeric;
 begin
   if not es_personal() then
     raise exception 'Hay que iniciar sesión.';
@@ -371,18 +420,6 @@ begin
          total_usd = round(v_total_bs / v.tasa_venta_usada, 4)
    where id = v.id;
 
-  -- Un crédito con tope: lo que debe después no puede pasarlo.
-  if v.credito_vence is not null and v.cliente_id is not null then
-    select credito_tope_usd into v_tope from clientes where id = v.cliente_id for update;
-    if v_tope is not null then
-      v_debe := deuda_comprobada_de(v.cliente_id);
-      if v_debe > v_tope + 0.005 then
-        raise exception 'Con esa pieza debería $% BCV (sin contar pagos sin comprobar) y su tope es $% BCV.',
-          to_char(v_debe, 'FM999G999G990D00'), to_char(v_tope, 'FM999G999G990D00');
-      end if;
-    end if;
-  end if;
-
   insert into venta_cambios (venta_id, modelo_id, antes, despues, total_antes_bs, total_despues_bs, motivo, cambiado_por)
   values (v.id, p_modelo_id, v_tiene, v_tiene + p_cantidad, v.total_bs, v_total_bs, v_motivo, auth.uid());
 
@@ -390,6 +427,32 @@ begin
     'total_bs', v_total_bs,
     'total_bcv', round(v_total_bs / nullif(v.tasa_bcv_usada, 0), 4),
     'falta_bcv', falta_bcv_de(v.id));
+end;
+$fn$;
+revoke all on function agregar_a_venta_dentro(bigint, bigint, bigint, int, text) from public, anon, authenticated;
+
+create or replace function agregar_a_venta(
+  p_venta_id     bigint,
+  p_modelo_id    bigint,
+  p_ubicacion_id bigint,
+  p_cantidad     int,
+  p_motivo       text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_debia numeric;
+  v_resp  jsonb;
+begin
+  if not es_personal() then
+    raise exception 'Hay que iniciar sesión.';
+  end if;
+  v_debia := deuda_para_tope(p_venta_id);
+  v_resp  := agregar_a_venta_dentro(p_venta_id, p_modelo_id, p_ubicacion_id, p_cantidad, p_motivo);
+  perform mirar_tope_de_venta(p_venta_id, v_debia);
+  return v_resp;
 end;
 $fn$;
 revoke all on function agregar_a_venta(bigint, bigint, bigint, int, text) from public, anon;
@@ -462,6 +525,9 @@ language plpgsql
 security definer
 set search_path = public
 as $fn$
+declare
+  v_debia numeric;
+  v_resp  jsonb;
 begin
   if not es_personal() then
     raise exception 'Hay que iniciar sesión.';
@@ -472,8 +538,13 @@ begin
   if not exists (select 1 from venta_items where venta_id = p_venta_id and modelo_id = p_quitar_modelo and cantidad > 0) then
     raise exception 'Esa pieza no está en la venta.';
   end if;
-  perform agregar_a_venta(p_venta_id, p_agregar_modelo, p_ubicacion_id, p_agregar_cantidad, p_motivo);
-  return quitar_de_venta(p_venta_id, p_quitar_modelo, p_quitar_cantidad, p_motivo, p_devolver, p_metodo, p_monto);
+  -- El tope se mira al final, con la otra pieza ya fuera: cambiar una de
+  -- $20 por otra de $20 no le suma deuda aunque esté en su tope.
+  v_debia := deuda_para_tope(p_venta_id);
+  perform agregar_a_venta_dentro(p_venta_id, p_agregar_modelo, p_ubicacion_id, p_agregar_cantidad, p_motivo);
+  v_resp := quitar_de_venta(p_venta_id, p_quitar_modelo, p_quitar_cantidad, p_motivo, p_devolver, p_metodo, p_monto);
+  perform mirar_tope_de_venta(p_venta_id, v_debia);
+  return v_resp;
 end;
 $fn$;
 revoke all on function cambiar_en_venta(bigint, bigint, int, bigint, bigint, int, text, boolean, text, numeric) from public, anon;

@@ -1272,8 +1272,10 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
     `pedido_al_dia`, el tope de pedidos sin pagar y `apartadas_de` no
     cambian. El plazo tampoco.
   - **En un crédito**, agregar mira el tope de la clienta
-    (`deuda_comprobada_de`), como `vender_a_credito`. Anularlo entero sigue
-    siendo del administrador.
+    (`deuda_comprobada_de`), como `vender_a_credito`; al cambiar, con la otra
+    pieza ya fuera, y nunca frena un cambio que no le suma deuda
+    (`deuda_para_tope`, `mirar_tope_de_venta`). Anularlo entero sigue siendo
+    del administrador.
 - **Mover una pieza de ubicación** es un toque: el botón "Mover" del Inventario
   (junto a Editar) y el de cada tarjeta del Mostrador, de las dos caras. Lo hace
   `mover_existencia` en una transacción y queda en `movimientos`.
