@@ -1,5 +1,5 @@
 import { contraste } from '../paginas/revendedor/catalogo/tema.ts';
-import type { NivelNota } from './tipos.ts';
+import type { Duracion, Estacion, Estela, Momento, NivelNota } from './tipos.ts';
 
 /*
   LA FICHA DE UN PERFUME (#79), lo puro.
@@ -103,3 +103,13 @@ export function letraSobre(color: string): '#ffffff' | '#1f4045' | null {
   if (contraste(OSCURO, color) >= 4.5) return OSCURO;
   return null;
 }
+
+/** Cómo se dice cada cosa en pantalla, en el formulario, la ficha y la imagen. */
+export const NIVELES: { valor: NivelNota; texto: string }[] = [
+  { valor: 'salida', texto: 'Salida' }, { valor: 'corazon', texto: 'Corazón' },
+  { valor: 'fondo', texto: 'Fondo' }, { valor: 'general', texto: 'Notas' },
+];
+export const DURACIONES: Record<Duracion, string> = { suave: 'Suave', moderada: 'Moderada', duradera: 'Duradera', muy_duradera: 'Muy duradera' };
+export const ESTELAS: Record<Estela, string> = { suave: 'Suave', moderada: 'Moderada', fuerte: 'Fuerte', enorme: 'Enorme' };
+export const ESTACIONES: Record<Estacion, string> = { primavera: 'Primavera', verano: 'Verano', otono: 'Otoño', invierno: 'Invierno' };
+export const MOMENTOS: Record<Momento, string> = { dia: 'Día', noche: 'Noche' };

@@ -61,7 +61,7 @@ export function useUbicaciones() {
  */
 const SEMILLA = [
   'anillo', 'arete', 'cadena', 'collar',
-  'pulsera', 'set', 'tobillera', 'cabello',
+  'pulsera', 'set', 'tobillera', 'cabello', 'perfume',
 ];
 
 export function useCategorias() {

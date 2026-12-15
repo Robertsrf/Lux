@@ -4,6 +4,7 @@ import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Ayuda, Campo, Cargando } from '../../componentes/Piezas';
 import { Icono } from '../../componentes/Iconos';
 import { VaCon } from '../../componentes/VaCon';
+import { EditorPerfume } from '../../componentes/EditorPerfume';
 import {
   aDolaresReales, aMonto, binanceDesdeBs, deMonto, formatearBcv, formatearBinance, formatearBs,
   formatearMonto, formatearPorcentaje, leerCifra, precioEnBs,
@@ -696,7 +697,8 @@ function Formulario() {
           {/* Un dije va sin lo de tienda: se lo cobra la base en la que va,
               y así cadena + dije cuesta lo que una pieza con los dos costos
               sumados (esquema-dijes.sql). */}
-          <Campo
+          {/* Un perfume no se arma: ni dije ni base (#79). */}
+          {form.categoria !== 'perfume' ? <Campo
             etiqueta="Tipo de pieza"
             htmlFor="m-armado"
             pista={form.armado === 'dije'
@@ -710,7 +712,10 @@ function Formulario() {
               <option value="base">Base para armar: cadena o pulsera para un dije</option>
               <option value="dije">Dije</option>
             </select>
-          </Campo>
+          </Campo> : null}
+          {form.categoria === 'perfume' && familia === null ? (
+            <p className="campo__pista">Guárdalo y vuelve a abrirlo para llenar su ficha: acordes, notas y descripción.</p>
+          ) : null}
 
           {paraDisponible ? (
             <Campo
@@ -1210,6 +1215,7 @@ function Formulario() {
         </div>
       </form>
 
+      {familia !== null && form.categoria === 'perfume' ? <EditorPerfume familia={familia} /> : null}
       {familia !== null ? <VaCon familia={familia} /> : null}
     </div>
   );

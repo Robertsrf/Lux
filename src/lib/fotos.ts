@@ -125,6 +125,24 @@ export async function subirFoto(sku: string, foto: FotoProcesada): Promise<Rutas
 }
 
 /**
+ * La foto de una nota de perfume (#79), en `notas/<clave>/`: la base solo
+ * acepta fotos de notas ahí. Se ve pequeña, pero se guardan las dos como
+ * cualquier foto.
+ */
+export async function subirFotoNota(clave: string, foto: FotoProcesada): Promise<RutasFoto> {
+  const carpeta = `notas/${clave.replace(/[^a-z0-9._-]/g, '_')}`;
+  const marca = Date.now();
+  const opciones = { contentType: 'image/webp', upsert: false, cacheControl: '31536000' };
+  const rutaGrande = `${carpeta}/${marca}.webp`;
+  const rutaThumb = `${carpeta}/${marca}-thumb.webp`;
+  const g = await supabase.storage.from(BUCKET).upload(rutaGrande, foto.grande, opciones);
+  if (g.error) throw g.error;
+  const t = await supabase.storage.from(BUCKET).upload(rutaThumb, foto.thumb, opciones);
+  if (t.error) throw t.error;
+  return { foto_path: rutaGrande, foto_thumb_path: rutaThumb };
+}
+
+/**
  * El logo de un revendedor, para la cabecera de su catálogo. Se dibuja a
  * 56 px en un círculo: con 400 px de lado sobra para cualquier pantalla, y
  * pesa menos que una sola miniatura del catálogo.
