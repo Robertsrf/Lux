@@ -643,6 +643,33 @@ async function main() {
     dice(abre ? !error && justas : !!error, `admin_inicio(): ${quien}`,
       error ? (abre ? 'ERROR ' + error.message : 'rechazada') : claves.join(', '));
   }
+  // Las cuentas (#80): las reglas, cerradas a todos; las puertas, solo el
+  // dueño. Y lo que quedó, mes por mes, suma lo mismo que el dinero del Flujo.
+  const INTERNAS_80 = [['libro_movimientos', { p_desde: hoy, p_hasta: hoy }], ['salidas_capital', { p_desde: hoy, p_hasta: hoy }],
+    ['te_dejo_lineas', { p_desde: hoy, p_hasta: hoy }], ['cifra_ve', { p: 1 }], ['nombre_pieza', { p_modelo: 1 }]];
+  for (const [f, args] of INTERNAS_80) {
+    for (const [quien, S] of [['sin sesion', P], ['ella', V], ['el administrador', A]]) {
+      const { error } = await S.rpc(f, args);
+      dice(!!error, `${f}(): cerrada para ${quien}`, error ? 'rechazada ' + error.code : 'RESPONDIO');
+    }
+  }
+  const PUERTAS_80 = [['admin_libro', { p_desde: hoy, p_hasta: hoy }], ['admin_cuentas_meses', {}], ['admin_cuentas_piezas', {}],
+    ['admin_cuentas_lineas', { p_desde: hoy, p_hasta: hoy }], ['admin_reinvertido', {}]];
+  for (const [f, args] of PUERTAS_80) {
+    for (const [quien, S, abre] of [['sin sesion', P, false], ['ella', V, false], ['el administrador', A, true]]) {
+      const { data, error } = await S.rpc(f, args);
+      dice(abre ? !error && Array.isArray(data) : !!error, `${f}(): ${quien}`,
+        error ? (abre ? 'ERROR ' + error.message : 'rechazada') : (data?.length ?? 0) + ' fila(s)');
+    }
+  }
+  {
+    const meses = await A.rpc('admin_cuentas_meses', {});
+    const fl = await A.rpc('admin_flujo', {});
+    const quedo = (meses.data ?? []).filter((m) => m.concepto === 'quedo').reduce((s, m) => s + Number(m.bcv), 0);
+    const dinero = Number((fl.data ?? []).find((f) => f.concepto === 'dinero')?.bcv ?? 0);
+    dice(!meses.error && !fl.error && Math.abs(quedo - dinero) <= 0.05, 'Las cuentas: lo que quedó mes por mes = el dinero del Flujo',
+      `${quedo.toFixed(2)} vs ${dinero.toFixed(2)}`);
+  }
   const anotar = (S) => S.rpc('admin_anotar_caja', {
     p_tipo: 'salida', p_fecha: null, p_categoria: 'otro_gasto', p_concepto: 'verificar',
     p_metodo: 'efectivo_bs', p_monto: 0, p_referencia: null,

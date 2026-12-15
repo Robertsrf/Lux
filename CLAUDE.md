@@ -705,6 +705,26 @@ cifras que solo CUENTA sobre las vistas de siempre (`v_ventas_por_verificar`,
 `v_abonos_detalle`, `v_pedido_vendedora`, `v_apartados_revendedor`,
 `v_credito`, `v_conteos`); no copia ninguna regla.
 
+**Las cuentas** (#80, `esquema-las-cuentas.sql`): todo el dinero en un sitio,
+sobre las reglas de siempre. `caja_flujo` trae al final `momento`, `venta_id`,
+`abono_id` y `caja_id`. `salidas_capital(desde, hasta)` (revocada) es una fila
+por lote (mercancía y exhibidores, con su flete) y por inversión: la regla de
+lo que salió en lotes e inversiones, y `flujo_negocio` la suma (no la copia).
+`libro_movimientos(desde, hasta)` (revocada) es una fila por movimiento de
+dinero (lo de `caja_flujo` más `salidas_capital`), con montos positivos y
+`signo`. `te_dejo_lineas(desde, hasta)` (revocada) es lo que dejó cada línea
+vendida: cobrado − mercancía y flete congelados (`costo_puesto_usd_snap`) −
+empaque si no es dije, en Bs, $ Binance y $ BCV con las tasas de la venta;
+su suma del mes es la `contribucion_mes_bcv` de `plan_ventas` (lo prueba
+PGlite). Solo el administrador: `admin_libro` (con `saldo_anterior`),
+`admin_cuentas_meses` (un concepto por fila: entró, gastos de la tienda,
+mercancía, inversiones, retiros, quedó, te dejó y ganaste),
+`admin_cuentas_piezas`, `admin_cuentas_lineas` y `admin_reinvertido`.
+**"Ganaste" resta los gastos PAGADOS (la Caja), no los de Costos** (decisión
+del dueño del 15/12/2026: los meses pasados tienen que salir bien aunque
+Costos cambie), y sin el empaque anotado, que ya se resta pieza por pieza.
+Inicio y Reportes siguen con el plan de Costos, y lo dicen.
+
 **El día y el mes son los de Venezuela** (#75): toda cuenta que corte "hoy" o
 "este mes" usa `hoy_ve()`, `dia_ve(momento)` e `inicio_mes_ve()`, nunca
 `current_date`, `fecha::date` ni `date_trunc('month', now())`: la base corre en
@@ -1773,7 +1793,7 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
 ## Antes de publicar
 
 ```bash
-npm run verificar     # 458 comprobaciones con las dos sesiones (465 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
+npm run verificar     # 489 comprobaciones con las dos sesiones (496 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
 npm run pruebas       # lo que no es base: `lib/ofertas.ts`, `lib/dominio.ts`, el tema del revendedor y su logo, la tarjeta y el reenvío, y los guiones de scripts/
 npm run build         # tsc --noEmit + vite build
 npx wrangler@4.157.0 deploy --dry-run   # si tocaste wrangler.jsonc o cloudflare/
