@@ -478,4 +478,293 @@ $fn$;
 revoke all on function admin_libro(date, date) from public, anon;
 grant execute on function admin_libro(date, date) to authenticated;
 
+-- ---------------------------------------------------------------------
+-- 2. MESES, PIEZAS Y REINVERTIDO
+-- ---------------------------------------------------------------------
+
+-- Lo que dejó cada línea vendida: lo cobrado, menos la mercancía y su flete
+-- (congelados al vender, en $ Binance) y el empaque. La cuenta de
+-- plan_ventas, línea por línea (su "contribución" del mes es la suma de
+-- esto en el mes): a $ BCV con las tasas de la venta, el empaque de
+-- configuración por pieza que no es dije. Lo de fuera del catálogo
+-- (extra_bs) no entra: no se sabe lo que costó. Las notas de crédito, con
+-- sus cantidades negativas, restan; las anuladas y las líneas en cero no
+-- salen.
+create or replace function te_dejo_lineas(p_desde date, p_hasta date)
+returns table (venta_id bigint, item_id bigint, dia date, momento timestamptz, modelo_id bigint,
+               familia bigint, cantidad int, es_dije boolean, motivo_rebaja text,
+               cobrado_bs numeric, cobrado_binance numeric, cobrado_bcv numeric,
+               mercancia_bs numeric, mercancia_binance numeric, mercancia_bcv numeric,
+               empaque_bs numeric, empaque_binance numeric, empaque_bcv numeric,
+               te_dejo_bs numeric, te_dejo_binance numeric, te_dejo_bcv numeric)
+language sql
+stable
+security definer
+set search_path = public
+as $fn$
+  with cfg as (
+    select coalesce((select valor from configuracion where clave = 'empaque_por_pieza_usd'), 0) as empaque
+  ),
+  l as (
+    select v.id as venta_id, i.id as item_id, dia_ve(v.fecha) as dia, v.fecha as momento, i.modelo_id,
+           coalesce(m.familia_id, m.id) as familia, i.cantidad, i.es_dije, i.motivo_rebaja,
+           v.tasa_bcv_usada as tb, v.tasa_venta_usada as tv,
+           i.precio_unitario_bs * i.cantidad as cob_bs,
+           i.costo_puesto_usd_snap * i.cantidad as mer_bin,
+           -- Como plan_ventas: el empaque, solo en las piezas que no son dije.
+           case when coalesce(not i.es_dije, false) then cfg.empaque * i.cantidad else 0 end as emp_bcv
+      from ventas v
+      join venta_items i on i.venta_id = v.id and i.cantidad <> 0
+      join modelos m on m.id = i.modelo_id
+      cross join cfg
+     where not v.anulada
+       and v.fecha >= (p_desde::timestamp at time zone 'America/Caracas')
+       and v.fecha < ((p_hasta + 1)::timestamp at time zone 'America/Caracas')
+  )
+  select venta_id, item_id, dia, momento, modelo_id, familia, cantidad, es_dije, motivo_rebaja,
+         cob_bs, cob_bs / tv, cob_bs / tb,
+         mer_bin * tv, mer_bin, mer_bin * tv / tb,
+         emp_bcv * tb, emp_bcv * tb / tv, emp_bcv,
+         cob_bs - mer_bin * tv - emp_bcv * tb,
+         cob_bs / tv - mer_bin - emp_bcv * tb / tv,
+         cob_bs / tb - mer_bin * tv / tb - emp_bcv
+    from l;
+$fn$;
+revoke all on function te_dejo_lineas(date, date) from public, anon, authenticated;
+
+-- Mes por mes (del primero con algo al último del período, sin huecos):
+-- cada concepto en bolívares, $ Binance y $ BCV.
+--   entro, aportes · lo que entró (ventas, abonos, aportes, otros ingresos)
+--   gastos_tienda  · lo que salió por la caja menos mercancía, retiros y
+--                    devoluciones (con el empaque); empaque_pagado, aparte
+--   mercancia      · lotes y lo anotado en la caja como mercancía
+--   inversiones    · exhibidores de los lotes e Inversiones
+--   retiros, devoluciones, quedo (entró − todo lo que salió)
+--   vendido, mercancia_vendida, empaque, te_dejo · de te_dejo_lineas
+--   gastos_ganancia · gastos_tienda − empaque_pagado (el empaque ya se resta
+--                    pieza por pieza: restarlo otra vez lo contaría dos veces)
+--   ganaste        · te_dejo − gastos_ganancia (decisión del dueño del
+--                    15/12/2026: contra los gastos pagados, no los de Costos)
+create or replace function admin_cuentas_meses(p_desde date default null, p_hasta date default null)
+returns table (mes date, concepto text, bs numeric, binance numeric, bcv numeric)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $fn$
+#variable_conflict use_column
+declare
+  v_desde date := coalesce(p_desde, date '2000-01-01');
+  v_hasta date := coalesce(p_hasta, hoy_ve());
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador ve las cuentas.';
+  end if;
+
+  return query
+  with
+  lib as (
+    select date_trunc('month', l.dia)::date as mes, l.* from libro_movimientos(v_desde, v_hasta) l
+  ),
+  ven as (
+    select date_trunc('month', t.dia)::date as mes, t.* from te_dejo_lineas(v_desde, v_hasta) t
+  ),
+  meses as (
+    select generate_series(min(x.mes), max(x.mes), interval '1 month')::date as mes
+      from (select lib.mes from lib union all select ven.mes from ven) x
+  ),
+  conceptos(orden, concepto) as (
+    values (1, 'entro'), (2, 'aportes'), (3, 'gastos_tienda'), (4, 'empaque_pagado'), (5, 'mercancia'),
+           (6, 'inversiones'), (7, 'retiros'), (8, 'devoluciones'), (9, 'quedo'), (10, 'vendido'),
+           (11, 'mercancia_vendida'), (12, 'empaque'), (13, 'te_dejo'), (14, 'gastos_ganancia'), (15, 'ganaste')
+  ),
+  dinero as (
+    select lib.mes, k.concepto,
+           sum(lib.bs) as bs, sum(lib.binance) as binance, sum(lib.bcv) as bcv
+      from lib
+      cross join lateral (values
+        (case when lib.signo > 0 then 'entro' end),
+        (case when lib.tipo = 'aporte' then 'aportes' end),
+        (case when lib.tipo = 'gasto' and lib.categoria <> 'mercancia' then 'gastos_tienda' end),
+        (case when lib.tipo = 'gasto' and lib.categoria = 'empaque' then 'empaque_pagado' end),
+        (case when lib.tipo = 'lote_mercancia' or (lib.tipo = 'gasto' and lib.categoria = 'mercancia') then 'mercancia' end),
+        (case when lib.tipo in ('lote_exhibidores', 'inversion') then 'inversiones' end),
+        (case when lib.tipo = 'retiro' then 'retiros' end),
+        (case when lib.tipo = 'devolucion' then 'devoluciones' end)
+      ) k(concepto)
+     where k.concepto is not null
+     group by lib.mes, k.concepto
+    union all
+    select lib.mes, 'quedo', sum(lib.signo * lib.bs), sum(lib.signo * lib.binance), sum(lib.signo * lib.bcv)
+      from lib group by lib.mes
+  ),
+  vendido as (
+    select ven.mes, k.concepto, sum(k.bs) as bs, sum(k.binance) as binance, sum(k.bcv) as bcv
+      from ven
+      cross join lateral (values
+        ('vendido', ven.cobrado_bs, ven.cobrado_binance, ven.cobrado_bcv),
+        ('mercancia_vendida', ven.mercancia_bs, ven.mercancia_binance, ven.mercancia_bcv),
+        ('empaque', ven.empaque_bs, ven.empaque_binance, ven.empaque_bcv),
+        ('te_dejo', ven.te_dejo_bs, ven.te_dejo_binance, ven.te_dejo_bcv)
+      ) k(concepto, bs, binance, bcv)
+     group by ven.mes, k.concepto
+  ),
+  base as (
+    select * from dinero union all select * from vendido
+  ),
+  rejilla as (
+    select me.mes, c.orden, c.concepto,
+           coalesce(b.bs, 0) as bs, coalesce(b.binance, 0) as binance, coalesce(b.bcv, 0) as bcv
+      from meses me cross join conceptos c
+      left join base b on b.mes = me.mes and b.concepto = c.concepto
+  ),
+  calc as (
+    select r.mes, r.orden, r.concepto,
+           case r.concepto
+             when 'gastos_ganancia' then g.bs - e.bs
+             when 'ganaste' then t.bs - (g.bs - e.bs)
+             else r.bs end as bs,
+           case r.concepto
+             when 'gastos_ganancia' then g.binance - e.binance
+             when 'ganaste' then t.binance - (g.binance - e.binance)
+             else r.binance end as binance,
+           case r.concepto
+             when 'gastos_ganancia' then g.bcv - e.bcv
+             when 'ganaste' then t.bcv - (g.bcv - e.bcv)
+             else r.bcv end as bcv
+      from rejilla r
+      join rejilla g on g.mes = r.mes and g.concepto = 'gastos_tienda'
+      join rejilla e on e.mes = r.mes and e.concepto = 'empaque_pagado'
+      join rejilla t on t.mes = r.mes and t.concepto = 'te_dejo'
+  )
+  select c.mes, c.concepto, round(c.bs, 2), round(c.binance, 2), round(c.bcv, 2)
+    from calc c
+   order by c.mes, c.orden;
+end;
+$fn$;
+revoke all on function admin_cuentas_meses(date, date) from public, anon;
+grant execute on function admin_cuentas_meses(date, date) to authenticated;
+
+-- Por producto (las medidas juntas): cuántas se vendieron y lo que dejaron.
+create or replace function admin_cuentas_piezas(p_desde date default null, p_hasta date default null)
+returns table (familia bigint, nombre text, categoria text, vendidas int,
+               cobrado_bs numeric, cobrado_binance numeric, cobrado_bcv numeric,
+               mercancia_bs numeric, mercancia_binance numeric, mercancia_bcv numeric,
+               empaque_bs numeric, empaque_binance numeric, empaque_bcv numeric,
+               te_dejo_bs numeric, te_dejo_binance numeric, te_dejo_bcv numeric)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $fn$
+#variable_conflict use_column
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador ve las cuentas.';
+  end if;
+
+  return query
+  select t.familia, m.nombre, m.categoria, sum(t.cantidad)::int,
+         round(sum(t.cobrado_bs), 2), round(sum(t.cobrado_binance), 2), round(sum(t.cobrado_bcv), 2),
+         round(sum(t.mercancia_bs), 2), round(sum(t.mercancia_binance), 2), round(sum(t.mercancia_bcv), 2),
+         round(sum(t.empaque_bs), 2), round(sum(t.empaque_binance), 2), round(sum(t.empaque_bcv), 2),
+         round(sum(t.te_dejo_bs), 2), round(sum(t.te_dejo_binance), 2), round(sum(t.te_dejo_bcv), 2)
+    from te_dejo_lineas(coalesce(p_desde, date '2000-01-01'), coalesce(p_hasta, hoy_ve())) t
+    join modelos m on m.id = t.familia
+   group by t.familia, m.nombre, m.categoria
+   order by sum(t.te_dejo_bcv) desc;
+end;
+$fn$;
+revoke all on function admin_cuentas_piezas(date, date) from public, anon;
+grant execute on function admin_cuentas_piezas(date, date) to authenticated;
+
+-- Cada línea vendida, con su pieza y su clienta: el detalle de un producto
+-- (p_familia) y la hoja "Piezas" del Excel (sin p_familia).
+create or replace function admin_cuentas_lineas(p_desde date default null, p_hasta date default null,
+                                                p_familia bigint default null)
+returns table (venta_id bigint, item_id bigint, dia date, momento timestamptz, modelo_id bigint,
+               familia bigint, cantidad int, es_dije boolean, motivo_rebaja text,
+               cobrado_bs numeric, cobrado_binance numeric, cobrado_bcv numeric,
+               mercancia_bs numeric, mercancia_binance numeric, mercancia_bcv numeric,
+               empaque_bs numeric, empaque_binance numeric, empaque_bcv numeric,
+               te_dejo_bs numeric, te_dejo_binance numeric, te_dejo_bcv numeric,
+               nombre text, variante text, categoria text, cliente text, devolucion boolean)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $fn$
+#variable_conflict use_column
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador ve las cuentas.';
+  end if;
+
+  return query
+  select t.venta_id, t.item_id, t.dia, t.momento, t.modelo_id, t.familia, t.cantidad, t.es_dije,
+         t.motivo_rebaja,
+         round(t.cobrado_bs, 2), round(t.cobrado_binance, 2), round(t.cobrado_bcv, 2),
+         round(t.mercancia_bs, 2), round(t.mercancia_binance, 2), round(t.mercancia_bcv, 2),
+         round(t.empaque_bs, 2), round(t.empaque_binance, 2), round(t.empaque_bcv, 2),
+         round(t.te_dejo_bs, 2), round(t.te_dejo_binance, 2), round(t.te_dejo_bcv, 2),
+         m.nombre, nullif(btrim(m.variante), ''), m.categoria,
+         coalesce(k.nombre_completo, v.cliente_nombre), v.devolucion_de is not null
+    from te_dejo_lineas(coalesce(p_desde, date '2000-01-01'), coalesce(p_hasta, hoy_ve())) t
+    join modelos m on m.id = t.modelo_id
+    join ventas v on v.id = t.venta_id
+    left join clientes k on k.id = v.cliente_id
+   where p_familia is null or t.familia = p_familia
+   order by t.momento, t.item_id;
+end;
+$fn$;
+revoke all on function admin_cuentas_lineas(date, date, bigint) from public, anon;
+grant execute on function admin_cuentas_lineas(date, date, bigint) to authenticated;
+
+-- Reinvertido: mes por mes, desde el primer lote o la primera venta hasta
+-- hoy, lo que devolvieron las piezas vendidas (su mercancía y flete) y lo
+-- que se pagó en lotes (mercancía y su flete; los exhibidores no). Desde
+-- el principio, lotes − devolvieron = lo que hay en la tienda + en camino +
+-- sin rastro de flujo_negocio (las dos cuentan lo vendido igual).
+create or replace function admin_reinvertido()
+returns table (mes date, devolvieron_binance numeric, devolvieron_bcv numeric,
+               lotes_binance numeric, lotes_bcv numeric)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $fn$
+#variable_conflict use_column
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador ve las cuentas.';
+  end if;
+
+  return query
+  with
+  dev as (
+    select date_trunc('month', t.dia)::date as mes,
+           sum(t.mercancia_binance) as bin, sum(t.mercancia_bcv) as bcv
+      from te_dejo_lineas(date '2000-01-01', hoy_ve()) t group by 1
+  ),
+  lot as (
+    select date_trunc('month', k.dia)::date as mes, sum(k.binance) as bin, sum(k.bcv) as bcv
+      from salidas_capital(date '2000-01-01', hoy_ve()) k where k.concepto = 'mercancia' group by 1
+  ),
+  meses as (
+    select generate_series(min(x.mes), date_trunc('month', hoy_ve())::date, interval '1 month')::date as mes
+      from (select dev.mes from dev union all select lot.mes from lot) x
+    having min(x.mes) is not null
+  )
+  select me.mes,
+         round(coalesce(d.bin, 0), 2), round(coalesce(d.bcv, 0), 2),
+         round(coalesce(l.bin, 0), 2), round(coalesce(l.bcv, 0), 2)
+    from meses me
+    left join dev d on d.mes = me.mes
+    left join lot l on l.mes = me.mes
+   order by me.mes;
+end;
+$fn$;
+revoke all on function admin_reinvertido() from public, anon;
+grant execute on function admin_reinvertido() to authenticated;
+
 notify pgrst, 'reload schema';
