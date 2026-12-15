@@ -1,4 +1,5 @@
 import { formatearBcv, formatearMonto, restarCifras, sumarCifras } from './dinero.ts';
+import { CATEGORIAS_CAJA, METODOS_PAGO } from './tipos.ts';
 
 /**
  * Las cuentas (#80). La base da los renglones ya contados (`admin_libro`,
@@ -202,3 +203,28 @@ export function periodoDeRuta(params: URLSearchParams, hoy: string): { clave: Cl
   if (p === 'todo') return { clave: 'todo', desde: null, hasta: hoy };
   return { clave: 'mes', desde: `${hoy.slice(0, 8)}01`, hasta: hoy };
 }
+
+const NOMBRE_TIPO: Record<string, string> = {
+  saldo_anterior: 'Venías con',
+  venta: 'Venta',
+  abono: 'Abono',
+  gasto: 'Gasto',
+  retiro: 'Retiro del dueño',
+  aporte: 'Aporte del dueño',
+  devolucion: 'Devolución',
+  otro_ingreso: 'Otro ingreso',
+  lote_mercancia: 'Lote · mercancía',
+  lote_exhibidores: 'Lote · exhibidores',
+  inversion: 'Inversión',
+};
+
+/** "Qué" fue un movimiento, como se dice en la pantalla y en el Excel. */
+export const nombreTipo = (tipo: string): string => NOMBRE_TIPO[tipo] ?? tipo;
+
+/** La categoría de la caja con su nombre de siempre ("Servicios: luz, agua, internet"). */
+export const nombreCategoria = (c: string | null): string =>
+  c ? CATEGORIAS_CAJA.find((x) => x.valor === c)?.texto ?? c : '';
+
+/** La forma de pago con su nombre ("Pago móvil"). */
+export const nombreMetodo = (m: string | null): string =>
+  m ? METODOS_PAGO.find((x) => x.valor === m)?.texto ?? m : '';

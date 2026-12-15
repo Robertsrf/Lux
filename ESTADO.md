@@ -182,6 +182,13 @@ que despierta así es justo el patrón de una cuenta comprometida. Antes de
 subirlo: leer su código (es uno solo, `dist/index.mjs`) y buscar `fetch`,
 `eval` o `localStorage`, que hoy no tiene.
 
+**`write-excel-file` va fijado en `4.1.17`, sin `^`** (15/12/2026, el Excel de
+Las cuentas). Se carga solo al tocar "Descargar Excel" (`import()` en
+`lib/excelCuentas.ts`) y se usa su entrada `/browser`, que arma el `.xlsx` con
+`fflate`. `npm audit` avisa por `archiver-node` (y su `minimatch`): esa parte es
+de su entrada para Node y no llega al sitio (comprobado: `archiver` no sale en
+`dist/`). Antes de subirlo, mirar que siga así.
+
 **La política de seguridad de contenido** (`vite.config.ts`, solo al
 construir) dice que la página carga cosas de sí misma y del proyecto de
 Supabase, nada más. Si una dependencia nueva necesita otro origen (un CDN, un
