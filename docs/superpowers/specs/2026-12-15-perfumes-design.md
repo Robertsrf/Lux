@@ -54,6 +54,9 @@ Todo en español.
    - Dónde: en la **administración** (Inventario y formulario), en el
      **Mostrador** (el visor de cada pieza) y en el **panel del revendedor**
      (donde ve sus piezas). No en el catálogo público (decisión del dueño).
+   - La imagen que baja un **revendedor** lleva su marca (su nombre o su
+     logo) y "Lux by Emory" en pequeño, como su catálogo; ningún contacto de
+     Lux (decisión del dueño).
 
 ## Lo que no se hace
 
