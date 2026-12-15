@@ -78,13 +78,16 @@ revoke all on perfume_acordes from public, anon, authenticated;
 
 -- Los acordes de fragrantica.es, cada uno con un color que lo distingue. El
 -- dueño los cambia en el formulario; correr esto otra vez no los pisa.
+-- Con sus nombres de allá: "afrutados", "cálido especiado", "fresco
+-- especiado" y "pachulí" salen tal cual de un texto pegado de verdad
+-- (Candee, 15/12/2026). Uno que no esté se crea al guardar, con color neutro.
 insert into perfume_acordes (nombre, clave, color)
 select n, clave_perfume(n), c
   from (values
-    ('cítrico', '#e8cf3a'), ('frutal', '#e0663d'), ('floral', '#e78fb3'),
+    ('cítrico', '#e8cf3a'), ('afrutados', '#e0663d'), ('floral', '#e78fb3'),
     ('floral blanco', '#efe4cf'), ('rosa', '#d9436f'), ('dulce', '#c2416b'),
     ('avainillado', '#f1dcb4'), ('amaderado', '#7a5230'), ('almizclado', '#c9b8c4'),
-    ('ámbar', '#c47a2c'), ('especiado cálido', '#a3341f'), ('especiado fresco', '#6fae5b'),
+    ('ámbar', '#c47a2c'), ('cálido especiado', '#a3341f'), ('fresco especiado', '#6fae5b'),
     ('aromático', '#4f8c7a'), ('fresco', '#8fd3e0'), ('verde', '#3f8f3a'),
     ('atalcado', '#ead7e3'), ('cuero', '#5b3a29'), ('ahumado', '#6b6a6a'),
     ('terroso', '#6e5a3a'), ('acuático', '#3d8fc4'), ('ozónico', '#b9dde8'),
@@ -95,7 +98,7 @@ select n, clave_perfume(n), c
     ('metálico', '#a4a9ad'), ('mineral', '#9aa3a6'), ('cereza', '#9e1b32'),
     ('caramelo', '#b8692a'), ('iris', '#9c8fc4'), ('violeta', '#7b5aa6'),
     ('tuberosa', '#f0e6d6'), ('lavanda', '#9a87c9'), ('salado', '#c8d6d9'),
-    ('anisado', '#cfd9a8'), ('marino', '#2f6f9e')
+    ('anisado', '#cfd9a8'), ('marino', '#2f6f9e'), ('pachulí', '#5e4b32')
   ) v(n, c)
 on conflict (clave) do nothing;
 

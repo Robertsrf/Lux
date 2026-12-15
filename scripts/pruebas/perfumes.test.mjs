@@ -93,3 +93,12 @@ test('cuadriculaNotas: el tope de tamaño se puede pedir', async () => {
   const { cuadriculaNotas } = await import('../../src/lib/perfumes.ts');
   assert.equal(cuadriculaNotas(2, 1200, 5, 110).diametro, 110);
 });
+
+// Copiado de verdad de fragrantica.es (Candee, de Odyssey), 15/12/2026.
+const CANDEE = 'acordes principales\nafrutados\ndulce\npachulí\ncaramelo\namaderado\ncálido especiado\nfresco especiado\nalmizclado\nfloral blanco\n';
+
+test('leerFragrantica lee lo pegado de verdad de fragrantica.es', () => {
+  const r = leerFragrantica(CANDEE);
+  assert.deepEqual(r.acordes, ['afrutados', 'dulce', 'pachulí', 'caramelo', 'amaderado', 'cálido especiado', 'fresco especiado', 'almizclado', 'floral blanco']);
+  assert.deepEqual(r.notas, []);
+});
