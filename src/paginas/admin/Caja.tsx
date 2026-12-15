@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../../lib/supabase';
-import { Aviso, Ayuda, Campo, Cargando, Vacio } from '../../componentes/Piezas';
+import { Aviso, Ayuda, Cargando, Vacio } from '../../componentes/Piezas';
 import { Banda } from '../../componentes/Banda';
+import { AnotarCaja, Gaveta } from './cuentas/CajaPiezas';
 import { useTasa } from '../../hooks/useTasa';
 import {
-  abonoEnBcv, formatearBcv, formatearBinance, formatearBs, formatearMonto, formatearPorcentaje,
-  leerCifra, restarCifras, sumarCifras,
+  formatearBcv, formatearBinance, formatearBs, formatearMonto, formatearPorcentaje,
+  restarCifras, sumarCifras,
 } from '../../lib/dinero';
-import type { Tasas } from '../../lib/dinero';
-import { CATEGORIAS_CAJA, METODOS_EN_DOLARES, METODOS_PAGO, PIDE_REFERENCIA } from '../../lib/tipos';
+import { CATEGORIAS_CAJA, METODOS_PAGO } from '../../lib/tipos';
 import type {
-  CajaPorCategoria, CajaPorDia, CajaPorMetodo, MetodoPago, MovimientoCaja, TipoCaja,
+  CajaPorCategoria, CajaPorDia, CajaPorMetodo, MetodoPago, MovimientoCaja,
 } from '../../lib/tipos';
 
 /**
@@ -91,16 +91,6 @@ function ultimosMeses(hoy: string): string[] {
 
 const textoMetodo = (m: MetodoPago) => METODOS_PAGO.find((x) => x.valor === m)?.texto ?? m;
 const textoCategoria = (c: string) => CATEGORIAS_CAJA.find((x) => x.valor === c)?.texto ?? c;
-
-/**
- * Una cifra del libro en la moneda de su forma de pago. En dólares va la
- * cifra sola: el renglón dice "En dólares Binance" una vez, como la
- * cabecera de una columna. Repetirlo en cada celda no cabía en tres
- * columnas al lado del formulario.
- */
-function enSuMoneda(bs: number, usd: number | null, enDolares: boolean): string {
-  return enDolares ? formatearMonto(usd ?? 0) : formatearBs(bs);
-}
 
 /** La parte de un total, en por ciento. Solo para leer: no entra en ninguna cuenta. */
 function parteDe(parte: number, total: number): string {
@@ -239,7 +229,7 @@ export function Caja() {
 
       <div className="caja">
         <div className="caja__anotar">
-          <AnotarMovimiento hoy={hoy} tasa={tasa} conceptos={conceptos} alAnotar={alAnotar} />
+          <AnotarCaja hoy={hoy} tasa={tasa} conceptos={conceptos} alAnotar={alAnotar} />
 
           <Ayuda titulo="Qué se anota y qué no">
             <p>
@@ -299,68 +289,7 @@ export function Caja() {
           ) : (
             <section className="tarjeta" aria-labelledby="caja-titulo">
               <h2 id="caja-titulo">{titulo}</h2>
-              <div className="libro-envoltura">
-              <table className="libro">
-                <thead>
-                  <tr>
-                    <th scope="col">Forma de pago</th>
-                    <th scope="col" className="num solo-ancho">Entró</th>
-                    <th scope="col" className="num solo-ancho">Salió</th>
-                    <th scope="col" className="num">Queda</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {porMetodo.map((f) => {
-                    const entro = enSuMoneda(f.entro_bs, f.entro_usd, f.en_dolares);
-                    const salio = enSuMoneda(f.salio_bs, f.salio_usd, f.en_dolares);
-                    const queda = f.en_dolares
-                      ? formatearMonto(restarCifras(f.entro_usd, f.salio_usd))
-                      : formatearBs(restarCifras(f.entro_bs, f.salio_bs));
-                    const sinVerificar = f.en_dolares ? (f.por_verificar_usd ?? 0) > 0 : f.por_verificar_bs > 0;
-                    return (
-                      <tr key={f.metodo}>
-                        <th scope="row">
-                          <span className="libro__forma">{textoMetodo(f.metodo)}</span>
-                          {f.en_dolares ? <span className="libro__nota">En dólares Binance</span> : null}
-                          {/* En el teléfono se caen las dos columnas del medio:
-                              lo que entró y salió baja aquí, en una línea. */}
-                          <span className="libro__nota libro__detalle">
-                            {f.entro_bs > 0 ? <>Entró <span>{entro}</span></> : null}
-                            {f.entro_bs > 0 && f.salio_bs > 0 ? ' · ' : null}
-                            {f.salio_bs > 0 ? <>{f.entro_bs > 0 ? 'salió' : 'Salió'} <span>{salio}</span></> : null}
-                          </span>
-                          {f.cobros > 0 ? (
-                            <span className="libro__nota">{f.cobros} {f.cobros === 1 ? 'cobro' : 'cobros'}</span>
-                          ) : null}
-                          {sinVerificar ? (
-                            <span className="libro__nota libro__nota--alerta">
-                              {enSuMoneda(f.por_verificar_bs, f.por_verificar_usd, f.en_dolares)} por verificar
-                            </span>
-                          ) : null}
-                        </th>
-                        <td className="num libro__cifra solo-ancho">{f.entro_bs > 0 ? entro : '—'}</td>
-                        <td className="num libro__cifra solo-ancho">{f.salio_bs > 0 ? salio : '—'}</td>
-                        <td className="num libro__cifra libro__cifra--queda">{queda}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row">En dólares BCV</th>
-                    <td className="num libro__cifra solo-ancho">{formatearMonto(totales.entroBcv)}</td>
-                    <td className="num libro__cifra solo-ancho">{formatearMonto(totales.salioBcv)}</td>
-                    <td className="num libro__cifra libro__cifra--queda">{formatearMonto(totales.quedaBcv)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">En bolívares</th>
-                    <td className="num libro__cifra solo-ancho">{formatearBs(totales.entroBs)}</td>
-                    <td className="num libro__cifra solo-ancho">{formatearBs(totales.salioBs)}</td>
-                    <td className="num libro__cifra libro__cifra--queda">{formatearBs(totales.quedaBs)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-              </div>
+              <Gaveta porMetodo={porMetodo} />
 
               {/* En el teléfono el pie solo dice lo que queda: esto dice
                   de dónde sale, en una línea. */}
@@ -495,177 +424,3 @@ export function Caja() {
   );
 }
 
-/**
- * El formulario de anotar. Se queda con el tipo, la categoría, la forma de
- * pago y el día después de guardar: el que anota tres gastos seguidos del
- * mismo día en efectivo no los vuelve a elegir.
- */
-function AnotarMovimiento({ hoy, tasa, conceptos, alAnotar }: {
-  hoy: string;
-  tasa: Tasas | null;
-  conceptos: string[];
-  alAnotar: (fecha: string) => Promise<void>;
-}) {
-  const [tipo, setTipo] = useState<TipoCaja>('salida');
-  const [categoria, setCategoria] = useState('otro_gasto');
-  const [concepto, setConcepto] = useState('');
-  const [metodo, setMetodo] = useState<MetodoPago>('efectivo_bs');
-  const [monto, setMonto] = useState('');
-  const [referencia, setReferencia] = useState('');
-  const [fecha, setFecha] = useState(hoy);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [hecho, setHecho] = useState<string | null>(null);
-
-  const categorias = CATEGORIAS_CAJA.filter((c) => c.tipo === tipo);
-  const enDolares = METODOS_EN_DOLARES.includes(metodo);
-  const valor = leerCifra(monto) ?? NaN;
-  const hayMonto = Number.isFinite(valor) && valor > 0;
-  const hayConcepto = concepto.trim().length >= 2;
-  const falta = [!hayConcepto ? 'qué fue' : null, !hayMonto ? 'cuánto' : null].filter(Boolean);
-  const equivale = hayMonto && tasa && fecha === hoy ? abonoEnBcv(valor, enDolares, tasa) : null;
-
-  function cambiarTipo(t: TipoCaja) {
-    setTipo(t);
-    setCategoria(t === 'salida' ? 'otro_gasto' : 'aporte');
-    setHecho(null);
-  }
-
-  async function anotar(ev: React.FormEvent) {
-    ev.preventDefault();
-    if (falta.length > 0 || guardando) return;
-    setGuardando(true);
-    setError(null);
-    setHecho(null);
-    const { error: err } = await supabase.rpc('admin_anotar_caja', {
-      p_tipo: tipo,
-      p_fecha: fecha,
-      p_categoria: categoria,
-      p_concepto: concepto.trim(),
-      p_metodo: metodo,
-      p_monto: valor,
-      p_referencia: PIDE_REFERENCIA.includes(metodo) ? referencia.trim() || null : null,
-    });
-    setGuardando(false);
-    if (err) {
-      setError(mensajeDeError(err));
-      return;
-    }
-    const cifra = enDolares ? formatearBinance(valor) : formatearBs(valor);
-    setHecho(`${tipo === 'salida' ? 'Salida anotada' : 'Entrada anotada'}: ${concepto.trim()}, ${cifra}.`);
-    setConcepto('');
-    setMonto('');
-    setReferencia('');
-    await alAnotar(fecha);
-  }
-
-  return (
-    <form className="tarjeta caja-anotar" onSubmit={(e) => void anotar(e)} noValidate>
-      <h2>Anotar</h2>
-
-      <div className="metodos-pago caja__vista" role="group" aria-label="Qué pasó con el dinero">
-        <button type="button" aria-pressed={tipo === 'salida'} onClick={() => cambiarTipo('salida')}>Salió dinero</button>
-        <button type="button" aria-pressed={tipo === 'entrada'} onClick={() => cambiarTipo('entrada')}>Entró dinero</button>
-      </div>
-      <p className="campo__pista caja-anotar__que">
-        {tipo === 'salida'
-          ? 'Un gasto, un pago o un retiro.'
-          : 'Solo lo que no es una venta, como el dinero que metes a la caja. Las ventas entran solas.'}
-      </p>
-
-      <Campo etiqueta="Qué fue" htmlFor="caja-concepto">
-        <input
-          id="caja-concepto"
-          list="caja-conceptos"
-          maxLength={120}
-          autoComplete="off"
-          value={concepto}
-          onChange={(e) => { setConcepto(e.target.value); setHecho(null); }}
-        />
-        <datalist id="caja-conceptos">
-          {conceptos.map((c) => <option key={c} value={c} />)}
-        </datalist>
-      </Campo>
-
-      <div className="fila">
-        <Campo
-          etiqueta="Categoría"
-          htmlFor="caja-categoria"
-          pista={categoria === 'mercancia' || categoria === 'transporte'
-            ? 'Los lotes se anotan en Lotes. Si anotas aquí un lote, el Flujo lo cuenta dos veces.'
-            : undefined}
-        >
-          <select id="caja-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-            {categorias.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
-          </select>
-        </Campo>
-        <Campo
-          etiqueta="Qué día"
-          htmlFor="caja-fecha"
-          pista={fecha !== hoy ? 'Se pasa a dólares con la tasa de ese día.' : undefined}
-        >
-          <input
-            id="caja-fecha"
-            type="date"
-            max={hoy}
-            value={fecha}
-            onChange={(e) => setFecha(e.target.value || hoy)}
-          />
-        </Campo>
-      </div>
-
-      <div className="fila">
-        <Campo etiqueta={tipo === 'salida' ? 'Cómo se pagó' : 'Cómo entró'} htmlFor="caja-metodo">
-          <select id="caja-metodo" value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoPago)}>
-            {METODOS_PAGO.map((m) => <option key={m.valor} value={m.valor}>{m.texto}</option>)}
-          </select>
-        </Campo>
-        <Campo etiqueta={enDolares ? 'Cuánto · $' : 'Cuánto · Bs'} htmlFor="caja-monto">
-          <input
-            id="caja-monto"
-            inputMode="decimal"
-            autoComplete="off"
-            value={monto}
-            onChange={(e) => { setMonto(e.target.value); setHecho(null); }}
-          />
-        </Campo>
-      </div>
-
-      {PIDE_REFERENCIA.includes(metodo) ? (
-        <Campo etiqueta="Referencia" htmlFor="caja-referencia" pista="Si la tienes a mano. No es obligatoria.">
-          <input
-            id="caja-referencia"
-            inputMode="numeric"
-            autoComplete="off"
-            value={referencia}
-            onChange={(e) => setReferencia(e.target.value)}
-          />
-        </Campo>
-      ) : null}
-
-      <p className="campo__pista caja-anotar__equivale" aria-live="polite">
-        {!hayMonto
-          ? ' '
-          : fecha !== hoy
-            ? 'Al guardarlo se pasa a dólares BCV con la tasa de ese día.'
-            : !tasa
-              ? 'No hay tasa vigente: fíjala en Tasas antes de anotar.'
-              : equivale
-                ? `Son ${formatearBs(equivale.bs)}, ${formatearBcv(equivale.bcv)} a la tasa de hoy.`
-                : ' '}
-      </p>
-
-      {error ? <p className="campo__error" role="alert">{error}</p> : null}
-
-      <div className="acciones">
-        <button type="submit" className="boton" disabled={guardando || falta.length > 0}>
-          {guardando ? 'Anotando' : tipo === 'salida' ? 'Anotar salida' : 'Anotar entrada'}
-        </button>
-      </div>
-      {falta.length > 0 && !hecho ? (
-        <p className="campo__pista">Falta: {falta.join(' y ')}.</p>
-      ) : null}
-      {hecho ? <Aviso tono="exito">{hecho}</Aviso> : null}
-    </form>
-  );
-}
