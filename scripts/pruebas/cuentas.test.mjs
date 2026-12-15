@@ -64,12 +64,14 @@ test('por mes: un registro por mes, en la moneda elegida', () => {
   assert.equal(porMes(filas, 'bs').get('2026-12-01').entro, 214000);
 });
 
-test('la cascada: entró, cada salida desde lo que quedaba, y lo que quedó', () => {
+test('la cascada: entró, cada salida desde lo que quedaba, y lo que quedó de la operación (el local va aparte)', () => {
   const c = cascada(MES);
-  assert.deepEqual(c.map((p) => p.texto), ['Entró', 'Gastos de la tienda', 'Mercancía nueva', 'Inversiones', 'Retiros del dueño', 'Devoluciones', 'Quedó en dinero']);
+  assert.deepEqual(c.map((p) => p.texto), ['Entró', 'Gastos de la tienda', 'Mercancía nueva', 'Retiros del dueño', 'Devoluciones', 'Quedó de la operación']);
   assert.deepEqual(c[0], { texto: 'Entró', valor: 2140, desde: 0, tipo: 'entra' });
   assert.equal(c[2].desde, 1120);
-  assert.deepEqual(c.at(-1), { texto: 'Quedó en dinero', valor: 760, desde: 0, tipo: 'total' });
+  assert.deepEqual(c.at(-1), { texto: 'Quedó de la operación', valor: 760, desde: 0, tipo: 'total' });
+  // Con 230 invertidos en el local, quedó en dinero 530; de la operación, 760.
+  assert.equal(cascada({ ...MES, inversiones: 230, quedo: 530 }).at(-1).valor, 760);
 });
 
 test('de cada $100: suman 100 y la ganancia es lo que sobra', () => {

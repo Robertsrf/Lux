@@ -165,8 +165,9 @@ src/
                 de CajaPiezas), Meses (la tabla, "Dónde está el dinero" y
                 "De cada $100"), Piezas ("Te dejó" por producto) y
                 Reinvertido (lo que devolvieron las ventas contra los
-                lotes, y las piezas que no aparecen por lote); "Descargar
-                Excel"),
+                lotes, y las piezas que no aparecen por lote) y Local (lo
+                invertido en el local, aparte, y cuánto ya volvió con la
+                ganancia); "Descargar Excel"),
                 Inventario (un producto por fila; sus medidas se abren
                 debajo; "Próximamente" lo que no ha llegado),
                 FormularioModelo, Lotes ("Todavía no ha llegado"),
@@ -737,6 +738,12 @@ mercancía, inversiones, retiros, quedó, te dejó y ganaste),
 del dueño del 15/12/2026: los meses pasados tienen que salir bien aunque
 Costos cambie), y sin el empaque anotado, que ya se resta pieza por pieza.
 Inicio y Reportes siguen con el plan de Costos, y lo dicen.
+**Lo del local va aparte** (#82, decisión del dueño del 15/12/2026): el flujo
+de Las cuentas ("Quedó de la operación", el libro, el gráfico, la cascada) no
+lleva los exhibidores de los lotes ni lo de Inversiones; `admin_libro(desde,
+hasta, p_local)` los quita (false) o los da solos (true). "El local" dice lo
+invertido y cuánto ya volvió con la suma de "Ganaste" de todos los meses (no
+con `v_recuperacion`, que sale del plan). El Excel lo lleva en su hoja.
 
 **El día y el mes son los de Venezuela** (#75): toda cuenta que corte "hoy" o
 "este mes" usa `hoy_ve()`, `dia_ve(momento)` e `inicio_mes_ve()`, nunca

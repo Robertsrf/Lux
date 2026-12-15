@@ -16,7 +16,6 @@ const FILTROS: { clave: FiltroLibro; texto: string }[] = [
   { clave: 'abonos', texto: 'Abonos' },
   { clave: 'gastos', texto: 'Gastos' },
   { clave: 'lotes', texto: 'Lotes' },
-  { clave: 'inversiones', texto: 'Inversiones' },
   { clave: 'dueno', texto: 'Retiros y aportes' },
 ];
 const POR_TANDA = 200;

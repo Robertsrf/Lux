@@ -7,21 +7,23 @@ import { Banda } from '../../componentes/Banda';
 import { GraficoEntroSalio } from '../../componentes/Graficos';
 import { fechaVenezuelaMas, restarCifras, sumarCifras } from '../../lib/dinero';
 import {
-  NOMBRE_MONEDA, celdaDe, entroSalioPorDia, formatoDe, periodoDeRuta, porMes,
+  NOMBRE_MONEDA, celdaDe, entroSalioPorDia, formatoDe, periodoDeRuta, porMes, quedoOperacion,
 } from '../../lib/cuentas';
 import type { ClavePeriodo, FilaFlujo, FilaMes, Moneda, Movimiento } from '../../lib/cuentas';
 import { Libro } from './cuentas/Libro';
 import { Meses } from './cuentas/Meses';
 import { Piezas } from './cuentas/Piezas';
 import { Reinvertido } from './cuentas/Reinvertido';
+import { Local } from './cuentas/Local';
 import '../../estilos/cuentas.css';
 
-type Parte = 'dia' | 'mes' | 'pieza' | 'reinv';
+type Parte = 'dia' | 'mes' | 'pieza' | 'reinv' | 'local';
 const PARTES: { clave: Parte; texto: string }[] = [
   { clave: 'dia', texto: 'Día por día' },
   { clave: 'mes', texto: 'Mes a mes' },
   { clave: 'pieza', texto: 'Cada pieza' },
   { clave: 'reinv', texto: 'Reinvertido' },
+  { clave: 'local', texto: 'El local' },
 ];
 const PERIODOS: { clave: Exclude<ClavePeriodo, 'fechas'>; texto: string }[] = [
   { clave: 'mes', texto: 'Este mes' },
@@ -58,7 +60,8 @@ export function Cuentas() {
     setError(null);
     void (async () => {
       const [l, m, f] = await Promise.all([
-        supabase.rpc('admin_libro', { p_desde: desde, p_hasta: hasta }),
+        // El flujo sin lo del local, que va aparte (#82).
+        supabase.rpc('admin_libro', { p_desde: desde, p_hasta: hasta, p_local: false }),
         supabase.rpc('admin_cuentas_meses', { p_desde: desde, p_hasta: hasta }),
         supabase.rpc('admin_flujo', {}),
       ]);
@@ -79,9 +82,10 @@ export function Cuentas() {
   const resumen = useMemo(() => {
     if (!meses) return null;
     const todos = [...porMes(meses, moneda).values()];
-    const suma = (c: 'entro' | 'quedo' | 'ganaste') => sumarCifras(todos.map((x) => x[c]));
-    const entro = suma('entro'), quedo = suma('quedo');
-    return { entro, salio: restarCifras(entro, quedo), quedo, ganaste: suma('ganaste') };
+    const suma = (c: 'entro' | 'ganaste' | 'inversiones') => sumarCifras(todos.map((x) => x[c]));
+    const entro = suma('entro');
+    const quedo = sumarCifras(todos.map(quedoOperacion));
+    return { entro, salio: restarCifras(entro, quedo), quedo, ganaste: suma('ganaste'), local: suma('inversiones') };
   }, [meses, moneda]);
   const teDeben = useMemo(() => {
     const f = flujo?.find((x) => x.concepto === 'te_deben');
@@ -102,16 +106,17 @@ export function Cuentas() {
 
   async function descargar() {
     setBajando(true);
-    const [l, r] = await Promise.all([
+    const [l, r, k] = await Promise.all([
       supabase.rpc('admin_cuentas_lineas', { p_desde: desde, p_hasta: hasta }),
       supabase.rpc('admin_reinvertido'),
+      supabase.rpc('admin_libro', { p_desde: desde, p_hasta: hasta, p_local: true }),
     ]);
-    const fallo = l.error ?? r.error;
+    const fallo = l.error ?? r.error ?? k.error;
     if (fallo) setError(mensajeCuentas(fallo));
     else {
       try {
         const { descargarCuentas } = await import('../../lib/excelCuentas');
-        await descargarCuentas({ desde, hasta, libro: libro ?? [], meses: meses ?? [], lineas: l.data ?? [], reinvertido: r.data ?? [] });
+        await descargarCuentas({ desde, hasta, libro: libro ?? [], local: ((k.data as Movimiento[] | null) ?? []).filter((x) => x.tipo !== 'saldo_anterior'), meses: meses ?? [], lineas: l.data ?? [], reinvertido: r.data ?? [] });
       } catch (e) {
         setError(`No se pudo armar el Excel: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -167,9 +172,11 @@ export function Cuentas() {
       {resumen ? (
         <>
           <Banda
-            etiqueta={`Quedó en dinero · ${textoPeriodo}`}
+            etiqueta={`Quedó de la operación · ${textoPeriodo}`}
             cifra={fmt(resumen.quedo)}
-            detalle="Lo que entró menos todo lo que salió: gastos, lotes, inversiones y retiros."
+            detalle={resumen.local > 0
+              ? `Lo que entró menos los gastos, la mercancía y los retiros. Aparte, invertiste ${fmt(resumen.local)} en el local (ver "El local").`
+              : 'Lo que entró menos los gastos, la mercancía y los retiros. Lo del local va aparte, en "El local".'}
             cuadritos={[
               { etiqueta: 'Entró', valor: fmt(resumen.entro) },
               { etiqueta: 'Salió', valor: fmt(resumen.salio) },
@@ -196,6 +203,7 @@ export function Cuentas() {
       {parte === 'mes' && meses && libro ? <Meses filas={meses} libro={libro} moneda={moneda} hoy={hoy} /> : null}
       {parte === 'pieza' ? <Piezas desde={desde} hasta={hasta} moneda={moneda} meses={meses ?? []} /> : null}
       {parte === 'reinv' ? <Reinvertido flujo={flujo ?? []} moneda={moneda} /> : null}
+      {parte === 'local' ? <Local desde={desde} hasta={hasta} moneda={moneda} /> : null}
     </div>
   );
 }

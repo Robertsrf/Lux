@@ -31,7 +31,10 @@ export interface Linea {
 export interface DatosCuentas {
   desde: string | null;
   hasta: string;
+  /** El flujo sin lo del local (admin_libro con p_local false). */
   libro: Movimiento[];
+  /** Lo invertido en el local, aparte (admin_libro con p_local true). */
+  local: Movimiento[];
   meses: FilaMes[];
   lineas: Linea[];
   reinvertido: FilaReinv[];
@@ -50,7 +53,7 @@ const tres = (que: string): Columna[] => MONEDAS.map(([, m]) => num(`${que} · $
 
 const NOMBRE_CONCEPTO: Record<string, string> = {
   entro: 'Entró', aportes: 'De eso, aportes del dueño', gastos_tienda: 'Gastos de la tienda',
-  empaque_pagado: 'De eso, empaque', mercancia: 'Mercancía (lotes)', inversiones: 'Inversiones',
+  empaque_pagado: 'De eso, empaque', mercancia: 'Mercancía (lotes)', inversiones: 'Inversión del local (aparte)',
   retiros: 'Retiros del dueño', devoluciones: 'Devoluciones', quedo: 'Quedó en dinero',
   vendido: 'Vendiste', mercancia_vendida: 'Mercancía de lo vendido', empaque: 'Empaque de lo vendido',
   te_dejo: 'Te dejaron las piezas', gastos_ganancia: 'Gastos que restan a la ganancia', ganaste: 'Ganaste',
@@ -72,17 +75,15 @@ export function hojasDeCuentas(d: DatosCuentas): Hoja[] {
     ],
   };
 
-  const libro: Hoja = {
-    nombre: 'Libro diario',
-    columnas: [dia('Día'), t('Qué', 20), t('Detalle', 44), t('Forma de pago'), t('Categoría', 26),
-      ...MONEDAS.flatMap(([, m]) => [num(`Entra · ${m}`), num(`Sale · ${m}`)]), t('Por comprobar', 14)],
-    filas: d.libro.map((m) => [
-      fecha(m.dia), nombreTipo(m.tipo), m.detalle ?? '', nombreMetodo(m.metodo), nombreCategoria(m.categoria),
-      ...MONEDAS.flatMap(([k]) => (m.signo > 0 ? [n(m[k]), null] : [null, n(m[k])])),
-      m.por_verificar ? 'Sí' : '',
-    ]),
-  };
-
+  const columnasLibro = [dia('Día'), t('Qué', 20), t('Detalle', 44), t('Forma de pago'), t('Categoría', 26),
+    ...MONEDAS.flatMap(([, m]) => [num(`Entra · ${m}`), num(`Sale · ${m}`)]), t('Por comprobar', 14)];
+  const filaLibro = (m: Movimiento): Celda[] => [
+    fecha(m.dia), nombreTipo(m.tipo), m.detalle ?? '', nombreMetodo(m.metodo), nombreCategoria(m.categoria),
+    ...MONEDAS.flatMap(([k]) => (m.signo > 0 ? [n(m[k]), null] : [null, n(m[k])])),
+    m.por_verificar ? 'Sí' : '',
+  ];
+  const libro: Hoja = { nombre: 'Libro diario', columnas: columnasLibro, filas: d.libro.map(filaLibro) };
+  const local: Hoja = { nombre: 'Inversión del local', columnas: columnasLibro, filas: d.local.map(filaLibro) };
   const meses: Hoja = {
     nombre: 'Meses',
     columnas: [dia('Mes'), t('Concepto', 34), ...MONEDAS.map(([, m]) => num(m))],
@@ -126,17 +127,20 @@ export function hojasDeCuentas(d: DatosCuentas): Hoja[] {
     filas: [...porCat.entries()].map(([c, g]) => [nombreCategoria(c), g.veces, ...g.montos.map((x) => Math.round(Math.abs(x) * 100) / 100)]),
   };
 
-  return [resumen, libro, meses, piezas, reinvertido, gastos];
+  return [resumen, libro, local, meses, piezas, reinvertido, gastos];
 }
 
-/** Baja el .xlsx. La librería se carga aquí y no antes. */
-export async function descargarCuentas(d: DatosCuentas): Promise<void> {
-  const { default: escribir } = await import('write-excel-file/browser');
-  const hojas = hojasDeCuentas(d).map((h) => ({
+/**
+ * Las hojas en el formato de write-excel-file. El filtro lleva su rango: con
+ * `autoFilter: true` y filas sueltas la librería no sabe cuántas columnas hay
+ * y falla ("Column count unknown", reportado por el dueño el 15/12/2026).
+ */
+export function hojasParaExcel(d: DatosCuentas) {
+  return hojasDeCuentas(d).map((h) => ({
     sheet: h.nombre,
     columns: h.columnas.map((c) => ({ width: c.ancho })),
     stickyRowsCount: 1,
-    autoFilter: h.filas.length > 0,
+    autoFilter: { from: { row: 1, column: 1 }, to: { row: h.filas.length + 1, column: h.columnas.length } },
     data: [
       h.columnas.map((c) => ({ value: c.titulo, fontWeight: 'bold' as const })),
       ...h.filas.map((f) => f.map((v, i) => {
@@ -148,5 +152,10 @@ export async function descargarCuentas(d: DatosCuentas): Promise<void> {
       })),
     ],
   }));
-  await escribir(hojas).toFile(`lux-cuentas-${d.desde ?? 'inicio'}-a-${d.hasta}.xlsx`);
+}
+
+/** Baja el .xlsx. La librería se carga aquí y no antes. */
+export async function descargarCuentas(d: DatosCuentas): Promise<void> {
+  const { default: escribir } = await import('write-excel-file/browser');
+  await escribir(hojasParaExcel(d)).toFile(`lux-cuentas-${d.desde ?? 'inicio'}-a-${d.hasta}.xlsx`);
 }

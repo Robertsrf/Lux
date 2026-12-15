@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { Aviso, Vacio } from '../../../componentes/Piezas';
 import {
-  NOMBRE_MONEDA, cadaCien, cascada, celdaDe, faltaPagar, formatoDe, montoDe, nombreMes, porMes,
+  NOMBRE_MONEDA, cadaCien, cascada, celdaDe, faltaPagar, formatoDe, montoDe, nombreMes, porMes, quedoOperacion,
 } from '../../../lib/cuentas';
 import type { FilaMes, Mes, Moneda, Movimiento } from '../../../lib/cuentas';
 import { sumarCifras } from '../../../lib/dinero';
@@ -32,7 +32,7 @@ export function Meses({ filas, libro, moneda, hoy }: { filas: FilaMes[]; libro: 
     const todos = [...mapa.values()];
     const s = (k: keyof Mes) => sumarCifras(todos.map((m) => m[k]));
     return { entro: s('entro'), gastos_tienda: s('gastos_tienda'), mercancia: s('mercancia'), inversiones: s('inversiones'),
-      retiros: s('retiros'), devoluciones: s('devoluciones'), quedo: s('quedo'), ganaste: s('ganaste') };
+      retiros: s('retiros'), devoluciones: s('devoluciones'), quedo: sumarCifras([...mapa.values()].map(quedoOperacion)), ganaste: s('ganaste') };
   }, [mapa]);
   const avisos = useMemo(() => {
     if (!mes || mes.slice(0, 7) !== hoy.slice(0, 7)) return [];
@@ -67,11 +67,11 @@ export function Meses({ filas, libro, moneda, hoy }: { filas: FilaMes[]; libro: 
               <th scope="col" className="num">Entró</th>
               <th scope="col" className="num">Gastos de la tienda</th>
               <th scope="col" className="num">Mercancía (lotes)</th>
-              <th scope="col" className="num">Inversiones</th>
               <th scope="col" className="num">Retiros</th>
               {conDevoluciones ? <th scope="col" className="num">Devoluciones</th> : null}
-              <th scope="col" className="num">Quedó</th>
+              <th scope="col" className="num">Quedó de la operación</th>
               <th scope="col" className="num">Ganaste</th>
+              <th scope="col" className="num">El local, aparte</th>
             </tr>
           </thead>
           <tbody>
@@ -88,11 +88,11 @@ export function Meses({ filas, libro, moneda, hoy }: { filas: FilaMes[]; libro: 
                   <td className="num">{celda(m.entro)}</td>
                   <td className="num">{celda(m.gastos_tienda)}</td>
                   <td className="num">{celda(m.mercancia)}</td>
-                  <td className="num">{celda(m.inversiones)}</td>
                   <td className="num">{celda(m.retiros)}</td>
                   {conDevoluciones ? <td className="num">{celda(m.devoluciones)}</td> : null}
-                  <td className={m.quedo < 0 ? 'num cuentas__fuerte cuentas__rojo' : 'num cuentas__fuerte'}>{celda(m.quedo)}</td>
+                  <td className={quedoOperacion(m) < 0 ? 'num cuentas__fuerte cuentas__rojo' : 'num cuentas__fuerte'}>{celda(quedoOperacion(m))}</td>
                   <td className={m.ganaste < 0 ? 'num cuentas__rojo' : 'num'}>{celda(m.ganaste)}</td>
+                  <td className="num">{celda(m.inversiones)}</td>
                 </tr>
               );
             })}
@@ -104,11 +104,11 @@ export function Meses({ filas, libro, moneda, hoy }: { filas: FilaMes[]; libro: 
                 <td className="num">{celda(total.entro)}</td>
                 <td className="num">{celda(total.gastos_tienda)}</td>
                 <td className="num">{celda(total.mercancia)}</td>
-                <td className="num">{celda(total.inversiones)}</td>
                 <td className="num">{celda(total.retiros)}</td>
                 {conDevoluciones ? <td className="num">{celda(total.devoluciones)}</td> : null}
                 <td className="num">{celda(total.quedo)}</td>
                 <td className="num">{celda(total.ganaste)}</td>
+                <td className="num">{celda(total.inversiones)}</td>
               </tr>
             </tfoot>
           ) : null}
@@ -117,7 +117,8 @@ export function Meses({ filas, libro, moneda, hoy }: { filas: FilaMes[]; libro: 
       <p className="campo__pista">
         Toca un mes para verlo abajo. "Ganaste" es lo que te dejaron las piezas vendidas menos los gastos de la tienda
         que anotaste ese mes (el empaque ya va en cada pieza). No es lo mismo que "Quedó": una venta a crédito ya es
-        ganancia, pero todavía no es dinero; un lote nuevo es dinero que se fue, pero no es un gasto.
+        ganancia, pero todavía no es dinero; un lote nuevo es dinero que se fue, pero no es un gasto. Lo invertido en el
+        local (muebles, exhibidores) va aparte, en su columna y en "El local".
       </p>
 
       {avisos.length > 0 ? (
@@ -141,6 +142,9 @@ export function Meses({ filas, libro, moneda, hoy }: { filas: FilaMes[]; libro: 
               </li>
             ))}
           </ul>
+          {datos.inversiones > 0 ? (
+            <p className="secundario">Aparte, invertiste {fmt(datos.inversiones)} en el local: en dinero quedaron {fmt(datos.quedo)}.</p>
+          ) : null}
         </div>
 
         <div className="tarjeta cuentas__cien">

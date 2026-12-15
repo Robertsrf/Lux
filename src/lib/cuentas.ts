@@ -102,16 +102,24 @@ export function porMes(filas: FilaMes[], moneda: Moneda): Map<string, Mes> {
 
 export interface Paso { texto: string; valor: number; desde: number; tipo: 'entra' | 'sale' | 'total' }
 
-/** "Dónde está el dinero": lo que entró, cada salida desde lo que quedaba, y lo que quedó. */
+/** Lo que quedó sin contar lo invertido en el local, que va aparte (15/12/2026). */
+export const quedoOperacion = (m: Pick<Mes, 'quedo' | 'inversiones'>): number => sumarCifras([m.quedo, m.inversiones]);
+
+/**
+ * "Dónde está el dinero": lo que entró, cada salida desde lo que quedaba, y
+ * lo que quedó de la operación. Lo del local (exhibidores e Inversiones) no
+ * entra aquí: se enseña aparte.
+ */
 export function cascada(m: Mes): Paso[] {
   const pasos: Paso[] = [{ texto: 'Entró', valor: m.entro, desde: 0, tipo: 'entra' }];
   let queda = m.entro;
   for (const [texto, valor] of [['Gastos de la tienda', m.gastos_tienda], ['Mercancía nueva', m.mercancia],
-    ['Inversiones', m.inversiones], ['Retiros del dueño', m.retiros], ['Devoluciones', m.devoluciones]] as const) {
+    ['Retiros del dueño', m.retiros], ['Devoluciones', m.devoluciones]] as const) {
     queda = restarCifras(queda, valor);
     pasos.push({ texto, valor, desde: queda, tipo: 'sale' });
   }
-  pasos.push({ texto: 'Quedó en dinero', valor: m.quedo, desde: Math.min(0, m.quedo), tipo: 'total' });
+  const total = quedoOperacion(m);
+  pasos.push({ texto: 'Quedó de la operación', valor: total, desde: Math.min(0, total), tipo: 'total' });
   return pasos;
 }
 
