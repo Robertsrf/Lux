@@ -88,7 +88,11 @@ src/
                 menu.ts (el menú del administrador por grupos y sus tres de
                 abajo: Inicio, Mostrador, Pedidos; `agruparEnlaces`),
                 inicio.ts ("Para hoy" del Inicio desde `admin_inicio`),
-                flujo.ts (agrupa y nombra lo que da `admin_flujo`; los períodos),
+                cuentas.ts (Las cuentas, #80: el libro por día con su saldo,
+                los filtros, cada mes, la cascada, "de cada $100", lo
+                reinvertido, "falta pagar" y el período de la ruta),
+                excelCuentas.ts (las hojas del Excel, puras; las escribe
+                `write-excel-file` con `import()` al pulsar el botón),
                 dominio.ts (LA regla de direcciones, pura: en qué dirección
                 está la app, qué ruta se abre ahí y a dónde lleva la que no,
                 las direcciones de cada cosa, los usuarios reservados y el
@@ -153,9 +157,15 @@ src/
                 la imagen para vender; nunca en lo público)
   paginas/
     admin/      Inicio (/admin: el dueño entra aquí; la Banda del mes y
-                "Para hoy", lo pendiente con su botón), Flujo (/admin/flujo:
-                salió, entró y queda, $ Binance y $ BCV lado a lado, y la
-                mercancía sin rastro por lote),
+                "Para hoy", lo pendiente con su botón), Cuentas
+                (/admin/cuentas, #80: todo el dinero en un sitio; reemplaza
+                a Flujo y Caja, cuyas direcciones llevan aquí; con
+                cuentas/: Libro (Día por día, anotar, anular y la gaveta,
+                de CajaPiezas), Meses (la tabla, "Dónde está el dinero" y
+                "De cada $100"), Piezas ("Te dejó" por producto) y
+                Reinvertido (lo que devolvieron las ventas contra los
+                lotes, y las piezas que no aparecen por lote); "Descargar
+                Excel"),
                 Inventario (un producto por fila; sus medidas se abren
                 debajo; "Próximamente" lo que no ha llegado),
                 FormularioModelo, Lotes ("Todavía no ha llegado"),
@@ -163,7 +173,6 @@ src/
                 la reposición, "Eliminar" lo nuevo que se cargó mal y
                 "Revisar y liberar"; liberado, lo que llegó), Grupos, Tramos,
                 Costos, Inversiones, Reportes, Textos, Revendedores, Vendedoras,
-                Caja (lo que entra y lo que sale, día por día y mes por mes),
                 Credito (/admin/credito: quién le debe a la tienda, venta por
                 venta, con sus pagos y "Cargar un pago"),
                 Landing (/admin/landing: Secciones, Ofertas y Resultados;
@@ -699,7 +708,8 @@ SOLO en Lotes (decisión del dueño): si uno se anota también en la Caja como
 
 `sin_rastro_por_lote()` (#76, revocada a todos) parte por lote, en $ Binance,
 la misma regla de `mercancia_sin_rastro`: la suma de sus renglones es esa cifra
-(lo prueba PGlite). `admin_sin_rastro_lotes()` la envuelve; la lee el Flujo.
+(lo prueba PGlite). `admin_sin_rastro_lotes()` la envuelve; la lee Las cuentas
+(Reinvertido).
 `admin_inicio()` (#76, solo administrador) es el Inicio: un json de nueve
 cifras que solo CUENTA sobre las vistas de siempre (`v_ventas_por_verificar`,
 `v_abonos_detalle`, `v_pedido_vendedora`, `v_apartados_revendedor`,
@@ -1433,7 +1443,8 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
     el día que se devuelve) o se queda. Un apartado vencido lo archiva
     cualquiera: el dinero se queda, como dice la regla.
 - **La caja** (pedida por el dueño el 27/09/2026). Lo que entra y lo que sale de
-  la tienda, día por día y mes por mes, en la pantalla Caja del administrador.
+  la tienda, día por día y mes por mes, en Las cuentas (#80; antes, la pantalla
+  Caja).
   **Lo que entra no se anota: entra solo** (ventas y abonos, por `caja_flujo`);
   se anota lo que sale y lo poco que entra sin ser venta (el dueño mete dinero a
   la caja). Cada movimiento se congela con la receta de un abono: en su moneda,

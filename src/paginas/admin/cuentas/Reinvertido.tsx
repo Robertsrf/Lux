@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { Aviso, Cargando, Vacio } from '../../../componentes/Piezas';
 import { celdaDe, formatoDe, nombreMes, reinvertidoPorMes } from '../../../lib/cuentas';
-import type { FilaReinv, Moneda } from '../../../lib/cuentas';
-import type { FilaFlujo } from '../../../lib/flujo';
+import type { FilaFlujo, FilaReinv, Moneda } from '../../../lib/cuentas';
 import { formatearMonto, restarCifras } from '../../../lib/dinero';
 import { mensajeCuentas } from './comun';
 

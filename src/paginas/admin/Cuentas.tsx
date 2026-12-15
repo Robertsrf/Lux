@@ -9,8 +9,7 @@ import { fechaVenezuelaMas, restarCifras, sumarCifras } from '../../lib/dinero';
 import {
   NOMBRE_MONEDA, celdaDe, entroSalioPorDia, formatoDe, periodoDeRuta, porMes,
 } from '../../lib/cuentas';
-import type { ClavePeriodo, FilaMes, Moneda, Movimiento } from '../../lib/cuentas';
-import type { FilaFlujo } from '../../lib/flujo';
+import type { ClavePeriodo, FilaFlujo, FilaMes, Moneda, Movimiento } from '../../lib/cuentas';
 import { Libro } from './cuentas/Libro';
 import { Meses } from './cuentas/Meses';
 import { Piezas } from './cuentas/Piezas';

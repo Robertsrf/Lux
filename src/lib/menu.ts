@@ -20,8 +20,8 @@ export const ENLACES_ADMIN: EnlaceNav[] = [
   { a: '/venta/cierre',       texto: 'Cierre',       icono: 'cierre',       grupo: 'Vender' },
   { a: '/venta/conteo',       texto: 'Conteo',       icono: 'conteo',       grupo: 'Vender' },
 
-  { a: '/admin/flujo',        texto: 'Flujo',        icono: 'flujo',        grupo: 'Dinero' },
-  { a: '/admin/caja',         texto: 'Caja',         icono: 'caja',         grupo: 'Dinero' },
+  // Todo el dinero en un sitio (#80): reemplaza a Flujo y Caja.
+  { a: '/admin/cuentas',      texto: 'Las cuentas',  icono: 'flujo',        grupo: 'Dinero' },
   // Quién le debe a la tienda; dice cuántos créditos vencieron.
   { a: '/admin/credito',      texto: 'Crédito',      icono: 'clientes',     grupo: 'Dinero' },
   { a: '/admin/reportes',     texto: 'Reportes',     icono: 'reportes',     grupo: 'Dinero' },

@@ -214,8 +214,7 @@ export function Costos() {
           <h1>Costos</h1>
           <p>
             Cuántas piezas tienes que vender, y de dónde sale ese número. Es el plan con que se ponen
-            los precios: lo pagado de verdad está en la <Link to="/admin/caja">Caja</Link> y
-            el <Link to="/admin/flujo">Flujo</Link>.
+            los precios: lo pagado de verdad está en <Link to="/admin/cuentas">Las cuentas</Link>.
           </p>
         </div>
       </div>

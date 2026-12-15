@@ -7,6 +7,9 @@ import { CATEGORIAS_CAJA, METODOS_PAGO } from './tipos.ts';
  * acumulan para enseñarlos y se nombran. Ninguna regla de dinero nueva.
  */
 export type Moneda = 'bcv' | 'binance' | 'bs';
+
+/** Una fila de `admin_flujo()` (#75): lo que hay hoy (mercancía, te deben...). */
+export interface FilaFlujo { orden: number; grupo: string; concepto: string; bs: number | string | null; binance: number | string | null; bcv: number | string | null }
 type Num = number | string | null;
 const n = (v: Num | undefined): number => (v === null || v === undefined || v === '' ? 0 : Number(v) || 0);
 const r2 = (v: number): number => Math.round(v * 100) / 100;

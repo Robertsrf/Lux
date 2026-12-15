@@ -109,7 +109,7 @@ export function Inversiones() {
           etiqueta="Ha vuelto para pagar lo invertido"
           cifra={formatearBcv(sobra, 0).replace(/\s*BCV$/, '')}
           moneda="BCV"
-          detalle={<>{sobra < 0 ? 'Todavía no alcanza para el día a día. ' : ''}Lo que dejaron las ventas menos el día a día, contado con el plan de gastos de este mes. Lo cobrado y lo pagado de verdad está en <Link to="/admin/flujo">Flujo</Link>.</>}
+          detalle={<>{sobra < 0 ? 'Todavía no alcanza para el día a día. ' : ''}Lo que dejaron las ventas menos el día a día, contado con el plan de gastos de este mes. Lo cobrado y lo pagado de verdad está en <Link to="/admin/cuentas">Las cuentas</Link>.</>}
           cuadritos={[
             { etiqueta: 'Mercancía vendida', valor: formatearPorcentaje(rec.mercancia_recuperada_pct, 0) },
             { etiqueta: 'Muebles y exhibidores', valor: formatearPorcentaje(rec.activos_recuperado_pct, 0) },

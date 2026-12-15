@@ -2011,7 +2011,6 @@ table.tabla tfoot td {
   .plan__numero { font-size: var(--t-40); }
 }
 
-
 /* =====================================================================
    Septiembre de 2026: variantes, precio en Binance, tramos que bajan,
    el visor que pasa de pieza y la tasa que fija la vendedora.
@@ -2578,7 +2577,6 @@ table.tabla tfoot td {
   font-family: var(--fuente-display); font-size: var(--t-16);
 }
 
-
 /* --- Pedidos: lo que paga, en las tres formas ------------------------ */
 
 .encabezado-pagina .pedido__total {
@@ -2608,7 +2606,6 @@ table.tabla tfoot td {
   .filtros-mostrador__buscar { order: 0; grid-column: 1 / -1; }
 }
 
-
 /* --- Tus datos: la cedula primero ------------------------------------ */
 /* Si ya es clienta, se reconoce y confirma; no escribe nada mas. El panel
    dice lo justo para que se reconozca ("Maria G.", el final del telefono)
@@ -2637,7 +2634,6 @@ table.tabla tfoot td {
 .clienta-hallada__dato { margin: 0; font-size: var(--t-16); line-height: 1.4; color: var(--texto); }
 .clienta-hallada .acciones { margin-top: var(--e-2); }
 .clienta-hallada > .boton--pequeno { justify-self: start; }
-
 
 /* --- Variantes: una fila por medida, en el formulario del producto --- */
 /* Nombre, cantidad, costo si cambia, y el precio que sale. Antes cada
@@ -2724,7 +2720,6 @@ table.tabla tfoot td {
   .variante-fila__precio { min-height: 0; }
 }
 
-
 /* --- Mover de ubicacion ---------------------------------------------- */
 /* En la tarjeta del mostrador, arriba a la izquierda, frente a la lupa y
    con su misma ropa: se ve al pasar el raton y siempre en pantalla tactil. */
@@ -2756,7 +2751,6 @@ table.tabla tfoot td {
 .mover .fila { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 .mover__origen { margin: 0 0 var(--e-4); font-size: var(--t-16); color: var(--texto); }
 .mover .acciones { margin-top: var(--e-4); }
-
 
 /* --- Cerrar un pedido del catalogo ----------------------------------- */
 /* Al pie de la tarjeta del pedido, separado por una linea: primero se lee
@@ -2800,9 +2794,8 @@ table.tabla tfoot td {
   user-select: all;
 }
 
-
 /* =====================================================================
-   La caja: lo que entra y lo que sale (esquema-caja.sql)
+   La caja: anotar y la gaveta, que viven en Las cuentas (#80)
 
    Anotar a un lado y las cuentas al otro. En el teléfono, y en una
    computadora angosta, anotar va primero: es a lo que se entra todos los
@@ -2811,32 +2804,13 @@ table.tabla tfoot td {
    cuadra la gaveta, y eso se lee por renglones, no en una cifra gigante.
    ===================================================================== */
 
-.caja { display: grid; gap: var(--e-5); align-items: start; }
-.caja__anotar, .caja__cuentas, .caja__cuentas > * { min-width: 0; }
-.caja__cuentas { display: grid; gap: var(--e-5); }
-.caja__anotar .ayuda { margin: var(--e-4) 0 0; }
 
-/* Las dos columnas solo caben con la barra lateral de 244 px al lado si
-   la pantalla pasa de 1240: por debajo, el libro de cuatro columnas se
-   quedaba en 428 px y partía las cifras. A 1280, con el formulario en 340,
-   al libro le quedan 520 px dentro de su tarjeta: medido, cabe. */
-@media (min-width: 1240px) {
-  .caja { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); }
-}
 /* El formulario se queda a la vista mientras se baja por la lista, si
    cabe entero: más bajo que la pantalla, lo de abajo quedaría fuera. */
-@media (min-width: 1240px) and (min-height: 860px) {
-  .caja__anotar { position: sticky; top: var(--e-5); }
-}
-@media (max-width: 1239px) {
-  .caja__anotar { max-width: 700px; }
-}
 
 /* Un día o un mes, y cuál. */
-.caja__periodo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+
 .caja__vista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.caja__periodo .caja__vista { flex: 0 1 300px; }
-.caja__fecha { width: auto; flex: 1 1 200px; max-width: 280px; }
 
 .caja-anotar > h2 { margin-bottom: var(--e-4); }
 .caja-anotar__que { margin: var(--e-2) 0 var(--e-4); }
@@ -2909,32 +2883,9 @@ table.tabla tfoot td {
 .libro tfoot tr:last-child > :last-child { border-bottom-right-radius: var(--radio-md); }
 
 /* Un día del mes lleva a ese día. */
-.libro__dia {
-  min-height: 32px; padding: 0;
-  font: inherit; font-weight: 500;
-  color: var(--texto);
-  background: none; border: 0;
-  text-decoration: underline;
-  text-decoration-color: var(--linea);
-  text-underline-offset: 3px;
-  transition: color var(--rapido), text-decoration-color var(--rapido);
-}
-.libro__dia:hover { color: var(--texto-fuerte); text-decoration-color: currentColor; }
 
 .libro__detalle { display: none; }
 .libro__detalle span { white-space: nowrap; }
-.libro__resumen { display: none; margin: var(--e-3) 0 0; font-size: var(--t-14); color: var(--texto); }
-.libro__resumen strong {
-  font-family: var(--fuente-display); font-weight: 600;
-  font-variant-numeric: tabular-nums; color: var(--texto-fuerte);
-}
-
-.caja__verificar {
-  margin: var(--e-4) 0 0;
-  font-size: var(--t-14); line-height: 1.5;
-  color: var(--alerta-texto);
-}
-.caja__verificar a { color: inherit; }
 
 /* En el teléfono se enseña menos, no lo mismo apretado: cada forma de
    pago dice lo que queda, y lo que entró y salió baja a una línea bajo
@@ -2942,58 +2893,11 @@ table.tabla tfoot td {
 @media (max-width: 600px) {
   .libro .solo-ancho { display: none; }
   .libro__detalle { display: block; }
-  .libro__resumen { display: block; }
 }
 
 /* --- En qué se fue ---------------------------------------------------- */
-.caja-partes { list-style: none; margin: 0; padding: 0; }
-.caja-partes__fila {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto 3.5em;
-  gap: var(--e-3); align-items: baseline;
-  padding: var(--e-3) 0;
-  border-bottom: 1px solid var(--linea-suave);
-}
-.caja-partes__fila:last-child { border-bottom: 0; }
-.caja-partes__nombre { font-weight: 500; color: var(--texto-fuerte); }
-.caja-partes__parte {
-  text-align: right;
-  font-size: var(--t-12); font-variant-numeric: tabular-nums;
-  color: var(--texto-secundario);
-}
-.caja-partes .libro__cifra { text-align: right; }
-.panel .caja-partes__fila { border-bottom-color: var(--linea); }
 
 /* --- Lo anotado ------------------------------------------------------- */
-.caja-lista { list-style: none; margin: 0; padding: 0; }
-.caja-mov { padding: var(--e-3) 0; border-bottom: 1px solid var(--linea-suave); }
-.caja-mov:first-child { padding-top: 0; }
-.caja-mov:last-child { padding-bottom: 0; border-bottom: 0; }
-.caja-mov__cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e-3); }
-.caja-mov__concepto {
-  font-family: var(--fuente-prosa); font-size: var(--t-16); line-height: 1.3;
-  color: var(--texto-fuerte);
-  overflow-wrap: anywhere;
-}
-.caja-mov__monto {
-  font-family: var(--fuente-display); font-weight: 600;
-  font-size: var(--t-16); font-variant-numeric: tabular-nums;
-  color: var(--texto-fuerte);
-  white-space: nowrap;
-}
-.caja-mov__pie {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--e-2) var(--e-3); flex-wrap: wrap;
-  margin-top: var(--e-1);
-}
-.caja-mov__meta { font-size: var(--t-12); line-height: 1.5; color: var(--texto-secundario); }
-.caja-mov__meta .etiqueta { margin-right: var(--e-1); }
-.caja-mov__anulado { margin: var(--e-1) 0 0; font-size: var(--t-12); color: var(--texto-secundario); }
-.caja-mov--anulado .caja-mov__concepto,
-.caja-mov--anulado .caja-mov__monto {
-  color: var(--texto-secundario);
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
-}
 
 /* --- Capacitación revendedores: de dónde saca la guía cada dato ------- */
 
@@ -3980,7 +3884,7 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
 .para-hoy__detalle { font-size: var(--t-14); color: var(--texto-secundario); }
 .para-hoy__fila--urgente .para-hoy__detalle { color: var(--error); }
 
-/* --- Selector de período (Flujo; lo pueden usar Caja y Reportes) ------- */
+/* --- Selector de período (Las cuentas; lo puede usar Reportes) ------- */
 
 .selector-periodo {
   display: inline-flex; flex-wrap: wrap; gap: var(--e-1);
@@ -3996,49 +3900,6 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
 }
 .selector-periodo button:hover { background: var(--verde-suave); }
 .selector-periodo button[aria-pressed='true'] { background: var(--verde-profundo); color: var(--crema); }
-
-/* --- Flujo (fase 9) --------------------------------------------------- */
-
-.flujo__equivale { margin: 0; font-size: var(--t-16); }
-.flujo__como { margin: var(--e-2) 0 0; font-size: var(--t-14); max-width: 70ch; }
-.flujo__ver { display: flex; justify-content: flex-end; margin-bottom: var(--e-3); }
-.flujo__grupos { display: grid; gap: var(--e-4); }
-/* Dos columnas (Salió y Entró) con "Queda" debajo a todo el ancho; tres
-   solo donde caben sin partir cada concepto en tres renglones. */
-@media (min-width: 1000px) {
-  .flujo__grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .flujo__grupos > :last-child { grid-column: 1 / -1; }
-}
-@media (min-width: 1500px) {
-  .flujo__grupos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .flujo__grupos > :last-child { grid-column: auto; }
-}
-.flujo__tarjeta h2 { margin-bottom: var(--e-2); }
-.flujo__total { margin: 0; }
-.flujo__total-cifra { font-family: var(--fuente-display); font-size: var(--t-28); font-weight: 600; color: var(--texto-fuerte); }
-.flujo__total-que { font-size: var(--t-14); color: var(--texto-secundario); }
-.flujo__total-otras { margin: var(--e-1) 0 var(--e-4); font-size: var(--t-14); color: var(--texto-secundario); }
-.flujo__tabla { width: 100%; border-collapse: collapse; font-size: var(--t-14); }
-.flujo__tabla thead th {
-  padding: 0 0 var(--e-2); font-size: var(--t-12); font-weight: 500;
-  text-transform: uppercase; letter-spacing: var(--tracking); color: var(--texto-secundario);
-  border-bottom: 1px solid var(--linea);
-}
-.flujo__tabla tbody th { text-align: left; font-weight: 400; padding: var(--e-2) var(--e-2) var(--e-2) 0; }
-.flujo__tabla td { padding: var(--e-2) 0 var(--e-2) var(--e-3); }
-.flujo__tabla tbody tr + tr > * { border-top: 1px solid var(--linea-suave); }
-.flujo__extra > * { color: var(--alerta-texto); }
-.flujo__abrir {
-  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--e-2);
-  padding: 0; border: 0; background: none; cursor: pointer;
-  font: inherit; color: var(--texto); text-align: left;
-}
-.flujo__abrir-que { font-size: var(--t-12); font-weight: 500; color: var(--oro-texto); text-decoration: underline; text-underline-offset: 3px; }
-.flujo__pie { margin: var(--e-4) 0 0; font-size: var(--t-12); line-height: 1.45; color: var(--texto-secundario); }
-.flujo__lotes { margin-top: var(--e-4); }
-.flujo__tabla-lotes { overflow-x: auto; margin-top: var(--e-3); }
-.flujo__destaca { font-weight: 500; color: var(--alerta-texto); }
-
 
 /* --- Va con: las piezas del mismo juego (#78) ------------------------ */
 

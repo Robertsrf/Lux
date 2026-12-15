@@ -6,7 +6,7 @@ import { ENLACES_ADMIN, PRINCIPALES_ADMIN, agruparEnlaces } from '../../src/lib/
 // 24/11/2026). Una ruta en un solo sitio, y ninguna de las de antes se pierde.
 
 const DE_ANTES = [
-  '/admin/inventario', '/venta', '/venta/pedidos', '/admin/caja', '/admin/credito', '/venta/cierre',
+  '/admin/inventario', '/venta', '/venta/pedidos', '/admin/credito', '/venta/cierre',
   '/venta/conteo', '/venta/codigo', '/admin/reportes', '/clientes', '/admin/vendedoras',
   '/admin/revendedores', '/admin/capacitacion', '/admin/lotes', '/admin/grupos', '/admin/tramos',
   '/admin/costos', '/admin/inversiones', '/tasas', '/admin/landing', '/admin/textos', '/catalogo',
@@ -18,9 +18,10 @@ test('cada ruta del administrador aparece una sola vez', () => {
   assert.equal(new Set(rutas).size, rutas.length);
 });
 
-test('están todas las de antes, más Inicio y Flujo', () => {
+test('están todas las de antes, más Inicio y Las cuentas (que reemplaza a Flujo y Caja)', () => {
   const rutas = new Set(ENLACES_ADMIN.map((e) => e.a));
-  for (const r of [...DE_ANTES, '/admin', '/admin/flujo']) assert.ok(rutas.has(r), `falta ${r}`);
+  for (const r of [...DE_ANTES, '/admin', '/admin/cuentas']) assert.ok(rutas.has(r), `falta ${r}`);
+  for (const r of ['/admin/flujo', '/admin/caja']) assert.ok(!rutas.has(r), `sobra ${r}`);
   assert.equal(rutas.size, DE_ANTES.length + 2);
 });
 
@@ -29,7 +30,7 @@ test('los grupos, en el orden que eligió el dueño', () => {
   assert.deepEqual(g.map((x) => x.titulo), ['', 'Vender', 'Dinero', 'Mercancía', 'Gente', 'En línea', 'Sistema']);
   assert.deepEqual(g[0].enlaces.map((e) => e.a), ['/admin']);
   assert.deepEqual(g[2].enlaces.map((e) => e.a),
-    ['/admin/flujo', '/admin/caja', '/admin/credito', '/admin/reportes', '/admin/costos', '/admin/inversiones']);
+    ['/admin/cuentas', '/admin/credito', '/admin/reportes', '/admin/costos', '/admin/inversiones']);
   assert.deepEqual(g[3].enlaces.map((e) => e.a),
     ['/admin/inventario', '/admin/lotes', '/admin/grupos', '/admin/tramos', '/tasas']);
 });

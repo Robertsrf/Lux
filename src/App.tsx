@@ -47,7 +47,6 @@ import { Codigo } from './paginas/venta/Codigo';
 const Inventario = lazy(() => import('./paginas/admin/Inventario').then((m) => ({ default: m.Inventario })));
 // El Inicio y el Flujo del administrador (fase 9). "InicioAdmin": `Inicio` es la raíz que reparte.
 const InicioAdmin = lazy(() => import('./paginas/admin/Inicio').then((m) => ({ default: m.Inicio })));
-const Flujo = lazy(() => import('./paginas/admin/Flujo').then((m) => ({ default: m.Flujo })));
 const FormularioModelo = lazy(() => import('./paginas/admin/FormularioModelo').then((m) => ({ default: m.FormularioModelo })));
 const Lotes = lazy(() => import('./paginas/admin/Lotes').then((m) => ({ default: m.Lotes })));
 const LoteEnCamino = lazy(() => import('./paginas/admin/LoteEnCamino').then((m) => ({ default: m.LoteEnCamino })));
@@ -65,7 +64,6 @@ const Vitrina = lazy(() => import('./paginas/Vitrina').then((m) => ({ default: m
 const Clientes = lazy(() => import('./paginas/Clientes').then((m) => ({ default: m.Clientes })));
 const Revendedores = lazy(() => import('./paginas/admin/Revendedores').then((m) => ({ default: m.Revendedores })));
 const Vendedoras = lazy(() => import('./paginas/admin/Vendedoras').then((m) => ({ default: m.Vendedoras })));
-const Caja = lazy(() => import('./paginas/admin/Caja').then((m) => ({ default: m.Caja })));
 const Cuentas = lazy(() => import('./paginas/admin/Cuentas').then((m) => ({ default: m.Cuentas })));
 const Credito = lazy(() => import('./paginas/admin/Credito').then((m) => ({ default: m.Credito })));
 const CapacitacionRv = lazy(() => import('./paginas/admin/CapacitacionRv').then((m) => ({ default: m.CapacitacionRv })));
@@ -205,7 +203,8 @@ export function App() {
 
             {/* Administracion */}
             <Route path="/admin" element={soloAdmin(<InicioAdmin />)} />
-            <Route path="/admin/flujo" element={soloAdmin(<Flujo />)} />
+            {/* Flujo y Caja viven en Las cuentas (#80): sus direcciones llevan allí. */}
+            <Route path="/admin/flujo" element={<Navigate to="/admin/cuentas?parte=mes" replace />} />
             <Route path="/admin/inventario" element={soloAdmin(<Inventario />)} />
             <Route path="/admin/modelos/nuevo" element={soloAdmin(<FormularioModelo />)} />
             <Route path="/admin/modelos/:id" element={soloAdmin(<FormularioModelo />)} />
@@ -222,7 +221,7 @@ export function App() {
             <Route path="/admin/reportes" element={soloAdmin(<Reportes />)} />
             <Route path="/admin/revendedores" element={soloAdmin(<Revendedores />)} />
             <Route path="/admin/vendedoras" element={soloAdmin(<Vendedoras />)} />
-            <Route path="/admin/caja" element={soloAdmin(<Caja />)} />
+            <Route path="/admin/caja" element={<Navigate to="/admin/cuentas" replace />} />
             <Route path="/admin/cuentas" element={soloAdmin(<Cuentas />)} />
             <Route path="/admin/credito" element={soloAdmin(<Credito />)} />
             <Route path="/admin/capacitacion" element={soloAdmin(<CapacitacionRv />)} />

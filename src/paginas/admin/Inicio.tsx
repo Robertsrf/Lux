@@ -111,7 +111,7 @@ export function Inicio() {
           ...(cobertura?.piezas_vendidas == null ? [] : [{ etiqueta: 'Piezas vendidas', valor: formatearEntero(Number(cobertura.piezas_vendidas)) }]),
           ...(siSeVende == null ? [] : [{
             etiqueta: 'Si se vende todo',
-            valor: <Link to="/admin/flujo" className="inicio__enlace-banda">{formatearBcv(siSeVende)} ›</Link>,
+            valor: <Link to="/admin/cuentas?parte=reinv" className="inicio__enlace-banda">{formatearBcv(siSeVende)} ›</Link>,
           }]),
         ]}
       />
