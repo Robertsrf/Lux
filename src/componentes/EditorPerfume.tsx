@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../lib/supabase';
-import { procesarFoto, subirFotoNota, urlPublicaFoto } from '../lib/fotos';
+import { guardarFotoNota, urlPublicaFoto } from '../lib/fotos';
 import {
   claveNota, leerFragrantica, letraSobre, NIVELES, DURACIONES, ESTELAS, ESTACIONES, MOMENTOS,
 } from '../lib/perfumes';
@@ -14,8 +15,14 @@ import { olvidarFichaPerfume } from '../hooks/useFichaPerfume';
 /**
  * La ficha olfativa de un perfume (#79), en su formulario: acordes, notas
  * por nivel, perfil y descripción. Se llena pegando lo copiado de
- * fragrantica.es o eligiendo de la biblioteca, que crece con el uso. Se
- * guarda aparte del producto, con su botón, como "Va con". Sin el #79 no sale.
+ * fragrantica.es o eligiendo de la biblioteca, que crece con el uso. Sin el
+ * #79 no sale.
+ *
+ * Vive DENTRO del formulario del producto desde que se elige "perfume"
+ * (pedido del dueño del 15/12/2026: "no tener que guardar e ir a editar"):
+ * con `registrar`, el formulario recibe la función que guarda la ficha y la
+ * llama después de guardar el producto, con su familia (la de un producto
+ * nuevo es su id). Sin `registrar`, la ficha lleva su propio botón.
  */
 
 const NEUTRO = '#8c8577';
@@ -41,7 +48,10 @@ function Inicial({ nombre, color }: { nombre: string; color: string }) {
   );
 }
 
-export function EditorPerfume({ familia }: { familia: number }) {
+export function EditorPerfume({ familia, registrar }: {
+  familia: number | null;
+  registrar?: (guardar: ((familia: number) => Promise<void>) | null) => void;
+}) {
   const [disponible, setDisponible] = useState(true);
   const [bibNotas, setBibNotas] = useState<NotaBiblioteca[]>([]);
   const [bibAcordes, setBibAcordes] = useState<AcordeBiblioteca[]>([]);
@@ -67,7 +77,8 @@ export function EditorPerfume({ familia }: { familia: number }) {
     let vigente = true;
     void (async () => {
       const [f, bn, ba] = await Promise.all([
-        supabase.from('v_perfume_ficha').select('*').eq('familia', familia).maybeSingle(),
+        familia === null ? Promise.resolve({ data: null, error: null })
+          : supabase.from('v_perfume_ficha').select('*').eq('familia', familia).maybeSingle(),
         supabase.from('v_perfume_notas').select('*').order('nombre'),
         supabase.from('v_perfume_acordes').select('*').order('nombre'),
       ]);
@@ -107,9 +118,14 @@ export function EditorPerfume({ familia }: { familia: number }) {
     return bibAcordes.filter((a) => a.clave.includes(t) && !acordes.some((x) => x.clave === a.clave)).slice(0, 8);
   }, [buscaAcorde, bibAcordes, acordes]);
 
-  if (!disponible) return null;
-
   const sinGuardar = guardada !== '' && huella(acordes, notas, perfil, descripcion) !== guardada;
+
+  // El formulario guarda la ficha con el producto, solo si cambió algo.
+  useEffect(() => {
+    registrar?.(disponible && sinGuardar ? (f: number) => guardarEn(f) : null);
+  });
+
+  if (!disponible) return null;
   const colorPrimero = acordes[0]?.color ?? NEUTRO;
 
   function deBibliotecaAcorde(nombre: string): AcordeEnPantalla {
@@ -152,14 +168,7 @@ export function EditorPerfume({ familia }: { familia: number }) {
     setSubiendo(n.clave + n.nivel);
     setError(null);
     try {
-      const procesada = await procesarFoto(archivo);
-      const rutas = await subirFotoNota(n.clave, procesada);
-      const { data, error: err } = await supabase.rpc('admin_guardar_nota', {
-        p_id: n.id, p_nombre: n.id === null ? n.nombre : null,
-        p_foto_path: rutas.foto_path, p_foto_thumb_path: rutas.foto_thumb_path,
-      });
-      if (err) throw err;
-      const id = data as number;
+      const { id, ...rutas } = await guardarFotoNota(n, archivo);
       setNotas((l) => l.map((x) => (x.clave === n.clave ? { ...x, id, thumb: rutas.foto_thumb_path } : x)));
       setBibNotas((l) => [...l.filter((x) => x.clave !== n.clave),
         { id, nombre: n.nombre, clave: n.clave, foto_path: rutas.foto_path, foto_thumb_path: rutas.foto_thumb_path }]);
@@ -170,11 +179,8 @@ export function EditorPerfume({ familia }: { familia: number }) {
     }
   }
 
-  async function guardar() {
-    setGuardando(true);
-    setError(null);
-    setAviso(null);
-    try {
+  /** Guarda la ficha en esa familia. Lanza el error: lo dice quien la llama. */
+  async function guardarEn(destino: number) {
       const listos: AcordeEnPantalla[] = [];
       for (const a of acordes) {
         if (a.id !== null && a.color === a.colorGuardado) { listos.push(a); continue; }
@@ -196,7 +202,7 @@ export function EditorPerfume({ familia }: { familia: number }) {
         notasListas.push({ ...n, id: data as number });
       }
       const { error: err } = await supabase.rpc('admin_guardar_ficha_perfume', {
-        p_familia: familia,
+        p_familia: destino,
         p_descripcion: descripcion.trim() || null,
         p_perfil: {
           duracion: perfil.duracion || null, estela: perfil.estela || null,
@@ -213,7 +219,16 @@ export function EditorPerfume({ familia }: { familia: number }) {
       setBibNotas((b) => [...b.filter((x) => !notasListas.some((n) => n.clave === x.clave)),
         ...notasListas.map((n) => ({ id: n.id!, nombre: n.nombre, clave: n.clave, foto_path: null, foto_thumb_path: n.thumb }))]);
       setGuardada(huella(listos, notasListas, perfil, descripcion));
-      olvidarFichaPerfume(familia);
+      olvidarFichaPerfume(destino);
+  }
+
+  async function guardar() {
+    if (familia === null) return;
+    setGuardando(true);
+    setError(null);
+    setAviso(null);
+    try {
+      await guardarEn(familia);
       setAviso('Ficha guardada. Ya sale en el catálogo.');
     } catch (e) {
       setError(mensajeDeError(e));
@@ -234,7 +249,8 @@ export function EditorPerfume({ familia }: { familia: number }) {
       <hr className="divisor" />
       <p className="campo__pista">
         Lo que sale en el catálogo al abrir este perfume: sus acordes, sus notas con su foto, su
-        perfil y su descripción. La comparten todas sus medidas.
+        perfil y su descripción. La comparten todas sus medidas. Las fotos de las notas se
+        completan también en <Link to="/admin/notas">Notas de perfumes</Link>.
       </p>
 
       <h3 className="perfume-editor__sub">Pegar desde Fragrantica</h3>
@@ -411,12 +427,16 @@ export function EditorPerfume({ familia }: { familia: number }) {
       {error ? <Aviso tono="error" titulo="No se pudo">{error}</Aviso> : null}
       {aviso ? <Aviso tono={sinGuardar ? 'neutro' : 'exito'}>{aviso}</Aviso> : null}
 
-      <div className="acciones acciones--sueltas">
-        <button type="button" className="boton" disabled={guardando || !sinGuardar} onClick={() => void guardar()}>
-          {guardando ? 'Guardando' : 'Guardar la ficha'}
-        </button>
-        {sinGuardar ? <span className="campo__pista">Sin guardar</span> : null}
-      </div>
+      {registrar ? (
+        <p className="campo__pista">La ficha se guarda con el perfume, con el botón de abajo.</p>
+      ) : (
+        <div className="acciones acciones--sueltas">
+          <button type="button" className="boton" disabled={guardando || !sinGuardar} onClick={() => void guardar()}>
+            {guardando ? 'Guardando' : 'Guardar la ficha'}
+          </button>
+          {sinGuardar ? <span className="campo__pista">Sin guardar</span> : null}
+        </div>
+      )}
     </section>
   );
 }

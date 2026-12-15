@@ -361,12 +361,15 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 }
 .pub-perfume__descripcion { font-size: calc(18px * var(--pub-escala)); }
 .pub-perfume__acordes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.pub-perfume__acorde { display: flex; align-items: center; gap: 10px; }
-.pub-perfume__barra {
-  display: flex; align-items: center; min-height: 32px; padding: 0 14px; box-sizing: border-box;
-  border-radius: var(--pub-pildora); font-size: var(--pub-t-chico); font-weight: 500; white-space: nowrap;
+.pub-perfume__acorde { display: grid; grid-template-columns: minmax(6.5em, 34%) minmax(0, 1fr); align-items: center; gap: 12px; }
+.pub-perfume__acorde-nombre { font-size: var(--pub-t-chico); color: var(--tinta); text-align: right; overflow-wrap: anywhere; line-height: 1.2; }
+.pub-perfume__pista { display: block; min-width: 0; }
+.pub-perfume__barra { display: block; height: 22px; border-radius: var(--pub-pildora); }
+.pub-pieza__ficha { margin-top: 8px; }
+@media (min-width: 900px) {
+  .pub-pieza__ficha .pub-perfume { max-width: 980px; }
+  .pub-pieza__ficha .pub-perfume__acordes { max-width: 640px; }
 }
-.pub-perfume__fuera { font-size: var(--pub-t-chico); color: var(--tinta); white-space: nowrap; }
 .pub-perfume__notas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 10px; }
 .pub-perfume__nota { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .pub-perfume__circulo {

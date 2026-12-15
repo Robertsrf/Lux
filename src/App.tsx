@@ -52,6 +52,7 @@ const Lotes = lazy(() => import('./paginas/admin/Lotes').then((m) => ({ default:
 const LoteEnCamino = lazy(() => import('./paginas/admin/LoteEnCamino').then((m) => ({ default: m.LoteEnCamino })));
 const Grupos = lazy(() => import('./paginas/admin/Grupos').then((m) => ({ default: m.Grupos })));
 const Tasas = lazy(() => import('./paginas/Tasas').then((m) => ({ default: m.Tasas })));
+const NotasPerfume = lazy(() => import('./paginas/admin/NotasPerfume').then((m) => ({ default: m.NotasPerfume })));
 const Tramos = lazy(() => import('./paginas/admin/Tramos').then((m) => ({ default: m.Tramos })));
 const Landing = lazy(() => import('./paginas/admin/Landing').then((m) => ({ default: m.Landing })));
 const Textos = lazy(() => import('./paginas/admin/Textos').then((m) => ({ default: m.Textos })));
@@ -212,6 +213,7 @@ export function App() {
             <Route path="/admin/lotes/:id" element={soloAdmin(<LoteEnCamino />)} />
             <Route path="/admin/grupos" element={soloAdmin(<Grupos />)} />
             <Route path="/admin/tramos" element={soloAdmin(<Tramos />)} />
+            <Route path="/admin/notas" element={soloAdmin(<NotasPerfume />)} />
             <Route path="/admin/landing" element={soloAdmin(<Landing />)} />
             <Route path="/admin/textos" element={soloAdmin(<Textos />)} />
             <Route path="/admin/costos" element={soloAdmin(<Costos />)} />

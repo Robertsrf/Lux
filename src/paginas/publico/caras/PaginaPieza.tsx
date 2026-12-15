@@ -207,13 +207,15 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
             {ubicacion ? <><dt>En tienda</dt><dd>{ubicacion}</dd></> : null}
           </dl>
           {materiales ? <p className="pub-prosa pub-pieza__materiales">{materiales}</p> : null}
-          {ficha ? <FichaOlfativa ficha={ficha} /> : null}
 
           <a className="pub-boton pub-boton--claro pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
             <IcoCompartir /> Compártela por WhatsApp
           </a>
         </div>
       </div>
+      {/* La ficha va debajo, a todo el ancho: al lado de la foto, la columna
+          pegajosa crecía sin fin en la computadora (15/12/2026). */}
+      {ficha ? <div className="pub-contenedor pub-pieza__ficha"><FichaOlfativa ficha={ficha} /></div> : null}
     </article>
   );
 }

@@ -152,7 +152,8 @@ src/
                 LetraGrande (el botón "Letra grande" de la cabecera del
                 catálogo y del pedido), ElegirPara ("Todas · Dama ·
                 Caballero", de los dos catálogos en línea), EditorPerfume (la
-                ficha del perfume en su formulario, #79), FichaOlfativa ("Cómo
+                ficha del perfume DENTRO del formulario desde que se elige
+                "perfume"; se guarda con el producto, #79), FichaOlfativa ("Cómo
                 huele", en la página de la pieza), Descargar ("Descargar foto" y
                 la imagen para vender; nunca en lo público)
   paginas/
@@ -173,6 +174,8 @@ src/
                 la reposición, "Eliminar" lo nuevo que se cargó mal y
                 "Revisar y liberar"; liberado, lo que llegó), Grupos, Tramos,
                 Costos, Inversiones, Reportes, Textos, Revendedores, Vendedoras,
+                NotasPerfume (/admin/notas: la biblioteca de notas de
+                perfumes, cada una con su foto, una vez para todos),
                 Credito (/admin/credito: quién le debe a la tienda, venta por
                 venta, con sus pagos y "Cargar un pago"),
                 Landing (/admin/landing: Secciones, Ofertas y Resultados;
@@ -1306,7 +1309,18 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
   son suyos. El dueño **pega** desde fragrantica.es (en español; lo de
   fragrantica.com en inglés se rechaza) y `leerFragrantica` toma solo los
   NOMBRES; lo que la biblioteca no tiene se crea al guardar, y cada nota se
-  fotografía una vez para todos los perfumes. **"Descargar foto"** (la guardada,
+  fotografía una vez para todos los perfumes, también en **Notas de perfumes**
+  (`/admin/notas`, la biblioteca entera, las sin foto primero). **La ficha va
+  dentro del formulario del producto** desde que se elige "perfume", nuevo o
+  no, y se guarda con el mismo botón (`EditorPerfume` con `registrar`); si la
+  ficha falla, el producto ya quedó y el siguiente toque guarda solo la
+  ficha. En la página de la pieza va debajo, a todo el ancho (al lado de la
+  foto crecía sin fin), y los acordes son nombre en su columna y barra, sin
+  texto dentro. La imagen para vender pone la foto lo más grande: se achica
+  lo último. `leerFragrantica` reconoce los títulos como vengan ("Notas de
+  Base", "Notas medias", pegados a la primera nota). El #81 arregló
+  `clave_perfume(null)`, que dejaba claves vacías al cambiar una foto.
+  **"Descargar foto"** (la guardada,
   como JPG) y, de un perfume con ficha, **la imagen para vender** (1440 × 2560 o
   1080 × 1350, sin precio ni contacto; la del revendedor con su marca y "Lux by
   Emory" pequeño) están en la administración, el Mostrador y Precios del

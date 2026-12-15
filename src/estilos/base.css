@@ -3941,6 +3941,12 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
 .perfume-editor__perfil { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e-3); }
 .perfume-editor__casillas { border: 0; padding: 0; margin: 0 0 var(--e-3); display: flex; flex-wrap: wrap; gap: 0 var(--e-4); }
 .perfume-editor__casillas legend { font-size: var(--t-14); font-weight: 500; color: var(--texto); padding: 0; margin-bottom: var(--e-1); }
+/* La biblioteca de notas (/admin/notas): en pantallas anchas, dos columnas. */
+.notas-bib__filtros { display: flex; flex-wrap: wrap; gap: var(--e-3) var(--e-5); align-items: end; margin-bottom: var(--e-4); }
+.notas-bib__filtros .campo { margin: 0; min-width: min(100%, 280px); }
+.notas-bib__lista .perfume-editor__inicial { background: var(--panel-hondo); color: var(--texto); }
+.notas-bib__agregar { display: grid; grid-template-columns: 1fr auto; gap: var(--e-3); align-items: end; margin-top: var(--e-4); }
+@media (min-width: 1100px) { .notas-bib__lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 640px) {
   .perfume-editor__fila { grid-template-columns: auto 1fr auto; }
   .perfume-editor__botones { grid-column: auto; justify-content: flex-end; }

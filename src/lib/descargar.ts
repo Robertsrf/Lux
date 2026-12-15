@@ -19,15 +19,22 @@ export function nombreDeArchivo(nombre: string, variante: string | null, sufijo?
 export function descargarJpg(lienzo: HTMLCanvasElement, archivo: string): Promise<void> {
   return new Promise((listo, falla) => {
     lienzo.toBlob((blob) => {
-      if (!blob) { falla(new Error('No se pudo preparar la imagen.')); return; }
-      const url = URL.createObjectURL(blob);
+      // Sin blob (algunos navegadores de teléfono con lienzos grandes), el
+      // mismo JPG como dirección de datos.
+      let url: string;
+      try {
+        url = blob ? URL.createObjectURL(blob) : lienzo.toDataURL('image/jpeg', 0.95);
+      } catch {
+        falla(new Error('No se pudo preparar la imagen: el navegador no dejó leer la foto.'));
+        return;
+      }
       const a = document.createElement('a');
       a.href = url;
       a.download = archivo;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (blob) setTimeout(() => URL.revokeObjectURL(url), 10_000);
       listo();
     }, 'image/jpeg', 0.95);
   });

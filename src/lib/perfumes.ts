@@ -36,6 +36,14 @@ const TITULOS: Record<string, Seccion> = {
   notas: 'general',
 };
 
+// Un título de la pirámide, como venga: "Notas de Corazón:", "Notas de Base",
+// "Notas medias", "Notas de cabeza"... y a veces pegado a la primera nota.
+const TITULO_NIVEL = /^notas? (?:de |del )?(?:la )?(salida|cabeza|altas?|corazon|medias?|fondo|base)(.*)$/;
+const NIVEL_DE: Record<string, NivelNota> = {
+  salida: 'salida', cabeza: 'salida', alta: 'salida', altas: 'salida',
+  corazon: 'corazon', media: 'corazon', medias: 'corazon', fondo: 'fondo', base: 'fondo',
+};
+
 const EN_INGLES = ['top notes', 'middle notes', 'heart notes', 'base notes', 'main accords'];
 
 // Títulos de fragrantica.es que no son notas: cierran la sección en curso.
@@ -58,11 +66,22 @@ export function leerFragrantica(texto: string): LeidoFragrantica | { error: stri
   let seccion: Seccion | null | 'antes' = 'antes';
   let hayTitulos = false;
 
-  for (const linea of lineas) {
-    const clave = claveNota(linea.replace(/:$/, ''));
+  for (const original of lineas) {
+    let linea = original;
+    let clave = claveNota(linea.replace(/:$/, ''));
     if (EN_INGLES.includes(clave)) return { error: 'Cópialo de fragrantica.es, en español.' };
     const titulo = TITULOS[clave];
     if (titulo) { seccion = titulo; hayTitulos = true; continue; }
+    const nivel = TITULO_NIVEL.exec(clave);
+    if (nivel) {
+      seccion = NIVEL_DE[nivel[1] ?? ''] ?? seccion;
+      hayTitulos = true;
+      // Lo que venía pegado al título es la primera nota.
+      const resto = linea.slice(linea.length - (nivel[2] ?? '').length).replace(/^[:\s]+/, '');
+      if (!resto) continue;
+      linea = resto;
+      clave = claveNota(resto);
+    }
     if (/:./.test(linea)) continue; // "Duración: moderada" es un dato, no un título
     if (FIN_DE_SECCION.some((f) => clave.startsWith(f))) { seccion = null; continue; }
     if (linea.length < 2 || linea.length > 40 || !NOMBRE.test(linea)) continue;

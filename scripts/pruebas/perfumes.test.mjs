@@ -102,3 +102,12 @@ test('leerFragrantica lee lo pegado de verdad de fragrantica.es', () => {
   assert.deepEqual(r.acordes, ['afrutados', 'dulce', 'pachulí', 'caramelo', 'amaderado', 'cálido especiado', 'fresco especiado', 'almizclado', 'floral blanco']);
   assert.deepEqual(r.notas, []);
 });
+
+test('fragrantica: los títulos de la pirámide se reconocen como vengan', () => {
+  const r = leerFragrantica(['Pirámide Olfativa', 'Notas de Salida', 'Pera', 'Notas de Corazón:', 'Jazmín', 'Notas de Base', 'Vainilla',
+    'Notas Medias', 'Rosa', 'Notas de cabeza', 'Limón', 'Notas de fondoPachulí'].join('\n'));
+  assert.deepEqual(r.notas, [
+    { nivel: 'salida', nombre: 'Pera' }, { nivel: 'corazon', nombre: 'Jazmín' }, { nivel: 'fondo', nombre: 'Vainilla' },
+    { nivel: 'corazon', nombre: 'Rosa' }, { nivel: 'salida', nombre: 'Limón' }, { nivel: 'fondo', nombre: 'Pachulí' },
+  ]);
+});

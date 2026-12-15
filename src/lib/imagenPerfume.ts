@@ -15,8 +15,9 @@ import type { FichaPerfume, NivelNota, NotaPerfume } from './tipos';
 
   Manda el sistema de Lux: fondo papel, Fraunces ligera para el nombre, Jost
   para lo demás, verde profundo y mucho aire; el frasco es el protagonista.
-  Lo que no cabe en el alto se resuelve así: primero se achica la foto,
-  después las notas, y al final se dejan fuera notas desde la última.
+  Lo que no cabe en el alto se resuelve así: primero menos acordes y notas
+  más chicas, después se dejan fuera notas desde la última, y la foto se
+  achica al final: es lo principal (pedido del dueño del 15/12/2026).
 */
 
 export const FORMATOS = {
@@ -51,11 +52,11 @@ interface Medidas {
 
 const MEDIDAS: Record<Formato, Medidas> = {
   estado: {
-    margen: 110, marca: 76, foto: 960, fotoMin: 520, nombre: 104, etiqueta: 26,
+    margen: 110, marca: 76, foto: 1220, fotoMin: 760, nombre: 104, etiqueta: 26,
     barra: 54, maxAcordes: 6, porFila: 5, tope: 180, topeMin: 110, notaTexto: 30, perfil: 32,
   },
   publicacion: {
-    margen: 60, marca: 44, foto: 400, fotoMin: 200, nombre: 58, etiqueta: 17,
+    margen: 60, marca: 44, foto: 520, fotoMin: 320, nombre: 58, etiqueta: 17,
     barra: 32, maxAcordes: 5, porFila: 8, tope: 96, topeMin: 58, notaTexto: 17, perfil: 20,
   },
 };
@@ -88,6 +89,13 @@ function lineas(ctx: CanvasRenderingContext2D, texto: string, ancho: number, max
     return [...cortadas, ultima];
   }
   return salida;
+}
+
+/** Un rectángulo redondeado; sin `roundRect` (Chrome viejo de Android), uno recto. */
+function rectRedondo(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radio: number) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, radio);
+  else ctx.rect(x, y, w, h);
 }
 
 function circuloRecortado(ctx: CanvasRenderingContext2D, x: number, y: number, d: number, dibujo: () => void) {
@@ -163,8 +171,7 @@ function componer(
     const h = imgs.foto.naturalHeight * e;
     if (dibujar) {
       ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(centro - w / 2, y + (fotoAlto - h) / 2, w, h, m.etiqueta);
+      rectRedondo(ctx, centro - w / 2, y + (fotoAlto - h) / 2, w, h, m.etiqueta);
       ctx.clip();
       ctx.drawImage(imgs.foto, centro - w / 2, y + (fotoAlto - h) / 2, w, h);
       ctx.restore();
@@ -188,24 +195,24 @@ function componer(
     y += m.etiqueta * 1.9;
   };
 
-  // Los acordes: barras de su color, la primera la más larga.
+  // Los acordes: el nombre en su columna a la izquierda y la barra de su
+  // color a la derecha, la primera la más larga. Así ningún nombre se sale.
   const acordes = datos.ficha.acordes.slice(0, nAcordes);
   if (acordes.length > 0) {
     etiqueta('ACORDES PRINCIPALES');
     ctx.font = `500 ${m.barra * 0.5}px ${JOST}`;
+    const columna = util * 0.34;
+    const hueco = m.barra * 0.4;
     acordes.forEach((a, i) => {
-      const w = (util * anchoDeAcorde(i, acordes.length)) / 100;
-      const x = m.margen;
-      const letra = letraSobre(a.color);
+      const w = ((util - columna - hueco) * anchoDeAcorde(i, acordes.length)) / 100;
       if (dibujar) {
-        ctx.fillStyle = a.color;
-        ctx.beginPath();
-        ctx.roundRect(x, y, w, m.barra, m.barra / 2);
-        ctx.fill();
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = letra ?? TINTA;
-        ctx.fillText(a.nombre, letra ? x + m.barra * 0.45 : x + w + m.barra * 0.3, y + m.barra / 2);
+        ctx.fillStyle = TINTA;
+        ctx.fillText(lineas(ctx, a.nombre, columna, 1)[0] ?? '', m.margen + columna, y + m.barra / 2);
+        ctx.fillStyle = a.color;
+        rectRedondo(ctx, m.margen + columna + hueco, y, w, m.barra, m.barra / 2);
+        ctx.fill();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
       }
@@ -247,13 +254,18 @@ function componer(
             ctx.textBaseline = 'top';
           }
         }
+        // Una palabra más ancha que su sitio ("Bergamota") se achica: no se monta en la vecina.
+        const sitio = d + hueco * 0.9;
         ctx.font = `400 ${m.notaTexto}px ${JOST}`;
-        const ls = lineas(ctx, n.nombre, d + hueco * 0.9, 2);
+        const larga = Math.max(...n.nombre.split(/\s+/).map((p) => ctx.measureText(p).width));
+        const fs = larga > sitio ? Math.max(m.notaTexto * 0.6, (m.notaTexto * sitio) / larga) : m.notaTexto;
+        ctx.font = `400 ${fs}px ${JOST}`;
+        const ls = lineas(ctx, n.nombre, sitio, 2);
         if (dibujar) {
           ctx.fillStyle = TINTA;
-          ls.forEach((l, j) => ctx.fillText(l, x + d / 2, y + d + m.notaTexto * 0.5 + j * m.notaTexto * 1.2));
+          ls.forEach((l, j) => ctx.fillText(l, x + d / 2, y + d + m.notaTexto * 0.5 + j * fs * 1.2));
         }
-        altoTexto = Math.max(altoTexto, ls.length * m.notaTexto * 1.2);
+        altoTexto = Math.max(altoTexto, ls.length * fs * 1.2);
         x += d + hueco;
       }
       y += d + m.notaTexto * 0.5 + altoTexto + m.notaTexto * 0.9;
@@ -302,16 +314,18 @@ export async function dibujarImagenPerfume(lienzo: HTMLCanvasElement, datos: Dat
   const ctx = lienzo.getContext('2d');
   if (!ctx) throw new Error('Este navegador no puede preparar la imagen.');
 
-  // Que quepa: primero se achica la foto, después se enseñan menos acordes
-  // (hasta 3), después se achican las notas y caben más por fila, y solo
-  // al final se quitan notas desde la última.
+  // Que quepa sin achicar la foto, que es lo principal: menos acordes
+  // (hasta 3), notas más chicas y más por fila, la foto hasta su mínimo,
+  // y solo al final se quitan notas desde la última; si aún no cabe, la
+  // foto se sigue achicando.
   const a: Ajuste = { fotoAlto: foto ? m.foto : 0, tope: m.tope, nAcordes: m.maxAcordes, porFila: m.porFila, notas: datos.ficha.notas };
   const mide = () => componer(ctx, ancho, datos, imgs, m, a, false);
-  while (mide() > alto && foto && a.fotoAlto > m.fotoMin) a.fotoAlto = Math.max(m.fotoMin, a.fotoAlto - 20);
   while (mide() > alto && a.nAcordes > 3) a.nAcordes -= 1;
   while (mide() > alto && a.tope > m.topeMin) a.tope = Math.max(m.topeMin, a.tope - 4);
   while (mide() > alto && a.porFila < m.porFila + 3) a.porFila += 1;
+  while (mide() > alto && foto && a.fotoAlto > m.fotoMin) a.fotoAlto = Math.max(m.fotoMin, a.fotoAlto - 20);
   while (mide() > alto && a.notas.length > 0) a.notas = a.notas.slice(0, -1);
+  while (mide() > alto && foto && a.fotoAlto > 120) a.fotoAlto -= 20;
   // Lo que sobra de alto se reparte arriba y abajo: la imagen queda centrada.
   const sobra = Math.max(0, alto - mide());
 

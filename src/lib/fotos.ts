@@ -125,6 +125,22 @@ export async function subirFoto(sku: string, foto: FotoProcesada): Promise<Rutas
 }
 
 /**
+ * Pone la foto a una nota de la biblioteca (#79): la procesa, la sube a
+ * `notas/<clave>/` y la guarda con `admin_guardar_nota`. Con `id` null crea la
+ * nota con su nombre. La usan el editor del perfume y la biblioteca de notas.
+ */
+export async function guardarFotoNota(nota: { id: number | null; nombre: string; clave: string }, archivo: File) {
+  const procesada = await procesarFoto(archivo);
+  const rutas = await subirFotoNota(nota.clave, procesada);
+  const { data, error } = await supabase.rpc('admin_guardar_nota', {
+    p_id: nota.id, p_nombre: nota.id === null ? nota.nombre : null,
+    p_foto_path: rutas.foto_path, p_foto_thumb_path: rutas.foto_thumb_path,
+  });
+  if (error) throw error;
+  return { id: data as number, ...rutas };
+}
+
+/**
  * La foto de una nota de perfume (#79), en `notas/<clave>/`: la base solo
  * acepta fotos de notas ahí. Se ve pequeña, pero se guardan las dos como
  * cualquier foto.

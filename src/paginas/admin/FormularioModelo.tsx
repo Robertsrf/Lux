@@ -147,6 +147,10 @@ function Formulario() {
   const [claveSugerencia, setClaveSugerencia] = useState('');
   const [cargando, setCargando] = useState(!esNuevo);
   const [guardando, setGuardando] = useState(false);
+  // La que guarda la ficha del perfume; la pone EditorPerfume si hay algo que guardar.
+  const fichaPerfume = useRef<((familia: number) => Promise<void>) | null>(null);
+  // Un perfume nuevo que se guardó y cuya ficha no: el próximo toque guarda solo la ficha.
+  const creado = useRef<number | null>(null);
   const [procesandoFoto, setProcesandoFoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorVariante, setErrorVariante] = useState<string | null>(null);
@@ -515,6 +519,11 @@ function Formulario() {
     setGuardando(true);
 
     try {
+      if (creado.current !== null) {
+        await fichaPerfume.current?.(creado.current);
+        navegar(volverA);
+        return;
+      }
       let rutas: { foto_path: string | null; foto_thumb_path: string | null } | null = null;
       if (foto) {
         const carpeta = form.sku.trim() || form.nombre.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -564,6 +573,19 @@ function Formulario() {
       // pieza nueva); el Inventario la enseña "Sin marcar" para corregirla.
       if (paraDisponible && para && para !== paraOriginal) {
         await supabase.rpc('admin_fijar_para', { p_modelos: [Number(data)], p_para: para });
+      }
+      // La ficha del perfume, con la familia del producto (la de uno nuevo es
+      // su id). El producto ya está guardado: si la ficha falla, se queda
+      // abierto en su edición para guardarla otra vez, sin duplicar nada.
+      if (form.categoria === 'perfume' && fichaPerfume.current) {
+        try {
+          await fichaPerfume.current(familia ?? Number(data));
+        } catch (e) {
+          if (esNuevo) creado.current = Number(data);
+          setError(`El perfume se guardó, pero su ficha no: ${mensajeDeError(e)} Revisa la ficha y toca el botón otra vez: solo se guarda la ficha.`);
+          setGuardando(false);
+          return;
+        }
       }
       navegar(volverA);
     } catch (e) {
@@ -723,9 +745,6 @@ function Formulario() {
               <option value="dije">Dije</option>
             </select>
           </Campo> : null}
-          {form.categoria === 'perfume' && familia === null ? (
-            <p className="campo__pista">Guárdalo y vuelve a abrirlo para llenar su ficha: acordes, notas y descripción.</p>
-          ) : null}
 
           {paraDisponible ? (
             <Campo
@@ -766,10 +785,17 @@ function Formulario() {
             <textarea id="m-variantes" value={form.variantes_nota} onChange={(e) => cambiar('variantes_nota', e.target.value)} />
           </Campo>
 
-          <Campo etiqueta="Descripcion" htmlFor="m-desc">
-            <textarea id="m-desc" value={form.descripcion} onChange={(e) => cambiar('descripcion', e.target.value)} />
-          </Campo>
+          {/* Un perfume se describe en su ficha, aquí abajo. */}
+          {form.categoria !== 'perfume' ? (
+            <Campo etiqueta="Descripcion" htmlFor="m-desc">
+              <textarea id="m-desc" value={form.descripcion} onChange={(e) => cambiar('descripcion', e.target.value)} />
+            </Campo>
+          ) : null}
         </div>
+
+        {/* La ficha del perfume, dentro del formulario desde que se elige
+            "perfume", nuevo o no: se guarda con el mismo botón (15/12/2026). */}
+        {form.categoria === 'perfume' ? <EditorPerfume familia={familia} registrar={(g) => { fichaPerfume.current = g; }} /> : null}
 
         <div className="tarjeta">
           <h2>Costo y precio</h2>
@@ -1225,7 +1251,6 @@ function Formulario() {
         </div>
       </form>
 
-      {familia !== null && form.categoria === 'perfume' ? <EditorPerfume familia={familia} /> : null}
       {familia !== null ? <VaCon familia={familia} /> : null}
     </div>
   );

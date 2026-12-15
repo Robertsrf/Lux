@@ -45,17 +45,16 @@ export function FichaOlfativa({ ficha }: { ficha: FichaPerfume }) {
         <>
           <h3 className="pub-perfume__sub">Acordes principales</h3>
           <ul className="pub-perfume__acordes">
-            {ficha.acordes.map((a, i) => {
-              const letra = letraSobre(a.color);
-              return (
-                <li key={a.nombre} className="pub-perfume__acorde">
-                  <span className="pub-perfume__barra" style={{ width: `${anchoDeAcorde(i, ficha.acordes.length)}%`, background: a.color, color: letra ?? undefined }}>
-                    {letra ? a.nombre : null}
-                  </span>
-                  {letra ? null : <span className="pub-perfume__fuera">{a.nombre}</span>}
-                </li>
-              );
-            })}
+            {/* El nombre en su columna y la barra en la suya: ningún nombre se
+                sale ni depende del color de la barra para leerse. */}
+            {ficha.acordes.map((a, i) => (
+              <li key={a.nombre} className="pub-perfume__acorde">
+                <span className="pub-perfume__acorde-nombre">{a.nombre}</span>
+                <span className="pub-perfume__pista">
+                  <span className="pub-perfume__barra" style={{ width: `${anchoDeAcorde(i, ficha.acordes.length)}%`, background: a.color }} />
+                </span>
+              </li>
+            ))}
           </ul>
         </>
       ) : null}
