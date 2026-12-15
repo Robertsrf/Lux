@@ -52,6 +52,9 @@ const POR_FUNCION = [
   'reserva_armados',
   // Lo que cada revendedor corrige a mano en su inventario (#72).
   'revendedor_ajustes',
+  // La ficha de cada perfume y sus bibliotecas de notas y acordes (#79).
+  'perfume_notas', 'perfume_acordes', 'perfume_fichas',
+  'perfume_ficha_acordes', 'perfume_ficha_notas',
 ];
 
 function leerEnv() {

@@ -1767,3 +1767,58 @@ export interface ProgramaRv {
   dias_ventana: number | null;
   escalera: { nivel: number; tope_usd: number; desde_usd: number }[];
 }
+
+/* ---------------------------------------------------------------------
+ * Los perfumes (#79): la ficha olfativa de cada producto de la categoría
+ * 'perfume'. Pública, sin un solo costo.
+ * ------------------------------------------------------------------- */
+
+export type NivelNota = 'salida' | 'corazon' | 'fondo' | 'general';
+export type Duracion = 'suave' | 'moderada' | 'duradera' | 'muy_duradera';
+export type Estela = 'suave' | 'moderada' | 'fuerte' | 'enorme';
+export type Estacion = 'primavera' | 'verano' | 'otono' | 'invierno';
+export type Momento = 'dia' | 'noche';
+
+export interface AcordePerfume {
+  nombre: string;
+  /** #rrggbb */
+  color: string;
+}
+
+export interface NotaPerfume {
+  nombre: string;
+  nivel: NivelNota;
+  foto_path: string | null;
+  foto_thumb_path: string | null;
+}
+
+/** v_perfume_ficha: una fila por producto (familia). */
+export interface FichaPerfume {
+  familia: number;
+  descripcion: string | null;
+  duracion: Duracion | null;
+  estela: Estela | null;
+  estaciones: Estacion[];
+  momento: Momento[];
+  /** En orden de fuerza: la primera, la más larga. */
+  acordes: AcordePerfume[];
+  /** En orden, cada una con su nivel. */
+  notas: NotaPerfume[];
+}
+
+/** v_perfume_notas: la biblioteca de notas, para el formulario. */
+export interface NotaBiblioteca {
+  id: number;
+  nombre: string;
+  clave: string;
+  foto_path: string | null;
+  foto_thumb_path: string | null;
+}
+
+/** v_perfume_acordes: la biblioteca de acordes, para el formulario. */
+export interface AcordeBiblioteca {
+  id: number;
+  nombre: string;
+  clave: string;
+  color: string;
+}

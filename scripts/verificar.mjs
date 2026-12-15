@@ -1259,6 +1259,33 @@ async function main() {
 
   });
 
+  seccion('LOS PERFUMES', async (dice) => {
+    // La ficha es pública (el catálogo la lee sin sesión) y no trae costos.
+    const fp = await P.from('v_perfume_ficha').select('*').limit(1);
+    const deCosto = Object.keys(fp.data?.[0] ?? {}).filter((k) => /costo|margen|piso/.test(k));
+    dice(!fp.error && deCosto.length === 0, 'v_perfume_ficha: sin sesion, sin costos',
+      fp.error ? 'ERROR ' + fp.error.code : deCosto.length ? 'TRAE ' + deCosto.join(', ') : 'responde');
+    for (const t of ['perfume_notas', 'perfume_acordes', 'perfume_fichas', 'perfume_ficha_acordes', 'perfume_ficha_notas']) {
+      const r = await V.from(t).select('*').limit(1);
+      dice(r.error?.code === '42501', `${t}: ella no la lee en crudo`, r.error ? 'rechazada ' + r.error.code : 'LA DEJO LEER');
+    }
+    const bib = await V.from('v_perfume_notas').select('id').limit(1);
+    dice(!bib.error, 'v_perfume_notas: ella la lee', bib.error ? 'ERROR ' + bib.error.code : 'responde');
+    const LLAMADAS = [
+      ['admin_guardar_nota', { p_id: null, p_nombre: 'X', p_foto_path: null, p_foto_thumb_path: null }],
+      ['admin_guardar_acorde', { p_id: null, p_nombre: 'X', p_color: null }],
+      ['admin_guardar_ficha_perfume', { p_familia: -1, p_descripcion: null, p_perfil: {}, p_acordes: [], p_notas: [] }],
+    ];
+    for (const [fn, args] of LLAMADAS) {
+      const v = await V.rpc(fn, args);
+      dice(!!v.error && /administrador/i.test(v.error.message), `${fn}(): ella no`, v.error ? 'rechazada' : 'RESPONDIO');
+      const p = await P.rpc(fn, args);
+      dice(p.error?.code === '42501', `${fn}() sin sesion, rechazada`, p.error ? 'rechazada ' + p.error.code : 'RESPONDIO');
+    }
+    const fa = await A.rpc('admin_guardar_ficha_perfume', LLAMADAS[2][1]);
+    dice(!!fa.error && /no existe/i.test(fa.error.message), 'admin_guardar_ficha_perfume(): el dueno si (producto -1)', fa.error ? fa.error.message : 'RESPONDIO');
+  });
+
   // Todas las secciones a la vez: son independientes y casi todo es leer.
   // Cada una escribe en su búfer y el informe sale en el orden de siempre.
   // Una sección que se cae cuenta como fallo y no tumba a las demás.
