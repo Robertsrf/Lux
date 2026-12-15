@@ -609,6 +609,30 @@
       "description": "/venta/codigo, de las dos caras, con la densidad táctil: campo de 56 px y texto de 18 px en Fraunces 600 con 0,08 em entre letras y mayúsculas, botón de 56 px, y el resultado dicho en palabras (Sirve, Ya se usó, Venció, La tienda lo anuló, Una pieza ya no está, No existe). Cuando sirve: cada pieza con foto de 72 px, dónde hay libres y el precio de oferta en bolívares y en $ BCV del mismo tamaño, y Pasar al cobro. Nunca la palabra piso, margen ni costo.",
       "html": "<div class=\"ds-cod\"><input value=\"LUX-7K3M9P\" /><button>Revisar</button></div>",
       "css": ".ds-cod { width: 340px; display: grid; gap: 12px; } .ds-cod input { min-height: 56px; padding: 0 16px; border: 1px solid #E0D8C7; border-radius: 12px; font-family: 'Fraunces', Georgia, serif; font-size: 18px; font-weight: 600; letter-spacing: 0.08em; color: #14292C; } .ds-cod button { min-height: 56px; border: 0; border-radius: 999px; background: #1F4045; color: #EDE5D3; font-family: 'Jost', system-ui, sans-serif; font-size: 18px; font-weight: 500; }"
+    },
+    {
+      "name": "Ficha del perfume (formulario)",
+      "kind": "custom",
+      "refersTo": "form",
+      "description": "Solo en un perfume (#79): pegar desde fragrantica.es y revisar, acordes con su color (círculo de 44 px), notas por nivel con foto redonda de 44 px o inicial, perfil y descripción; se guarda con su botón, como Va con.",
+      "html": "<div class=\"ds-pe\"><span class=\"ds-pe__c\" style=\"background:#e8cf3a\"></span><span>cítrico</span></div>",
+      "css": ".ds-pe { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 8px 12px; background: #FAF6EE; border-radius: 12px; font-family: 'EB Garamond', Georgia, serif; font-size: 16px; color: #14292C; } .ds-pe__c { width: 44px; height: 44px; border-radius: 50%; }"
+    },
+    {
+      "name": "Cómo huele (página de la pieza)",
+      "kind": "custom",
+      "refersTo": "section",
+      "description": "Acordes en barras píldora de 32 px de su color (100 % a 40 %), el nombre dentro a 4,5:1 o fuera; notas en círculos de 72 px con su nombre debajo; perfil con iconos de trazo en oro texto. Estilo A, bajo .pub.",
+      "html": "<div class=\"ds-ch\"><span style=\"width:100%;background:#e8cf3a;color:#1f4045\">cítrico</span><span style=\"width:70%;background:#c2416b;color:#fff\">dulce</span></div>",
+      "css": ".ds-ch { width: 320px; display: grid; gap: 6px; } .ds-ch span { display: flex; align-items: center; min-height: 32px; padding: 0 14px; box-sizing: border-box; border-radius: 999px; font-family: 'Jost', system-ui, sans-serif; font-size: 14px; font-weight: 500; }"
+    },
+    {
+      "name": "Imagen para vender (perfume)",
+      "kind": "custom",
+      "refersTo": "image",
+      "description": "JPG de 1440 × 2560 o 1080 × 1350 dibujado en canvas: marca arriba, frasco, nombre en Fraunces 300, acordes, pirámide en círculos y perfil. Sin precio ni contacto; la del revendedor con su marca y Lux by Emory pequeño.",
+      "html": "<div class=\"ds-iv\">Aura</div>",
+      "css": ".ds-iv { width: 144px; height: 256px; background: #F4EFE4; color: #1F4045; display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', Georgia, serif; font-weight: 300; font-size: 24px; }"
     }
   ],
   "narrative": {

@@ -79,6 +79,12 @@ src/
                 formulario de una pieza: sigue al costo hasta que el dueño elige),
                 vanCon.ts (las piezas que van juntas: lo enlazado a un producto
                 y qué sugiere el Mostrador, `enlazadasDe` y `sugerencias`),
+                perfumes.ts (la ficha olfativa, pura: `leerFragrantica` lee lo
+                pegado de fragrantica.es, `claveNota` (la misma regla que
+                `clave_perfume`), las barras, `letraSobre` y `cuadriculaNotas`),
+                descargar.ts ("Descargar foto" en JPG y el nombre del archivo),
+                imagenPerfume.ts (la imagen para vender, en canvas; carga
+                sola: `import()` al pedirla),
                 menu.ts (el menú del administrador por grupos y sus tres de
                 abajo: Inicio, Mostrador, Pedidos; `agruparEnlaces`),
                 inicio.ts ("Para hoy" del Inicio desde `admin_inicio`),
@@ -102,7 +108,8 @@ src/
                 en `lux-codigos-v1`; se llama UNA vez, en Catalogo, y se pasa
                 hacia abajo), useMiradas (cuánto mira una pieza y cuándo
                 ofrecerle la pareja), useAparecer (algo entra al verse),
-                useCodigosDePedidos (el código de cada línea, para Pedidos)
+                useCodigosDePedidos (el código de cada línea, para Pedidos),
+                useFichaPerfume (la ficha de un perfume, una vez por producto)
   componentes/  Disposicion (las secciones de la tienda), Armazon (la barra
                 lateral y la de abajo, de la tienda y del revendedor), Piezas
                 (Aviso, Campo, Cargando, Vacio, Filtros, Ayuda), Iconos,
@@ -140,7 +147,10 @@ src/
                 banda verde del estilo A),
                 LetraGrande (el botón "Letra grande" de la cabecera del
                 catálogo y del pedido), ElegirPara ("Todas · Dama ·
-                Caballero", de los dos catálogos en línea)
+                Caballero", de los dos catálogos en línea), EditorPerfume (la
+                ficha del perfume en su formulario, #79), FichaOlfativa ("Cómo
+                huele", en la página de la pieza), Descargar ("Descargar foto" y
+                la imagen para vender; nunca en lo público)
   paginas/
     admin/      Inicio (/admin: el dueño entra aquí; la Banda del mes y
                 "Para hoy", lo pendiente con su botón), Flujo (/admin/flujo:
@@ -333,6 +343,13 @@ lee por `v_pedido_armado`) ·
 `coalesce(familia_id, id)`, nunca por medida, con `familia_a < familia_b` y un
 enlace que vale en los dos sentidos; revocada a todos, se escribe por
 `admin_enlaces_de` y se lee por `v_enlaces`).
+**Los perfumes** (#79): `perfume_fichas` (por PRODUCTO, `coalesce(familia_id, id)`:
+descripción, duración, estela, estaciones, momento), `perfume_ficha_acordes` (en
+orden de fuerza) y `perfume_ficha_notas` (salida, corazón, fondo o `general`, en
+orden), y dos bibliotecas que crecen con el uso: `perfume_notas` (cada nota con su
+foto, en `fotos/notas/`) y `perfume_acordes` (con su color). Todas revocadas a
+todos; se leen por `v_perfume_ficha` (pública) y `v_perfume_notas`,
+`v_perfume_acordes` (el personal), y se escriben por sus `admin_*`.
 `modelos.para` dice para quién es el producto: `dama`, `caballero` o `unisex`
 (null: sin marcar); lo llevan todas sus medidas (`modelo_hereda_para` se lo
 copia a una medida nueva) y lo cambia `admin_fijar_para` (#67).
@@ -467,6 +484,8 @@ verificada, ninguna línea baja a cero, ni desde el SQL Editor.
 | `v_ofertas_casa_admin` | Todas las ofertas de la casa (futuras, terminadas, apagadas), con sus piezas y sus códigos (#66) | solo admin |
 | `v_combos_admin` | Los combos del último rearmado, se enseñen o no hoy (#66) | solo admin |
 | `v_enlaces` | Las piezas que van juntas (#78): `familia` y `enlazada`, una fila por sentido. Solo ids, ningún precio | vendedora y admin |
+| `v_perfume_ficha` | La ficha olfativa de cada perfume (#79): descripción, perfil, `acordes` [{nombre, color}] y `notas` [{nombre, nivel, foto}] en orden. Ningún costo | cualquiera, sin sesión |
+| `v_perfume_notas`, `v_perfume_acordes` | Las bibliotecas de notas (con su foto) y de acordes (con su color), para el formulario | vendedora y admin |
 
 `v_pedido_vendedora`, `v_ventas_por_verificar` y `v_cliente_compras` ganaron al
 final (#66) `oferta_codigo`, `oferta_pct` y el precio sin oferta de cada línea
@@ -505,6 +524,10 @@ selector de cada producto en el Inventario), `admin_descuento_cliente(cliente, %
 (el descuento fijo de una clienta; null o 0 lo quita) y
 `admin_enlaces_de(familia, familias)` (#78: lo que va con un producto; reemplaza
 la lista entera, ignora el propio y los que no existen; solo administrador),
+`admin_guardar_nota(id, nombre, foto, thumb)` y `admin_guardar_acorde(id, nombre,
+color)` (#79: crean o cambian; con un nombre que ya está, por `clave_perfume`,
+devuelven ese; una foto null deja la que había), `admin_guardar_ficha_perfume(familia,
+descripción, perfil, acordes, notas)` (reemplaza la ficha entera; solo administrador),
 `agregar_a_pedido(reserva, modelo, cantidad, motivo)`,
 `agregar_a_venta(venta, modelo, ubicación, cantidad, motivo)`,
 `cambiar_en_pedido(...)` y `cambiar_en_venta(...)` (#78, de las dos caras;
@@ -1241,6 +1264,24 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
   las agrega y ✕ la cierra (`TambienEstas`). Así la vendedora enseña piezas
   que la clienta ni sabía que existían. Solo en el Mostrador: ni el catálogo
   en línea, ni la vitrina, ni el revendedor (por ahora).
+- **Los perfumes** (pedido del dueño del 15/12/2026, #79: "me gustaría como
+  Fragrantica"). Un perfume es una pieza como cualquiera, categoría `perfume`
+  (precio, costo, existencia, medidas, dama o caballero), sin "Tipo de pieza":
+  no se arma. Lleva su **ficha olfativa**, por producto: acordes en barras de su
+  color (en orden de fuerza: las barras se dibujan por orden, no con un %), la
+  pirámide con la foto de cada nota, el perfil y la descripción, que escribe el
+  dueño. El catálogo la enseña en la página del perfume ("Cómo huele"), donde
+  no salen los materiales de las joyas. **No se lee Fragrantica**: el sitio es
+  estático, un servidor que la leyera choca con su bloqueo, y sus fotos y textos
+  son suyos. El dueño **pega** desde fragrantica.es (en español; lo de
+  fragrantica.com en inglés se rechaza) y `leerFragrantica` toma solo los
+  NOMBRES; lo que la biblioteca no tiene se crea al guardar, y cada nota se
+  fotografía una vez para todos los perfumes. **"Descargar foto"** (la guardada,
+  como JPG) y, de un perfume con ficha, **la imagen para vender** (1440 × 2560 o
+  1080 × 1350, sin precio ni contacto; la del revendedor con su marca y "Lux by
+  Emory" pequeño) están en la administración, el Mostrador y Precios del
+  revendedor; **nunca en el catálogo público** (decisión del dueño). Ni la vitrina
+  ni el catálogo del revendedor enseñan la ficha (por ahora).
 - **Brazalete es pulsera** (#78, decisión del dueño: "es lo mismo"). Todas las
   piezas pasaron a 'pulsera', y el disparador `modelo_brazalete_es_pulsera`
   convierte 'brazalete' al guardar, venga de donde venga. No está en la lista
@@ -1732,7 +1773,7 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
 ## Antes de publicar
 
 ```bash
-npm run verificar     # 444 comprobaciones con las dos sesiones (451 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
+npm run verificar     # 458 comprobaciones con las dos sesiones (465 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
 npm run pruebas       # lo que no es base: `lib/ofertas.ts`, `lib/dominio.ts`, el tema del revendedor y su logo, la tarjeta y el reenvío, y los guiones de scripts/
 npm run build         # tsc --noEmit + vite build
 npx wrangler@4.157.0 deploy --dry-run   # si tocaste wrangler.jsonc o cloudflare/

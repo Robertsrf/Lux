@@ -445,6 +445,18 @@ Al poner una pieza que forma juego con otras ("Va con", en su formulario), flota
 ### Va con (formulario del producto)
 Tarjeta propia debajo del formulario, con su botón "Guardar lo que va con esta" y "Sin guardar" mientras no se guarde: las piezas enlazadas en filas de panel (miniatura, nombre, quitar) y un buscador por nombre o código que ofrece "Va con esta". No sale sin el #78.
 
+### Ficha del perfume (formulario del producto)
+Solo con la categoría "perfume" (#79), tarjeta propia encima de "Va con" y con su botón "Guardar la ficha". Primero "Pegar desde Fragrantica": un cuadro de texto y "Leer lo pegado"; lo leído se revisa antes de guardar. Acordes en filas de panel con su color en un círculo de 44 px que se toca para cambiarlo, "Subir", "Bajar" y quitar; notas por nivel (Salida, Corazón, Fondo, Notas) con su foto redonda de 44 px o su inicial, "Poner foto" (se sube y se guarda en el acto: la biblioteca es de todos los perfumes), el nivel en un select y quitar. Lo nuevo dice "· nuevo" / "· nueva" y lo que no tiene foto "· sin foto", en Jost 14 px secundario. Perfil con dos selects y casillas de 44 px. Nunca un costo.
+
+### Cómo huele (página de la pieza, estilo A)
+Bajo los datos de la pieza, tras una línea suave: "Cómo huele" en Fraunces 300 (h3 del estilo A), la descripción en EB Garamond 18 px, y etiquetas en mayúsculas Jost 13 px salvia con 0,12 em. Los acordes son barras píldora de 32 px del color de cada uno, de 100 % la primera a 40 % la última; el nombre va dentro en Jost 500, en blanco o verde profundo según mida 4,5:1, y fuera de la barra si ninguno mide. Las notas, círculos de 72 px en una rejilla que se parte (mínimo 84 px por nota) con el nombre debajo; sin foto, la inicial en Fraunces sobre el color del primer acorde (o sobre papel con un aro de ese color si no mide). El perfil en una rejilla de datos con icono de trazo 1,5 en oro texto. En un perfume no sale el texto de materiales de las joyas.
+
+### Imagen para vender (perfume)
+Un JPG dibujado en el navegador, en 1440 × 2560 (estado) o 1080 × 1350 (publicación), centrado sobre papel: el wordmark verde (o, la del revendedor, su logo en círculo, su nombre en Fraunces 300 y "Lux by Emory" pequeño en salvia), el frasco entero con esquinas suaves, el nombre en Fraunces 300, "ACORDES PRINCIPALES" y "NOTAS DE …" en Jost 500 oro texto con 0,16 em, las barras como en la página y las notas en círculos centrados en filas parejas, y el perfil en una línea salvia. Sin precio ni contacto. Si no cabe, cede en orden: la foto, los acordes (hasta 3), el tamaño de las notas, más notas por fila, y solo al final notas desde la última.
+
+### Descargar foto
+"Descargar foto" baja la foto guardada (1800 px) como JPG; en un perfume con ficha suman "Imagen para estado" e "Imagen para publicación". Botón secundario, en el visor de la administración y del Mostrador, en el formulario junto a la foto y en Precios del revendedor (pequeño). Nunca en el catálogo público.
+
 ### Agregar y cambiar en Pedidos
 "Cambiar" va junto a "Quitar" en cada pieza y abre el mismo panel de Quitar con un buscador arriba ("La pieza que entra"): filas blancas de 56 px con el nombre, cuántas quedan libres y el precio en Fraunces; elegida, dice "Entra a $20,00 BCV · Bs 2.000,00 a la tasa de la venta". El botón de cambiar es primario, no de peligro. "Agregar una pieza" va al pie de cada pedido o venta editable, en su propio panel con el mismo buscador, cuántas, el motivo y el total antes → después.
 
