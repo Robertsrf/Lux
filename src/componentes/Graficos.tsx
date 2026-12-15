@@ -229,3 +229,43 @@ export function GraficoValor({ datos, formato, eje = formato, vacio }: {
     </ResponsiveContainer>
   );
 }
+
+/* ------------------------------------------- lo que entró y salió, por día */
+
+export interface DiaEntroSalio {
+  dia: string;
+  /** Lo que entró, positivo. */
+  entro: number;
+  /** Lo que salió, en NEGATIVO: la barra baja del eje. */
+  salio: number;
+}
+
+/**
+ * Las cuentas (#80): lo que entró hacia arriba y lo que salió hacia abajo,
+ * un par de barras por día (o por mes). El globo dice lo que salió con su
+ * signo y, como total, lo que quedó.
+ */
+export function GraficoEntroSalio({ datos, formato, eje = formato, vacio }: {
+  datos: DiaEntroSalio[];
+  formato: (n: number) => string;
+  eje?: (n: number) => string;
+  vacio: ReactNode;
+}) {
+  if (datos.length === 0) return <Vacio>{vacio}</Vacio>;
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <BarChart data={datos} stackOffset="sign" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <CartesianGrid stroke={LINEA} strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey="dia" {...EJE} />
+        <YAxis {...EJE} width={54} tickFormatter={(v) => eje(Math.abs(Number(v)))} />
+        <Tooltip
+          cursor={{ fill: 'rgba(31, 64, 69, 0.06)' }}
+          content={<Globo formato={formato} totalEtiqueta="Quedó" />}
+        />
+        <Legend wrapperStyle={{ ...LETRA, color: SECUNDARIO, paddingTop: 8 }} />
+        <Bar dataKey="entro" name="Entró" stackId="d" fill={GANANCIA} radius={[4, 4, 0, 0]} />
+        <Bar dataKey="salio" name="Salió" stackId="d" fill={COSTO} radius={[0, 0, 4, 4]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}

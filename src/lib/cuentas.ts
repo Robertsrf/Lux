@@ -1,4 +1,4 @@
-import { formatearBcv, formatearMonto, restarCifras, sumarCifras } from './dinero.ts';
+import { formatearBcv, formatearBinance, formatearBs, formatearMonto, restarCifras, sumarCifras } from './dinero.ts';
 import { CATEGORIAS_CAJA, METODOS_PAGO } from './tipos.ts';
 
 /**
@@ -228,3 +228,40 @@ export const nombreCategoria = (c: string | null): string =>
 /** La forma de pago con su nombre ("Pago móvil"). */
 export const nombreMetodo = (m: string | null): string =>
   m ? METODOS_PAGO.find((x) => x.valor === m)?.texto ?? m : '';
+
+export const NOMBRE_MONEDA: Record<Moneda, string> = { bcv: '$ BCV', binance: '$ Binance', bs: 'Bs' };
+
+/** La cifra con su moneda, para leer suelta: "$20,00 BCV", "$14,50 Binance", "Bs 1.200,00". */
+export function formatoDe(moneda: Moneda): (v: number) => string {
+  return moneda === 'bcv' ? (v) => formatearBcv(v) : moneda === 'binance' ? (v) => formatearBinance(v) : (v) => formatearBs(v);
+}
+
+/** La cifra sola, para una celda cuya cabecera ya dice la moneda. */
+export function celdaDe(moneda: Moneda): (v: number) => string {
+  return moneda === 'bs' ? (v) => formatearBs(v) : (v) => formatearMonto(v);
+}
+
+/** Lo que entró y salió por día (o por mes, si el período pasa de 62 días), para el gráfico. */
+export function entroSalioPorDia(movs: Movimiento[], moneda: Moneda, porMesSi: boolean): { dia: string; entro: number; salio: number }[] {
+  const grupos = new Map<string, { entro: number; salio: number }>();
+  for (const m of movs) {
+    if (m.tipo === 'saldo_anterior') continue;
+    const clave = porMesSi ? m.dia.slice(0, 7) : m.dia;
+    const g = grupos.get(clave) ?? { entro: 0, salio: 0 };
+    if (m.signo > 0) g.entro = sumarCifras([g.entro, montoDe(m, moneda)]);
+    else g.salio = restarCifras(g.salio, montoDe(m, moneda));
+    grupos.set(clave, g);
+  }
+  return [...grupos.entries()].map(([dia, g]) => ({ dia: etiquetaDia(dia), ...g }));
+}
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** "12 dic" para un día, "dic 2026" para un mes. */
+export function etiquetaDia(clave: string): string {
+  const mes = MESES_CORTOS[Number(clave.slice(5, 7)) - 1] ?? '';
+  return clave.length === 7 ? `${mes} ${clave.slice(0, 4)}` : `${Number(clave.slice(8, 10))} ${mes}`;
+}
+
+const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+/** "Diciembre de 2026" para "2026-12-01". */
+export const nombreMes = (mes: string): string => `${MESES_LARGOS[Number(mes.slice(5, 7)) - 1] ?? mes} de ${mes.slice(0, 4)}`;

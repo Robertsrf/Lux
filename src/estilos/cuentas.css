@@ -1,0 +1,103 @@
+/* Las cuentas (#80): todo el dinero en un sitio. Estilo Estuche, dentro de
+   .armazon, con la densidad del administrador. Todo bajo .cuentas.
+   Las barras se distinguen por claridad, no solo por color: mercancía en
+   oro arena (clara), empaque en salvia (media), gastos de la tienda en
+   alerta (media-oscura) y ganancia en verde profundo (oscura). El texto
+   nunca va encima de una barra. */
+
+.cuentas { display: grid; gap: var(--e-5); }
+.cuentas > * { min-width: 0; }
+.cuentas .encabezado-pagina { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--e-4); margin-bottom: 0; }
+
+.cuentas__controles { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
+.cuentas__fechas { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; font-size: var(--t-14); }
+.cuentas__fechas label { display: flex; align-items: center; gap: var(--e-2); }
+.cuentas__fechas input { width: auto; min-height: var(--objetivo-tactil); }
+.cuentas__partes { justify-self: start; }
+.cuentas .banda { margin-bottom: 0; }
+
+.cuentas__grafico h2,
+.cuentas__parte h2 { margin: 0 0 var(--e-3); font-family: var(--fuente-ui); font-size: var(--t-16); font-weight: 500; color: var(--texto-fuerte); }
+
+.cuentas__parte { display: grid; gap: var(--e-4); min-width: 0; }
+.cuentas__parte > * { min-width: 0; }
+.cuentas__filtros { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
+.cuentas__metodo { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-14); color: var(--texto-secundario); }
+.cuentas__metodo select, .cuentas__metodo input { width: auto; min-width: 12rem; }
+
+/* Las tablas anchas se deslizan dentro de su caja; la página no. */
+.cuentas__tabla { overflow-x: auto; border-radius: var(--radio-lg); box-shadow: var(--sombra-1); background: var(--superficie); }
+.cuentas__tabla > .tabla { min-width: 760px; margin: 0; }
+.cuentas .tabla td, .cuentas .tabla th { vertical-align: top; }
+.cuentas .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.cuentas__venias td { color: var(--texto-secundario); background: var(--panel); }
+.cuentas__dia th, .cuentas__dia td { background: var(--verde-suave); font-weight: 600; }
+.cuentas__dia .secundario { font-weight: 400; }
+.cuentas__entra { color: var(--exito); }
+.cuentas__sale { color: var(--error); }
+.cuentas__rojo { color: var(--error); }
+.cuentas__verde { color: var(--exito); }
+.cuentas__fuerte { font-weight: 600; color: var(--texto-fuerte); }
+.cuentas__detalle { display: block; }
+.cuentas__nota { display: block; font-size: var(--t-12); color: var(--texto-secundario); }
+.cuentas__enlace { display: inline-block; margin-top: var(--e-1); font-size: var(--t-14); }
+.cuentas__anular { margin-top: var(--e-1); }
+.cuentas__sin-comprobar { margin-left: var(--e-2); color: var(--alerta-texto); }
+
+/* Un botón que es el nombre de una fila: se lee como texto, se toca como botón. */
+.cuentas__mes {
+  min-height: 40px; padding: 0; border: 0; background: none; text-align: left;
+  font: inherit; font-weight: 600; color: var(--texto); cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: 3px;
+}
+.cuentas__mes:hover, .cuentas__mes[aria-pressed='true'], .cuentas__mes[aria-expanded='true'] { text-decoration-color: currentColor; }
+.cuentas__fila-elegida th, .cuentas__fila-elegida td { background: var(--verde-suave); }
+.cuentas__detalle-fila > td { background: var(--panel); }
+.cuentas__sub { margin: 0; background: transparent; font-size: var(--t-14); }
+
+.cuentas__caja { display: grid; gap: var(--e-4); align-items: start; }
+.cuentas__gaveta summary { cursor: pointer; font-weight: 500; min-height: 40px; display: flex; align-items: center; }
+@media (min-width: 1100px) {
+  .cuentas__caja { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+}
+
+/* Mes a mes: la cascada y "de cada $100", lado a lado en pantallas anchas. */
+.cuentas__dos { display: grid; gap: var(--e-4); }
+@media (min-width: 1000px) { .cuentas__dos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.cuentas__cascada ul { list-style: none; margin: var(--e-3) 0 0; padding: 0; display: grid; gap: var(--e-2); }
+.cuentas__paso { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr) auto; gap: var(--e-3); align-items: center; font-size: var(--t-14); }
+.cuentas__paso--total { font-weight: 600; color: var(--texto-fuerte); }
+.cuentas__barra { position: relative; display: block; height: 22px; border-radius: var(--radio-xs); background: var(--panel-hondo); overflow: hidden; }
+.cuentas__barra > span { position: absolute; top: 0; bottom: 0; border-radius: var(--radio-xs); }
+.cuentas__paso--entra .cuentas__barra > span { background: var(--exito); }
+.cuentas__paso--sale .cuentas__barra > span { background: var(--alerta); }
+.cuentas__paso--total .cuentas__barra > span { background: var(--verde-profundo); }
+
+.cuentas__pila { display: flex; height: 36px; border-radius: var(--radio); overflow: hidden; background: var(--panel-hondo); margin: var(--e-3) 0; }
+.cuentas__pila--chica { height: 12px; margin: 0; border-radius: var(--radio-xs); flex: 1; min-width: 80px; }
+.cuentas__p-mercancia { background: var(--oro-arena); }
+.cuentas__p-empaque { background: var(--salvia); }
+.cuentas__p-gastos { background: var(--alerta); }
+.cuentas__p-ganancia { background: var(--verde-profundo); }
+.cuentas__fila-barra { display: flex; align-items: center; gap: var(--e-2); min-width: 150px; }
+.cuentas__fila-barra .num { width: 2.5em; }
+
+.cuentas__leyenda { display: grid; gap: var(--e-2); margin: 0; font-size: var(--t-14); }
+.cuentas__leyenda > div { display: flex; justify-content: space-between; gap: var(--e-3); }
+.cuentas__leyenda dt { display: flex; align-items: center; gap: var(--e-2); }
+.cuentas__leyenda dd { margin: 0; font-family: var(--fuente-display); font-weight: 600; font-size: var(--t-20); font-variant-numeric: tabular-nums; }
+.cuentas__leyenda i { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.cuentas__leyenda--fila { display: flex; flex-wrap: wrap; gap: var(--e-4); color: var(--texto-secundario); }
+.cuentas__leyenda--fila span { display: flex; align-items: center; gap: var(--e-2); }
+
+.cuentas__frase { margin: 0; font-size: var(--t-16); max-width: 75ch; }
+.cuentas__frase-grande p { margin: 0; font-size: var(--t-16); line-height: 1.6; max-width: 75ch; }
+.cuentas__frase-grande strong { font-family: var(--fuente-display); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .cuentas__metodo select, .cuentas__metodo input { min-width: 0; flex: 1; }
+  .cuentas__metodo { flex: 1 1 100%; }
+  .cuentas__paso { grid-template-columns: minmax(0, 1fr) auto; }
+  .cuentas__paso .cuentas__barra { grid-column: 1 / -1; grid-row: 2; }
+}

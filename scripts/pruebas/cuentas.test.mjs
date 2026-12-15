@@ -122,3 +122,13 @@ test('el período: de la ruta, y una fecha mal escrita vuelve a este mes', () =>
   assert.equal(p('desde=2026-11-20&hasta=2026-11-01').clave, 'mes');
   assert.deepEqual(periodoDeRuta(new URLSearchParams('periodo=mes_pasado'), '2026-01-10'), { clave: 'mes_pasado', desde: '2025-12-01', hasta: '2025-12-31' });
 });
+
+test('el gráfico: entró arriba, salió abajo (negativo), por día o por mes', async () => {
+  const { entroSalioPorDia, etiquetaDia } = await import('../../src/lib/cuentas.ts');
+  assert.deepEqual(entroSalioPorDia(LIBRO, 'bcv', false), [
+    { dia: '12 dic', entro: 74, salio: -25 },
+    { dia: '13 dic', entro: 0, salio: -360 },
+  ]);
+  assert.deepEqual(entroSalioPorDia(LIBRO, 'bcv', true), [{ dia: 'dic 2026', entro: 74, salio: -385 }]);
+  assert.equal(etiquetaDia('2026-01-05'), '5 ene');
+});
