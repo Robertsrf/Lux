@@ -827,7 +827,8 @@ function EscenaVitrina({ escena, materiales, materialesCortos, conQr }: {
     case 'conjunto': return <EscenaConjunto piezas={escena.piezas} />;
     case 'coleccion': return <EscenaColeccion titulo={tituloCategoria(escena.categoria)} nota={`${escena.cuantas} para elegir en la vitrina`} piezas={escena.piezas} />;
     case 'regalo': return <EscenaRegalo piezas={escena.piezas} />;
-    case 'detalle': return <EscenaDetalle familia={escena.familia} materiales={materiales} />;
+    // Los materiales son de las joyas: un perfume de cerca va sin ellos (#79).
+    case 'detalle': return <EscenaDetalle familia={escena.familia} materiales={escena.familia.cabeza.categoria === 'perfume' ? null : materiales} />;
     case 'frase': return <EscenaFrase frase={escena.frase} />;
     case 'escote': return <EscenaEscote escote={escena.escote} piezas={escena.piezas} />;
     case 'guia': return <EscenaGuia conQr={conQr} />;

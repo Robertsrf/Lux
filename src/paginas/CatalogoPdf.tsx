@@ -200,7 +200,7 @@ export function CatalogoPdf() {
                   {!varias && (m.variante || m.variantes_nota) ? (
                     <div className="ficha__variantes">{[m.variante, m.variantes_nota].filter(Boolean).join(' · ')}</div>
                   ) : null}
-                  {textos.materiales_corto ? (
+                  {textos.materiales_corto && m.categoria !== 'perfume' ? (
                     <div className="ficha__material">{textos.materiales_corto}</div>
                   ) : null}
                   <div>
@@ -265,7 +265,7 @@ export function CatalogoPdf() {
                   {!varias && (m.variante || m.variantes_nota) ? (
                     <div className="ficha__variantes">{[m.variante, m.variantes_nota].filter(Boolean).join(' · ')}</div>
                   ) : null}
-                  {textos.materiales_corto ? (
+                  {textos.materiales_corto && m.categoria !== 'perfume' ? (
                     <div className="ficha__material">{textos.materiales_corto}</div>
                   ) : null}
                   <div>
