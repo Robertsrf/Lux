@@ -334,7 +334,7 @@ function Contenido({
         ) : null}
 
         {descargable && v ? (
-          <Descargar path={v.path ?? v.thumbPath ?? null} nombre={foto.nombre} variante={v.etiqueta} clase="boton boton--secundario visor__accion" />
+          <Descargar path={v.path ?? v.thumbPath ?? null} nombre={foto.nombre} variante={v.etiqueta} familia={typeof foto.clave === 'number' ? foto.clave : null} categoria={foto.categoria ?? null} clase="boton boton--secundario visor__accion" />
         ) : null}
 
         {posicion && posicion.total > 1 ? (

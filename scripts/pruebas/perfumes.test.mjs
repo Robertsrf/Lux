@@ -75,3 +75,21 @@ test('nombreDeArchivo: sin acentos, en minúsculas y con guiones', async () => {
   assert.equal(nombreDeArchivo('  ¡Rosa & Oud!  ', null), 'rosa-oud.jpg');
   assert.equal(nombreDeArchivo('', null), 'lux.jpg');
 });
+
+test('cuadriculaNotas: pocas, grandes', async () => {
+  const { cuadriculaNotas } = await import('../../src/lib/perfumes.ts');
+  assert.deepEqual(cuadriculaNotas(3, 1200, 5), { porFila: 3, diametro: 180 });
+});
+
+test('cuadriculaNotas: muchas caben en el ancho', async () => {
+  const { cuadriculaNotas } = await import('../../src/lib/perfumes.ts');
+  const { porFila, diametro } = cuadriculaNotas(24, 1200, 8);
+  assert.equal(porFila, 8);
+  assert.ok(porFila * diametro + ((porFila - 1) * diametro) / 3 <= 1200);
+  assert.ok(diametro > 100);
+});
+
+test('cuadriculaNotas: el tope de tamaño se puede pedir', async () => {
+  const { cuadriculaNotas } = await import('../../src/lib/perfumes.ts');
+  assert.equal(cuadriculaNotas(2, 1200, 5, 110).diametro, 110);
+});

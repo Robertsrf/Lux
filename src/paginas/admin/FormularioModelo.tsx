@@ -656,9 +656,9 @@ function Formulario() {
             <input id="m-foto" type="file" accept="image/*" onChange={(e) => void elegirFoto(e.target.files?.[0])} />
           </Campo>
 
-          {fotoGuardada && !foto ? (
+          {(fotoGuardada || form.categoria === 'perfume') && !foto ? (
             <div className="acciones acciones--sueltas">
-              <Descargar path={fotoGuardada} nombre={form.nombre} variante={null} />
+              <Descargar path={fotoGuardada} nombre={form.nombre} variante={null} familia={familia} categoria={form.categoria} />
             </div>
           ) : null}
 

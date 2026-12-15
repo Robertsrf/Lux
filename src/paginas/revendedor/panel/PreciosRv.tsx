@@ -24,6 +24,8 @@ const sinAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
  */
 export function PreciosRv() {
   const { siSeCerro, resumen } = usePanelRv();
+  // La imagen para vender que baja él lleva su marca (#79).
+  const marca = useMemo(() => ({ tipo: 'revendedor' as const, nombre: resumen?.catalogo_nombre ?? '', logo: urlPublicaFoto(resumen?.logo_path ?? null) }), [resumen]);
   const [piezas, setPiezas] = useState<PiezaRevendedor[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +186,7 @@ export function PreciosRv() {
                     {' · '}{p.disponible === 1 ? 'queda 1' : `quedan ${formatearEntero(p.disponible)}`}
                   </div>
                   <div className="rv-precio__descargar">
-                    <Descargar path={p.foto_path ?? p.foto_thumb_path} nombre={p.nombre} variante={p.variante} clase="boton boton--secundario boton--pequeno" />
+                    <Descargar path={p.foto_path ?? p.foto_thumb_path} nombre={p.nombre} variante={p.variante} familia={p.familia} categoria={p.categoria} marca={marca} clase="boton boton--secundario boton--pequeno" />
                   </div>
                 </div>
                 <div className="rv-precio__sale">

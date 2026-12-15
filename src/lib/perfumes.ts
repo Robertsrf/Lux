@@ -113,3 +113,13 @@ export const DURACIONES: Record<Duracion, string> = { suave: 'Suave', moderada: 
 export const ESTELAS: Record<Estela, string> = { suave: 'Suave', moderada: 'Moderada', fuerte: 'Fuerte', enorme: 'Enorme' };
 export const ESTACIONES: Record<Estacion, string> = { primavera: 'Primavera', verano: 'Verano', otono: 'Otoño', invierno: 'Invierno' };
 export const MOMENTOS: Record<Momento, string> = { dia: 'Día', noche: 'Noche' };
+
+/**
+ * Cuántas notas por fila y de qué tamaño, para la imagen para vender: el
+ * círculo más grande (hasta `tope`) con el que caben en `ancho`, con un
+ * hueco de un tercio del círculo entre ellas y no más de `maxPorFila`.
+ */
+export function cuadriculaNotas(cantidad: number, ancho: number, maxPorFila: number, tope = 180): { porFila: number; diametro: number } {
+  const porFila = Math.max(1, Math.min(cantidad, maxPorFila));
+  return { porFila, diametro: Math.min(tope, Math.floor(ancho / (porFila + (porFila - 1) / 3))) };
+}
