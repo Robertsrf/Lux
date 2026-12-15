@@ -352,6 +352,35 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 .pub-pieza__compartir { align-self: flex-start; }
 .pub-pieza__compartir svg { width: 20px; height: 20px; }
 
+/* --- Cómo huele: la ficha de un perfume (#79) ---------------------- */
+.pub-perfume { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; padding-top: 24px; border-top: 1px solid var(--linea-suave); }
+.pub-perfume__titulo { font-family: var(--fuente-display); font-weight: 300; color: var(--verde-profundo); font-size: var(--pub-t-h3); line-height: 1.08; }
+.pub-perfume__sub {
+  margin-top: 8px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--salvia-texto); font-weight: 500;
+}
+.pub-perfume__descripcion { font-size: calc(18px * var(--pub-escala)); }
+.pub-perfume__acordes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pub-perfume__acorde { display: flex; align-items: center; gap: 10px; }
+.pub-perfume__barra {
+  display: flex; align-items: center; min-height: 32px; padding: 0 14px; box-sizing: border-box;
+  border-radius: var(--pub-pildora); font-size: var(--pub-t-chico); font-weight: 500; white-space: nowrap;
+}
+.pub-perfume__fuera { font-size: var(--pub-t-chico); color: var(--tinta); white-space: nowrap; }
+.pub-perfume__notas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 10px; }
+.pub-perfume__nota { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.pub-perfume__circulo {
+  width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block;
+  background: var(--crema);
+}
+.pub-perfume__inicial { display: flex; align-items: center; justify-content: center; font-family: var(--fuente-display); font-size: 28px; }
+.pub-perfume__nombre { font-size: var(--pub-t-chico); color: var(--tinta); line-height: 1.25; }
+.pub-perfume__perfil { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 0; }
+.pub-perfume__dato { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+.pub-perfume__ico { grid-row: 1 / 3; width: 24px; height: 24px; color: var(--oro-texto); }
+.pub-perfume__dato dt { font-size: 13px; color: var(--salvia-texto); }
+.pub-perfume__dato dd { margin: 0; font-size: var(--pub-t-chico); color: var(--tinta); }
+
 .pub-pagina { display: block; overflow-x: clip; }
 
 /* --- Así pides ------------------------------------------------------ */

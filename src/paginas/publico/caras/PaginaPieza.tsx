@@ -11,6 +11,8 @@ import type { FotoAmpliada } from '../../../componentes/VisorFoto';
 import type { ModeloProximo, ModeloPublico } from '../../../lib/tipos';
 import type { CatalogoLux } from '../useCatalogoLux';
 import { IcoCompartir, IcoMas, IcoMenos, IcoVolver } from './iconos';
+import { FichaOlfativa } from '../../../componentes/FichaOlfativa';
+import { useFichaPerfume } from '../../../hooks/useFichaPerfume';
 
 type Pieza = ModeloPublico | ModeloProximo;
 
@@ -51,6 +53,9 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
   const sel = familia ? (familia.variantes.find((v) => v.id === (elegida ?? (estado as { abierta: number }).abierta)) ?? familia.cabeza) : null;
   const { abrir: mirar, cerrar: dejarDeMirar } = c.miradas;
   const fila = useRef<HTMLDivElement>(null);
+  // Un perfume trae su ficha olfativa (#79); antes del primer return, como todo hook.
+  const esPerfume = familia?.cabeza.categoria === 'perfume';
+  const ficha = useFichaPerfume(esPerfume ? familia!.clave : null);
 
   // Las fotos, sin repetir: la de cada medida que tenga la suya.
   const fotos = useMemo(() => {
@@ -124,7 +129,9 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
   };
   const ubicacion = venta?.ubicaciones_codigo ?? null;
   const esBase = venta?.armado === 'base';
-  const ampliar = () => alAmpliar(fichaDe(familia, c.textos.materiales_largo ?? null, proxima), proxima);
+  // Los materiales son de las joyas (acero, baño de oro): en un perfume no.
+  const materiales = esPerfume ? null : (c.textos.materiales_largo ?? null);
+  const ampliar = () => alAmpliar(fichaDe(familia, materiales, proxima), proxima);
 
   return (
     <article className="pub-pieza">
@@ -199,7 +206,8 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
             {sel.variantes_nota ? <><dt>Nota</dt><dd>{sel.variantes_nota}</dd></> : null}
             {ubicacion ? <><dt>En tienda</dt><dd>{ubicacion}</dd></> : null}
           </dl>
-          {c.textos.materiales_largo ? <p className="pub-prosa pub-pieza__materiales">{c.textos.materiales_largo}</p> : null}
+          {materiales ? <p className="pub-prosa pub-pieza__materiales">{materiales}</p> : null}
+          {ficha ? <FichaOlfativa ficha={ficha} /> : null}
 
           <a className="pub-boton pub-boton--claro pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
             <IcoCompartir /> Compártela por WhatsApp

@@ -9,6 +9,7 @@ import type {
 } from '../lib/tipos';
 import { Aviso, Campo } from './Piezas';
 import { Icono } from './Iconos';
+import { olvidarFichaPerfume } from '../hooks/useFichaPerfume';
 
 /**
  * La ficha olfativa de un perfume (#79), en su formulario: acordes, notas
@@ -212,6 +213,7 @@ export function EditorPerfume({ familia }: { familia: number }) {
       setBibNotas((b) => [...b.filter((x) => !notasListas.some((n) => n.clave === x.clave)),
         ...notasListas.map((n) => ({ id: n.id!, nombre: n.nombre, clave: n.clave, foto_path: null, foto_thumb_path: n.thumb }))]);
       setGuardada(huella(listos, notasListas, perfil, descripcion));
+      olvidarFichaPerfume(familia);
       setAviso('Ficha guardada. Ya sale en el catálogo.');
     } catch (e) {
       setError(mensajeDeError(e));
