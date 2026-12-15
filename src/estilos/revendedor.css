@@ -223,6 +223,7 @@
 }
 .rv-precio__nombre { font-family: var(--fuente-prosa); font-size: var(--t-16); line-height: 1.25; color: var(--texto-fuerte); }
 .rv-precio__dato { font-size: var(--t-12); color: var(--texto-secundario); font-variant-numeric: tabular-nums; }
+.rv-precio__descargar { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-2); }
 .rv-precio__sale { text-align: right; }
 .rv-precio__sale .dato__valor { font-size: var(--t-16); }
 .rv-precio__campo input { width: 100%; font-family: var(--fuente-display); font-weight: 600; font-variant-numeric: tabular-nums; }

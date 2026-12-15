@@ -67,3 +67,11 @@ test('letraSobre mide 4,5:1', () => {
   assert.equal(letraSobre('#f3e7b3'), '#1f4045');
   assert.equal(letraSobre('#8c8577'), null);
 });
+
+test('nombreDeArchivo: sin acentos, en minúsculas y con guiones', async () => {
+  const { nombreDeArchivo } = await import('../../src/lib/descargar.ts');
+  assert.equal(nombreDeArchivo('Collar Luna', '45 cm'), 'collar-luna-45-cm.jpg');
+  assert.equal(nombreDeArchivo('Aura Ñandú', null, 'estado'), 'aura-nandu-estado.jpg');
+  assert.equal(nombreDeArchivo('  ¡Rosa & Oud!  ', null), 'rosa-oud.jpg');
+  assert.equal(nombreDeArchivo('', null), 'lux.jpg');
+});

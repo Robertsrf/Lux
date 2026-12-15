@@ -372,7 +372,8 @@ export function Mostrador() {
       clave: f.clave,
       nombre: f.cabeza.nombre,
       categoria: f.cabeza.categoria,
-      materiales: textos.materiales_corto ?? null,
+      // Los materiales son de las joyas: en un perfume no (#79).
+      materiales: f.cabeza.categoria === 'perfume' ? null : (textos.materiales_corto ?? null),
       variantes: f.variantes.map((v) => ({
         id: v.modelo_id,
         etiqueta: v.variante,
@@ -1562,6 +1563,7 @@ export function Mostrador() {
 
       <VisorFoto
         {...visor.props}
+        descargable
         accion={{
           texto: 'Agregar a la venta',
           alTocar: agregarPorId,

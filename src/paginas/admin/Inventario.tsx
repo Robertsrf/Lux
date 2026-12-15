@@ -239,7 +239,8 @@ export function Inventario() {
     clave: f.clave,
     nombre: f.cabeza.nombre,
     categoria: f.cabeza.categoria,
-    materiales: textos.materiales_corto ?? null,
+    // Los materiales son de las joyas: en un perfume no (#79).
+    materiales: f.cabeza.categoria === 'perfume' ? null : (textos.materiales_corto ?? null),
     variantes: f.variantes.map((m) => ({
       id: m.id,
       etiqueta: m.variante,
@@ -702,7 +703,7 @@ export function Inventario() {
         </p>
       </Ayuda>
 
-      <VisorFoto {...visor.props} />
+      <VisorFoto {...visor.props} descargable />
 
       {moviendo ? (
         <MoverUbicacion

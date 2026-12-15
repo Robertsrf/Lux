@@ -5,6 +5,7 @@ import { Aviso, Ayuda, Campo, Cargando } from '../../componentes/Piezas';
 import { Icono } from '../../componentes/Iconos';
 import { VaCon } from '../../componentes/VaCon';
 import { EditorPerfume } from '../../componentes/EditorPerfume';
+import { Descargar } from '../../componentes/Descargar';
 import {
   aDolaresReales, aMonto, binanceDesdeBs, deMonto, formatearBcv, formatearBinance, formatearBs,
   formatearMonto, formatearPorcentaje, leerCifra, precioEnBs,
@@ -127,6 +128,8 @@ function Formulario() {
   const [original, setOriginal] = useState<Original | null>(null);
   const [foto, setFoto] = useState<FotoProcesada | null>(null);
   const [fotoActual, setFotoActual] = useState<string | null>(null);
+  // La foto grande guardada, para "Descargar foto" (#79).
+  const [fotoGuardada, setFotoGuardada] = useState<string | null>(null);
   const [previa, setPrevia] = useState<string | null>(null);
   const [sugerencia, setSugerencia] = useState<PrecioSugerido | null>(null);
   const [margenObjetivo, setMargenObjetivo] = useState('');
@@ -218,6 +221,7 @@ function Formulario() {
         setParaOriginal(p);
       }
       setFotoActual(urlPublicaFoto(m.foto_thumb_path ?? m.foto_path));
+      setFotoGuardada(m.foto_path ?? m.foto_thumb_path);
       setQuienGrupo('dueno');
 
       // Sus hermanas, con su costo y su precio de hoy, y las existencias
@@ -651,6 +655,12 @@ function Formulario() {
           >
             <input id="m-foto" type="file" accept="image/*" onChange={(e) => void elegirFoto(e.target.files?.[0])} />
           </Campo>
+
+          {fotoGuardada && !foto ? (
+            <div className="acciones acciones--sueltas">
+              <Descargar path={fotoGuardada} nombre={form.nombre} variante={null} />
+            </div>
+          ) : null}
 
           {procesandoFoto ? <p className="campo__pista">Comprimiendo</p> : null}
 

@@ -3,6 +3,7 @@ import type { PointerEvent as EventoPuntero } from 'react';
 import { urlPublicaFoto } from '../lib/fotos';
 import { formatearBcv, formatearBinance, formatearBs } from '../lib/dinero';
 import { cuadroDe, nombreConVariante } from '../lib/familias';
+import { Descargar } from './Descargar';
 
 /** Una de las opciones de la pieza. Una pieza suelta tiene una sola. */
 export interface VarianteVisor {
@@ -68,6 +69,8 @@ interface PropsVisor {
    */
   alAbrirPieza?: (modeloId: number) => void;
   alCerrarPieza?: () => void;
+  /** "Descargar foto" en HD (#79): la tienda, el Mostrador. Nunca lo público. */
+  descargable?: boolean;
 }
 
 /** Cuanto hay que arrastrar el dedo para que cuente como pasar de pieza. */
@@ -93,7 +96,7 @@ const UMBRAL_PX = 48;
  * Se cierra con Escape, tocando el fondo o con el boton, y devuelve el foco
  * a donde estaba: en el mostrador, la pieza que se estaba mirando.
  */
-export function VisorFoto({ foto, alCerrar, alAnterior, alSiguiente, posicion, accion, secundaria, alAbrirPieza, alCerrarPieza }: PropsVisor) {
+export function VisorFoto({ foto, alCerrar, alAnterior, alSiguiente, posicion, accion, secundaria, alAbrirPieza, alCerrarPieza, descargable = false }: PropsVisor) {
   const caja = useRef<HTMLDivElement>(null);
   const previo = useRef<Element | null>(null);
   const inicio = useRef<{ x: number; y: number } | null>(null);
@@ -214,13 +217,14 @@ export function VisorFoto({ foto, alCerrar, alAnterior, alSiguiente, posicion, a
         {...(accion ? { accion } : {})}
         {...(secundaria ? { secundaria } : {})}
         {...(alAbrirPieza ? { alAbrirPieza } : {})}
+        descargable={descargable}
       />
     </div>
   );
 }
 
 function Contenido({
-  foto, direccion, posicion, accion, secundaria, alAbrirPieza,
+  foto, direccion, posicion, accion, secundaria, alAbrirPieza, descargable,
 }: {
   foto: FotoAmpliada;
   direccion: 'antes' | 'despues' | null;
@@ -228,6 +232,7 @@ function Contenido({
   accion?: AccionVisor;
   secundaria?: AccionSecundaria;
   alAbrirPieza?: (modeloId: number) => void;
+  descargable: boolean;
 }) {
   const [elegida, setElegida] = useState(() => Math.max(0, foto.variantes.findIndex((x) => x.id === foto.inicial)));
   const v = foto.variantes[elegida] ?? foto.variantes[0];
@@ -326,6 +331,10 @@ function Contenido({
           >
             {secundaria.texto}
           </button>
+        ) : null}
+
+        {descargable && v ? (
+          <Descargar path={v.path ?? v.thumbPath ?? null} nombre={foto.nombre} variante={v.etiqueta} clase="boton boton--secundario visor__accion" />
         ) : null}
 
         {posicion && posicion.total > 1 ? (

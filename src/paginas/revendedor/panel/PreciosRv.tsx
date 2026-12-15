@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Aviso, Campo, Cargando, Filtros, Vacio } from '../../../componentes/Piezas';
 import { formatearBcv, formatearEntero, gananciaPct, gananciaPorPieza, leerCifra, precioSobreEtiqueta } from '../../../lib/dinero';
 import { urlPublicaFoto } from '../../../lib/fotos';
+import { Descargar } from '../../../componentes/Descargar';
 import { nombreConVariante } from '../../../lib/familias';
 import { rpcRv } from '../../../lib/revendedor';
 import type { PiezaRevendedor } from '../../../lib/tipos';
@@ -181,6 +182,9 @@ export function PreciosRv() {
                   <div className="rv-precio__dato">
                     Tienda <span className="rv-precio__cifra">{formatearBcv(Number(p.etiqueta_usd))}</span>
                     {' · '}{p.disponible === 1 ? 'queda 1' : `quedan ${formatearEntero(p.disponible)}`}
+                  </div>
+                  <div className="rv-precio__descargar">
+                    <Descargar path={p.foto_path ?? p.foto_thumb_path} nombre={p.nombre} variante={p.variante} clase="boton boton--secundario boton--pequeno" />
                   </div>
                 </div>
                 <div className="rv-precio__sale">
