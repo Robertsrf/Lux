@@ -1156,6 +1156,14 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
     (el navegador la bloquea después de la espera de apartar). Sin número
     válido no hay botón. El aviso automático (la API de WhatsApp Business) se
     dejó fuera: pide un servidor y se paga por mensaje.
+  - **Al reportar un pago, la respuesta es lo que se ve** (dueño, 22/12/2026:
+    "se queda como rota la página y la persona piensa que lo engañaron").
+    El botón está al final y el aviso salía arriba, fuera de la pantalla;
+    abajo volvía el formulario vacío, también con todo pagado. Ahora la
+    página sube a "¡Gracias! Recibimos tu aviso de pago", con lo que sigue y
+    "Avisar por WhatsApp" (el mensaje dice que ya pagó, cuánto y la
+    referencia); con todo pagado el formulario no sale y con una parte va
+    plegado. Mientras haya un pago por comprobar, también al recargar.
   - "Tu pedido" vuelve arriba al entrar, conserva la cabecera, numera sus
     tres partes y dice "Qué pasa al apartar" con las cifras antes del botón.
   - **Para todos** (pedido del dueño del 27/10/2026: "no hay una sección

@@ -252,6 +252,8 @@ export function ApartadoPublico() {
                 if (err) throw new Error(mensajeDeError(err));
                 setAviso(`Listo. ${quien} comprueba tu pago en su banco; tus piezas siguen apartadas mientras tanto.`);
                 await cargar();
+                // El aviso sale arriba y el botón está al final: se lleva a la clienta a verlo.
+                window.scrollTo(0, 0);
               }}
             />
           </>

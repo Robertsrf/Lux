@@ -327,7 +327,7 @@ export type MetodoPago = 'punto' | 'pago_movil' | 'transferencia' | 'efectivo_bs
 
 export const METODOS_PAGO: { valor: MetodoPago; texto: string }[] = [
   { valor: 'punto', texto: 'Punto de venta' },
-  { valor: 'pago_movil', texto: 'Pago movil' },
+  { valor: 'pago_movil', texto: 'Pago móvil' },
   { valor: 'transferencia', texto: 'Transferencia' },
   { valor: 'efectivo_bs', texto: 'Efectivo Bs' },
   { valor: 'efectivo_usd', texto: 'Efectivo $' },

@@ -110,6 +110,8 @@ export interface AvisoDePedido {
   totalBcv: string;
   entrega: string;
   enlace: string;
+  /** El pago que acaba de reportar, ya escrito: "Bs 400,00 · Pago móvil · Ref. ···3456". */
+  pago?: string | null;
 }
 
 /** Cuántas piezas se nombran; las demás van en "y N más". Un pedido admite 300 líneas. */
@@ -127,11 +129,12 @@ export function mensajeDePedido(p: AvisoDePedido): string {
   return [
     // Sin "en el catálogo": el mismo enlace lo recibe una clienta que apartó
     // en el mostrador, y `ver_reserva` no dice de dónde vino el pedido.
-    `Hola, este es mi pedido ${p.referencia}`,
+    p.pago ? `Hola, ya pagué mi pedido ${p.referencia}` : `Hola, este es mi pedido ${p.referencia}`,
     p.nombre ? `A nombre de ${p.nombre}` : null,
     ...nombradas,
     resto > 0 ? `• y ${resto} ${resto === 1 ? 'pieza' : 'piezas'} más` : null,
     `Total: ${p.totalBs} · ${p.totalBcv}`,
+    p.pago ? `Mi pago: ${p.pago}` : null,
     `Entrega: ${p.entrega}`,
     `Mi pedido: ${p.enlace}`,
   ].filter((x): x is string => x !== null).join('\n');

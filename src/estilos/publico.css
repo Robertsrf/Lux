@@ -438,7 +438,7 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 .pub-linea__dije { justify-self: start; min-height: 40px; padding: 4px 0; font-size: var(--pub-t-chico); }
 .pub-linea__contador { box-shadow: none; }
 .pub-linea__cantidad { font-family: var(--fuente-display); font-size: calc(20px * var(--pub-escala)); color: var(--verde-profundo); }
-@media (max-width: 380px) { .pub-linea { grid-template-columns: 60px minmax(0, 1fr); } .pub-linea__foto { width: 60px; } .pub-linea__contador { grid-column: 2; justify-self: start; } }
+@media (max-width: 380px) { .pub-linea:has(.pub-linea__contador) { grid-template-columns: 60px minmax(0, 1fr); } .pub-linea__foto { width: 60px; } .pub-linea__contador { grid-column: 2; justify-self: start; } }
 .pub-pedido__total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; margin-top: 18px; padding: 18px 20px; border-radius: 16px; background: var(--crema); color: var(--tinta); }
 .pub-pedido__rotulo { font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--salvia-texto); }
 .pub-pedido__detalle { margin-top: 4px; font-size: var(--pub-t-chico); max-width: 36ch; }
@@ -456,6 +456,16 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 .pub-avisar { display: grid; gap: 14px; margin: 20px 0; padding: 20px; border-radius: 16px; background: var(--verde-profundo); color: var(--crema); }
 .pub-avisar .pub-prosa { color: var(--crema); }
 .pub-avisar .pub-boton { background: var(--crema); border-color: var(--crema); color: var(--verde-profundo); }
+.pub-pagar { margin-top: 24px; }
+.pub-pagar > summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; border-bottom: 1px solid var(--linea); }
+.pub-pagar > summary::-webkit-details-marker { display: none; }
+.pub-pagar > summary::after { content: '+'; font-family: var(--fuente-display); font-size: calc(26px * var(--pub-escala)); color: var(--verde-profundo); }
+.pub-pagar[open] > summary::after { content: '−'; }
+.pub-pagar .seccion-titulo { margin: 8px 0; }
+.pub-avisar h2 { color: var(--crema); font-size: calc(26px * var(--pub-escala)); line-height: 1.15; outline: none; }
+.pub-avisar ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: paso; }
+.pub-avisar li { display: grid; grid-template-columns: 1.6em 1fr; font-family: var(--fuente-prosa); font-size: var(--pub-t-nombre); line-height: 1.35; counter-increment: paso; }
+.pub-avisar li::before { content: counter(paso) '.'; }
 .pub-avisar .pub-boton:hover { background: var(--papel); color: var(--verde-profundo); }
 
 /* --- Los componentes que lo público comparte con la tienda ------------

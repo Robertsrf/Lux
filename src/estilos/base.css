@@ -2206,7 +2206,7 @@ table.tabla tfoot td {
 /* Reportar un pago desde el enlace: las formas de pago arriba, y los
    atajos "todo lo que falta" y "el mínimo" pegados al campo del monto. */
 .reportar-pago { margin-top: var(--e-4); }
-.reportar-pago__atajos { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: calc(-1 * var(--e-2)) 0 var(--e-4); }
+.reportar-pago__atajos { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: var(--e-3) 0 var(--e-4); }
 .reportar-pago__atajos .boton { min-height: 44px; }
 
 /* Cerrar algo con dinero: a la derecha de las acciones cuando cabe, y

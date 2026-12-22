@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { rutaDelCatalogo } from '../../lib/direccion';
 import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Campo, Cargando } from '../../componentes/Piezas';
 import { PagoMovil } from '../../componentes/PagoMovil';
 import { PagosHechos, ReportarPago } from '../../componentes/ReportarPago';
+import { montoDePago, textoMetodo } from '../../componentes/ListaAbonos';
 import {
   bsDeBcv, cuentaRegresiva, formatearBcv, formatearBs, formatearFechaHora, formatearPorcentaje, precioEnBs,
 } from '../../lib/dinero';
@@ -16,7 +17,7 @@ import { useTasa } from '../../hooks/useTasa';
 import { useTextos } from '../../hooks/useTextos';
 import { BotonLetra } from './caras/Cabecera';
 import '../../estilos/publico.css';
-import type { ReservaVista } from '../../lib/tipos';
+import type { PagoPublico, ReservaVista } from '../../lib/tipos';
 
 /**
  * El pedido de la clienta, abierto por su token. Solo muestra el suyo:
@@ -37,6 +38,8 @@ export function Reserva() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [restante, setRestante] = useState<string | null>(null);
+  const [recienPagado, setRecienPagado] = useState(false);
+  const gracias = useRef<HTMLHeadingElement>(null);
 
   const cargar = useCallback(async () => {
     if (!token) return;
@@ -57,6 +60,17 @@ export function Reserva() {
     return () => clearInterval(id);
   }, [reserva]);
 
+  // Al reportar el pago, la respuesta tiene que ser lo que se ve: el botón
+  // está al final de la página y el aviso salía arriba, fuera de la pantalla;
+  // la clienta veía el formulario vacío otra vez y creía que la engañaron
+  // (dueño, 22/12/2026).
+  useEffect(() => {
+    if (!recienPagado) return;
+    window.scrollTo(0, 0);
+    gracias.current?.focus({ preventScroll: true });
+    setRecienPagado(false);
+  }, [recienPagado]);
+
   async function cancelar() {
     if (!window.confirm('¿Cancelar tu pedido? Las piezas vuelven al catálogo.')) return;
     setError(null);
@@ -76,15 +90,19 @@ export function Reserva() {
   const minimo = reserva?.minimo_bcv !== null && reserva?.minimo_bcv !== undefined ? Number(reserva.minimo_bcv) : null;
   // Lo que le falta para llegar al mínimo, mientras no lo ha alcanzado.
   const faltaMinimo = fase === 'esperando_pago' && minimo !== null ? Math.max(0, minimo - pagado) : null;
-  const puedePagar = conAbonos && (fase === 'esperando_pago' || fase === 'apartado') && (fase !== 'esperando_pago' || restante !== null);
+  // Si ya no falta nada (medio centavo es la tolerancia de la base), el formulario no vuelve a salir.
+  const puedePagar = conAbonos && falta > 0.005 && (fase === 'esperando_pago' || fase === 'apartado') && (fase !== 'esperando_pago' || restante !== null);
   // Un chat con la tienda, para cualquier duda, y el aviso de este pedido.
   const escribir = enlaceWhatsAppA(textos.whatsapp_tienda, token ? `Hola, te escribo por mi pedido ${referenciaPedido(token)}.` : 'Hola.');
-  const avisar = reserva && token ? enlaceAviso(reserva, token, textos.whatsapp_tienda, tasa) : null;
   // Ni en uno cerrado ni en uno vencido: "Tu pedido ya nos llegó" debajo de
   // "El pedido venció" se contradice.
   const terminado = reserva?.estado === 'cancelada' || reserva?.estado === 'vencida'
     || fase === 'entregado' || fase === 'cancelado' || fase === 'cerrado' || fase === 'vencido'
     || (reserva?.estado === 'abierta' && !restante);
+  // El último pago que la tienda todavía no ha comprobado: mientras lo haya,
+  // arriba va "Recibimos tu aviso de pago" y el WhatsApp dice que ya pagó.
+  const porRevisar = terminado || fase === 'pagado' ? null : pagos.filter((p) => p.estado === 'por_revisar').at(-1) ?? null;
+  const avisar = reserva && token ? enlaceAviso(reserva, token, textos.whatsapp_tienda, tasa, porRevisar) : null;
 
   return (
     <div className="pub">
@@ -95,7 +113,7 @@ export function Reserva() {
             <span className="pub-cabecera__by" aria-hidden="true">by Emory</span>
           </Link>
           <BotonLetra />
-          <Link to={rutaDelCatalogo()} className="pub-boton pub-boton--claro pub-boton--chico">Ver el catálogo</Link>
+          <Link to={rutaDelCatalogo()} className="pub-boton pub-boton--claro pub-boton--chico">Catálogo</Link>
         </div>
       </header>
 
@@ -114,14 +132,36 @@ export function Reserva() {
                 </p>
             </div>
 
-            <EstadoDelPedido reserva={reserva} restante={restante} falta={falta} tasa={tasa} escribir={escribir} />
+            {porRevisar ? (
+              <section className="pub-avisar" aria-labelledby="pago-recibido">
+                <h2 id="pago-recibido" className="pub-titulo" ref={gracias} tabIndex={-1}>¡Gracias! Recibimos tu aviso de pago</h2>
+                <p className="pub-prosa">
+                  {montoDePago(porRevisar)}. Tu pedido está guardado: no tienes que reportarlo otra vez.
+                </p>
+                <ol>
+                  {avisar ? <li>Avísanos por WhatsApp: el mensaje ya va escrito, solo tocas Enviar.</li> : null}
+                  <li>La tienda comprueba tu pago en su banco y te escribe.</li>
+                  <li>{reserva.entrega === 'envio'
+                    ? 'Cuando esté todo pagado, te enviamos tus piezas y las retiras en la agencia.'
+                    : 'Cuando esté todo pagado, retiras tus piezas en la tienda con tu cédula.'}</li>
+                </ol>
+                {avisar ? (
+                  <a className="pub-boton pub-boton--ancho" href={avisar} target="_blank" rel="noopener noreferrer">
+                    Avisar por WhatsApp
+                  </a>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* Pagado todo y por comprobar, el aviso de arriba ya lo dice. */}
+            {porRevisar && falta <= 0.005 ? null : <EstadoDelPedido reserva={reserva} restante={restante} falta={falta} tasa={tasa} escribir={escribir} />}
 
             {/* El pedido ya está en el sistema; esto le avisa a la tienda por
                 WhatsApp, con el enlace para que lo busque. Un enlace y no una
                 ventana que se abre sola: tras la espera de apartar, el
                 navegador la bloquea (y más el que abre WhatsApp por dentro).
                 Sin número válido en Textos, no sale. */}
-            {avisar && !terminado ? (
+            {avisar && !terminado && !porRevisar ? (
               <section className="pub-avisar">
                 <p className="pub-prosa">
                   Tu pedido ya nos llegó. Avísanos por WhatsApp y te atendemos más rápido: el mensaje va escrito, solo tocas Enviar.
@@ -166,9 +206,11 @@ export function Reserva() {
 
             <PagosHechos pagos={pagos} quienRevisa="La tienda" />
 
+            {/* Con un pago por comprobar, el formulario va plegado: abierto,
+                parecía que el pago no se había registrado. */}
             {puedePagar && tasa ? (
-              <>
-                <h2 className="seccion-titulo">{pagado > 0 ? 'Pagar lo que falta' : 'Ahora el pago'}</h2>
+              <details className="pub-pagar" key={porRevisar ? 'plegado' : 'abierto'} open={!porRevisar}>
+                <summary><h2 className="seccion-titulo">{pagado > 0 ? 'Pagar lo que falta' : 'Ahora el pago'}</h2></summary>
                 {fase === 'esperando_pago' && minimo !== null && pagado <= 0 ? (
                   <p className="prosa">
                     Paga el total, o al menos {formatearBs(bsDeBcv(minimo, tasa.tasa_bcv))} ({formatearBcv(minimo)}) para
@@ -188,17 +230,19 @@ export function Reserva() {
                       p_fecha: p.fecha, p_cedula: p.cedula, p_telefono: p.telefono,
                     });
                     if (err) throw new Error(mensajeDeError(err));
-                    setAviso('Listo. La tienda comprueba tu pago en el banco y te escribe.');
+                    setAviso(null);
                     await cargar();
+                    setRecienPagado(true);
                   }}
                 />
-              </>
+              </details>
             ) : null}
 
             {!conAbonos && !reserva.pago_reportado_en && reserva.estado === 'abierta' && restante ? (
               <PagoDeAntes token={token ?? ''} entrega={reserva.entrega} textos={textos} escribir={escribir} alTerminar={async () => {
                 setAviso('Listo. La tienda comprueba el pago y te escribe.');
                 await cargar();
+                setRecienPagado(true);
               }} />
             ) : null}
 
@@ -241,6 +285,7 @@ function enlaceAviso(
   token: string,
   whatsapp: string | undefined,
   tasa: ReturnType<typeof useTasa>['tasa'],
+  pago: PagoPublico | null,
 ): string | null {
   const lineas = reserva.items
     .filter((i) => i.cantidad > 0)
@@ -255,6 +300,9 @@ function enlaceAviso(
     totalBcv: formatearBcv(reserva.total_usd),
     entrega: reserva.entrega === 'envio' ? `envío${empresa ? ` por ${empresa}` : ''}` : 'retiro en la tienda',
     enlace: enlaceReserva(token),
+    pago: pago
+      ? [montoDePago(pago), textoMetodo(pago.metodo), pago.referencia_final ? `Ref. ···${pago.referencia_final}` : null].filter(Boolean).join(' · ')
+      : null,
   }));
 }
 
