@@ -3,6 +3,8 @@ import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Ayuda, Campo, Cargando, Vacio } from '../../componentes/Piezas';
 import { aplicarDescuento, formatearBinance, formatearMonto, formatearPorcentaje } from '../../lib/dinero';
 import type { Tramo } from '../../lib/tipos';
+import { categoriaConDescuento } from '../../lib/tiposProducto';
+import { useTiposProducto } from '../../hooks/useTiposProducto';
 
 interface Riesgo { nombre: string; margen: number }
 
@@ -16,8 +18,9 @@ interface Riesgo { nombre: string; margen: number }
  * alguna pieza se iria por debajo del costo.
  */
 export function Tramos() {
+  const tiposProducto = useTiposProducto();
   const [tramos, setTramos] = useState<Tramo[]>([]);
-  const [piezas, setPiezas] = useState<{ nombre: string; precio: number; costo: number }[]>([]);
+  const [piezas, setPiezas] = useState<{ nombre: string; precio: number; costo: number; categoria: string | null }[]>([]);
   const [minPiezas, setMinPiezas] = useState('');
   const [descuento, setDescuento] = useState('');
   const [cargando, setCargando] = useState(true);
@@ -27,16 +30,16 @@ export function Tramos() {
     setCargando(true);
     const [t, c] = await Promise.all([
       supabase.from('tramos_mayoreo').select('id, min_piezas, descuento_pct, activo').order('min_piezas'),
-      supabase.from('v_catalogo_admin').select('nombre, precio_usd_real, costo_puesto_usd').limit(2000),
+      supabase.from('v_catalogo_admin').select('nombre, categoria, precio_usd_real, costo_puesto_usd').limit(2000),
     ]);
     // Dos consultas, dos errores mirados: sin las piezas, la columna del
     // peor margen salía vacía sin decir por qué.
     const fallo = t.error ?? c.error;
     setError(fallo ? mensajeDeError(fallo) : null);
     setTramos((t.data as Tramo[] | null) ?? []);
-    setPiezas(((c.data as { nombre: string; precio_usd_real: number | null; costo_puesto_usd: number }[] | null) ?? [])
+    setPiezas(((c.data as { nombre: string; categoria: string | null; precio_usd_real: number | null; costo_puesto_usd: number }[] | null) ?? [])
       .filter((p) => p.precio_usd_real !== null)
-      .map((p) => ({ nombre: p.nombre, precio: Number(p.precio_usd_real), costo: Number(p.costo_puesto_usd) })));
+      .map((p) => ({ nombre: p.nombre, categoria: p.categoria, precio: Number(p.precio_usd_real), costo: Number(p.costo_puesto_usd) })));
     setCargando(false);
   }, []);
 
@@ -46,11 +49,13 @@ export function Tramos() {
   const peorMargen = useCallback((pct: number): Riesgo | null => {
     let peor: Riesgo | null = null;
     for (const p of piezas) {
+      // Solo las joyas reciben el descuento por cantidad (#84).
+      if (!categoriaConDescuento(p.categoria, tiposProducto)) continue;
       const margen = (aplicarDescuento(p.precio, pct) ?? 0) - p.costo;
       if (!peor || margen < peor.margen) peor = { nombre: p.nombre, margen };
     }
     return peor;
-  }, [piezas]);
+  }, [piezas, tiposProducto]);
 
   const riesgoNuevo = useMemo(
     () => (descuento ? peorMargen(Number(descuento)) : null),
@@ -86,7 +91,7 @@ export function Tramos() {
       <div className="encabezado-pagina">
         <div>
           <h1>Tramos de mayoreo</h1>
-          <p>Desde cuantas piezas aplica cada descuento. Se calcula sobre lo que ya valen las piezas elegidas.</p>
+          <p>Desde cuantas piezas aplica cada descuento. Es solo para joyas: relojes, carteras y perfumes van a su etiqueta.</p>
         </div>
       </div>
 
@@ -195,7 +200,7 @@ export function Tramos() {
               })}
             </tbody>
             <tfoot>
-              <tr><td colSpan={5}>El peor margen se calcula contra las {piezas.length} piezas del catalogo con precio</td></tr>
+              <tr><td colSpan={5}>El peor margen se calcula contra las {piezas.filter((p) => categoriaConDescuento(p.categoria, tiposProducto)).length} joyas del catalogo con precio</td></tr>
             </tfoot>
           </table>
         </div>

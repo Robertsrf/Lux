@@ -131,7 +131,7 @@ export function Inversiones() {
               />
               <p className="campo__pista">
                 En dólares Binance, como se compró. Es el costo de lo que salió vendido, cobrado o
-                no: una venta a crédito o por verificar ya cuenta. Lo cobrado está en Flujo.
+                no: una venta a crédito o por verificar ya cuenta. Lo cobrado está en Las cuentas.
               </p>
             </div>
 
@@ -184,7 +184,7 @@ export function Inversiones() {
           <p className="campo__pista" style={{ marginTop: 'var(--e-4)' }}>
             Invertido en total, al dólar de hoy: {formatearBcv(rec.invertido_total_usd, 0)}, todo
             llevado a dólares BCV con la brecha de hoy (si la brecha sube, esta cifra sube sola; el
-            Flujo usa la tasa de cada día). Cuántas piezas vender al mes para cubrir los
+            Las cuentas usan la tasa de cada día). Cuántas piezas vender al mes para cubrir los
             gastos está en <Link to="/admin/costos">Costos</Link>.
           </p>
         </div>

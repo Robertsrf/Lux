@@ -156,7 +156,8 @@ export function Grupos() {
         </p>
         <p>
           Si una pieza no cabe en ninguno, el sistema avisa: hace falta un grupo
-          más alto, o esa pieza lleva precio propio.
+          más alto, o esa pieza lleva precio propio. Es lo normal en un reloj o una
+          cartera que cuesta más que el grupo más alto.
         </p>
       </Ayuda>
 

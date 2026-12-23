@@ -184,8 +184,8 @@ export function Tablero() {
           </p>
           {primerTramo !== null ? (
             <p className="prosa" style={{ margin: 'var(--e-3) 0 0' }}>
-              Desde <strong style={{ display: 'inline' }}>{formatearEntero(primerTramo)} piezas</strong> no
-              se regatea: manda el descuento por cantidad, que el sistema pone solo.
+              Desde <strong style={{ display: 'inline' }}>{formatearEntero(primerTramo)} joyas</strong> no
+              se regatea: manda el descuento por cantidad, que el sistema pone solo. Relojes, carteras y perfumes no suman para ese descuento: van a su etiqueta.
             </p>
           ) : null}
         </div>

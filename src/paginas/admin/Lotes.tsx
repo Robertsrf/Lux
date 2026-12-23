@@ -158,11 +158,11 @@ export function Lotes() {
         </div>
       </div>
 
-      <Ayuda titulo="Que es un lote y por que importa tanto">
+      <Ayuda titulo="Qué es un lote y por qué importa tanto">
         <p>
           Un lote es una compra: lo que trajiste de una vez, con su flete y sus
           exhibidores. De aquí sale el costo de cada pieza, así que si esto
-          esta mal, todos los precios están mal.
+          está mal, todos los precios están mal.
         </p>
         <p>
           <strong>El flete se reparte por bulto</strong>, no por lo que vale
@@ -201,7 +201,7 @@ export function Lotes() {
         <hr className="divisor" />
 
         <div className="fila">
-          <Campo etiqueta="Código" htmlFor="l-codigo" pista="Si lo dejas vacio, el sistema lo genera.">
+          <Campo etiqueta="Código" htmlFor="l-codigo" pista="Si lo dejas vacío, el sistema lo genera.">
             <input id="l-codigo" value={form.codigo} onChange={(e) => cambiar('codigo', e.target.value)} maxLength={30} />
           </Campo>
           <Campo
@@ -256,7 +256,7 @@ export function Lotes() {
         </div>
 
         <div className="fila">
-          <Campo etiqueta="Piezas de joyeria que vinieron" htmlFor="l-pm" pista="Todas las del envio, aunque todavia no las hayas cargado.">
+          <Campo etiqueta="Piezas que vinieron" htmlFor="l-pm" pista="Todas las del envío (joyas, relojes, carteras, perfumes), aunque todavía no las hayas cargado.">
             <input id="l-pm" type="number" step="1" min="0" value={form.piezas_mercancia} onChange={(e) => cambiar('piezas_mercancia', e.target.value)} />
           </Campo>
           <Campo etiqueta="Exhibidores que vinieron" htmlFor="l-pe" pista="También son bultos: pagan su parte del flete.">
