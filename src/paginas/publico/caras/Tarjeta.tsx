@@ -2,6 +2,7 @@ import { fuenteFoto } from '../../../lib/fotos';
 import { conFoto, etiquetasCortas, nombreConVariante, rangoDe } from '../../../lib/familias';
 import type { Familia } from '../../../lib/familias';
 import { formatearBcv, formatearBs } from '../../../lib/dinero';
+import type { AcordeResumen } from '../../../lib/tiposProducto';
 import { IcoMas, IcoMenos } from './iconos';
 
 /** Lo que la tarjeta necesita de una pieza: sin costo. */
@@ -9,6 +10,7 @@ export interface PiezaTarjeta {
   id: number;
   familia: number;
   nombre: string;
+  categoria?: string | null;
   variante: string | null;
   variantes_nota: string | null;
   foto_path: string | null;
@@ -28,13 +30,15 @@ export interface PedidoTarjeta {
 }
 
 /**
- * La tarjeta del estilo A (fase 10): la foto alta (4:5) es el botón que
- * abre la pieza; el "+" redondo, su hermano encima de la foto, la agrega (con
- * medidas, abre la hoja de elegir) y se vuelve contador cuando ya va en el
- * pedido. Nunca un botón dentro de otro. Debajo, el nombre en Garamond y los
- * dos precios del mismo tamaño.
+ * La tarjeta del estilo A (fase 10 + #83): la foto alta (4:5) es el botón que
+ * abre el producto; el "+" redondo encima de la foto lo agrega y se vuelve
+ * contador cuando ya va en el pedido. Debajo: marca destacada (Poedagar, etc.),
+ * nombre en Garamond, resumen de características o acordes olfativos y los dos
+ * precios del mismo tamaño.
  */
-export function Tarjeta<T extends PiezaTarjeta>({ familia, alVer, pedido, proxima = false, oferta, ancho = 'rejilla' }: {
+export function Tarjeta<T extends PiezaTarjeta>({
+  familia, alVer, pedido, proxima = false, oferta, ancho = 'rejilla', marca, resumen, acordes,
+}: {
   familia: Familia<T>;
   alVer: () => void;
   pedido?: PedidoTarjeta;
@@ -43,6 +47,12 @@ export function Tarjeta<T extends PiezaTarjeta>({ familia, alVer, pedido, proxim
   oferta?: string;
   /** En un estante la tarjeta tiene ancho fijo; en la rejilla, el de su columna. */
   ancho?: 'estante' | 'rejilla';
+  /** Lo destacado del tipo: la marca ("Poedagar"). */
+  marca?: string | null;
+  /** Características clave en una línea ("Cronógrafo · Cuarzo · 3 ATM"). */
+  resumen?: string | null;
+  /** En perfumes: hasta 3 acordes principales con su punto de color. */
+  acordes?: AcordeResumen[] | null;
 }) {
   const m = familia.cabeza;
   const unica = familia.variantes.length === 1;
@@ -59,7 +69,7 @@ export function Tarjeta<T extends PiezaTarjeta>({ familia, alVer, pedido, proxim
   return (
     <article className={`pub-tarjeta pub-tarjeta--${ancho}${proxima ? ' pub-tarjeta--proxima' : ''}`}>
       <div className="pub-tarjeta__caja">
-        <button type="button" className="pub-tarjeta__ver" onClick={alVer} aria-label={`Ver ${nombre}${proxima ? ', próximamente' : ''}`}>
+        <button type="button" className="pub-tarjeta__ver" onClick={alVer} aria-label={`Ver ${marca ? `${marca} ` : ''}${nombre}${proxima ? ', próximamente' : ''}`}>
           {foto ? <img className="pub-tarjeta__foto" data-familia={familia.clave} {...foto} alt="" loading="lazy" /> : <span className="pub-tarjeta__foto" />}
         </button>
         {oferta ? <span className="pub-tarjeta__cinta">{oferta}</span> : null}
@@ -77,7 +87,7 @@ export function Tarjeta<T extends PiezaTarjeta>({ familia, alVer, pedido, proxim
             disabled={agotado}
             onClick={unica ? () => pedido.alAgregar(m.id) : pedido.alElegir}
             {...(unica ? {} : { 'aria-haspopup': 'dialog' as const })}
-            aria-label={unica ? `Agregar ${nombre} a mi pedido` : `Elegir medida de ${m.nombre}${puestas > 0 ? `, llevas ${puestas}` : ''}`}
+            aria-label={unica ? `Agregar ${nombre} a mi pedido` : `Elegir opción de ${m.nombre}${puestas > 0 ? `, llevas ${puestas}` : ''}`}
           >
             <IcoMas />
             {!unica && puestas > 0 ? <span className="pub-bolsa__n" aria-hidden="true">{puestas}</span> : null}
@@ -85,9 +95,21 @@ export function Tarjeta<T extends PiezaTarjeta>({ familia, alVer, pedido, proxim
         ) : null}
       </div>
       <div className="pub-tarjeta__cuerpo">
+        {marca ? <p className="pub-tarjeta__marca">{marca}</p> : null}
         <h3 className="pub-tarjeta__nombre">{m.nombre}</h3>
         {etiquetas ? <p className="pub-tarjeta__medidas">{etiquetas}</p> : null}
-        {unica && m.variantes_nota ? <p className="pub-tarjeta__medidas">{m.variantes_nota}</p> : null}
+        {resumen ? <p className="pub-tarjeta__medidas">{resumen}</p> : null}
+        {acordes && acordes.length > 0 ? (
+          <ul className="pub-tarjeta__acordes" aria-label="Acordes principales">
+            {acordes.slice(0, 3).map((a) => (
+              <li key={a.nombre} className="pub-tarjeta__acorde">
+                <span className="pub-tarjeta__punto" style={{ background: a.color }} aria-hidden="true" />
+                <span>{a.nombre}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {unica && m.variantes_nota && !resumen ? <p className="pub-tarjeta__medidas">{m.variantes_nota}</p> : null}
         <p className="pub-tarjeta__precio">
           {bs.min !== bs.max ? <span className="pub-tarjeta__desde">desde </span> : null}
           <span className="pub-precio">{formatearBs(bs.min)}</span>
@@ -95,7 +117,7 @@ export function Tarjeta<T extends PiezaTarjeta>({ familia, alVer, pedido, proxim
           <span className="pub-precio pub-secundario">{formatearBcv(bcv.min)}</span>
         </p>
         {pedido && !proxima ? (
-          <p className="pub-tarjeta__quedan">{quedan === 1 ? 'Última pieza' : `Quedan ${quedan}`}</p>
+          <p className="pub-tarjeta__quedan">{quedan === 1 ? 'Última disponible' : `Quedan ${quedan}`}</p>
         ) : null}
       </div>
     </article>

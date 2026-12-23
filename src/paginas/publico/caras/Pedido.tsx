@@ -27,13 +27,13 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
       <Cabecera c={c} conBuscador={false} />
       <main className="pub-contenedor pub-pedido">
         <button type="button" className="pub-enlace pub-volver" onClick={() => c.setPaso('catalogo')}>
-          <IcoVolver /> Seguir viendo joyas
+          <IcoVolver /> Seguir viendo el catálogo
         </button>
         <h1 className="pub-titulo pub-titulo--grande">Tu pedido</h1>
         <p className="pub-prosa pub-pedido__intro">
-          {resumen.piezas} joya{resumen.piezas === 1 ? '' : 's'}
-          {resumen.descuento ? `, con ${formatearDescuento(resumen.descuento)} de descuento por cantidad` : ''}.
-          {' '}Tres pasos y quedan apartadas.
+          {resumen.textoCantidad}
+          {resumen.descuento ? `, con ${formatearDescuento(resumen.descuento)} de descuento en joyería` : ''}.
+          {' '}Tres pasos y quedan apartados.
         </p>
 
         {error ? <ResumenErrores titulo="No se pudo apartar">{error}</ResumenErrores> : null}
@@ -91,8 +91,8 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
           <div>
             <p className="pub-pedido__rotulo">Tu total</p>
             <p className="pub-secundario pub-pedido__detalle">
-              {resumen.piezas === 1 ? '1 joya vale' : `${resumen.piezas} joyas valen`} {formatearBs(precioEnBs(resumen.subtotal, tasa))}
-              {resumen.descuento ? ', menos el descuento por cantidad' : ''}
+              {resumen.textoCantidad} por {formatearBs(precioEnBs(resumen.subtotal, tasa))}
+              {resumen.descuento ? ', menos el descuento por cantidad en joyas' : ''}
               {resumen.conOferta ? `${resumen.descuento ? ' y' : ', menos'} tus códigos` : ''}
             </p>
           </div>

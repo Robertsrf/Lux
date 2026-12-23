@@ -7,6 +7,9 @@ import { formatearBcv, formatearBs } from '../../../lib/dinero';
 import { direcciones, rutaDelCatalogo } from '../../../lib/direccion';
 import { urlTienda } from '../../../lib/dominio';
 import { enlaceCompartirPieza, rutaDePieza, textoParaCompartir } from '../../../lib/pieza';
+import { caracteristicas, destacadoDe, esJoya, tipoDe } from '../../../lib/tiposProducto';
+import type { FotoFicha } from '../../../lib/tiposProducto';
+import { useFichaProducto, useTiposProducto } from '../../../hooks/useTiposProducto';
 import type { FotoAmpliada } from '../../../componentes/VisorFoto';
 import type { ModeloProximo, ModeloPublico } from '../../../lib/tipos';
 import type { CatalogoLux } from '../useCatalogoLux';
@@ -16,33 +19,51 @@ import { useFichaPerfume } from '../../../hooks/useFichaPerfume';
 
 type Pieza = ModeloPublico | ModeloProximo;
 
-/** La ficha del visor a pantalla completa (el zoom), hecha de la familia. */
-function fichaDe(f: Familia<Pieza>, materiales: string | null, proxima: boolean): FotoAmpliada {
+/** La ficha del visor a pantalla completa (el zoom), hecha de la familia y sus fotos extra (#83). */
+function fichaDe(f: Familia<Pieza>, fotosExtra: FotoFicha[], materiales: string | null, proxima: boolean): FotoAmpliada {
   const portada = f.variantes.find((v) => v.foto_path || v.foto_thumb_path) ?? f.cabeza;
+  const base = f.variantes.map((v) => ({
+    id: v.id,
+    etiqueta: v.variante,
+    path: v.foto_path ?? portada.foto_path ?? null,
+    thumbPath: v.foto_thumb_path ?? portada.foto_thumb_path ?? null,
+    bs: v.precio_bs,
+    bcv: v.precio_usd,
+    ...(!proxima ? { quedan: (v as ModeloPublico).disponible } : {}),
+    nota: proxima ? 'Próximamente: todavía no se puede pedir' : v.variantes_nota,
+  }));
+  const vistas = new Set(base.map((b) => b.path ?? b.thumbPath).filter(Boolean));
+  const extra = fotosExtra
+    .filter((x) => {
+      const k = x.foto_path || x.foto_thumb_path;
+      if (!k || vistas.has(k)) return false;
+      vistas.add(k);
+      return true;
+    })
+    .map((x, idx) => ({
+      id: f.cabeza.id,
+      etiqueta: `Foto ${base.length + idx + 1}`,
+      path: x.foto_path,
+      thumbPath: x.foto_thumb_path,
+      bs: f.cabeza.precio_bs,
+      bcv: f.cabeza.precio_usd,
+      ...(!proxima ? { quedan: (f.cabeza as ModeloPublico).disponible } : {}),
+      nota: proxima ? 'Próximamente: todavía no se puede pedir' : f.cabeza.variantes_nota,
+    }));
   return {
     clave: f.clave,
     nombre: f.cabeza.nombre,
     categoria: f.cabeza.categoria,
     materiales,
-    variantes: f.variantes.map((v) => ({
-      id: v.id,
-      etiqueta: v.variante,
-      path: v.foto_path ?? portada.foto_path ?? null,
-      thumbPath: v.foto_thumb_path ?? portada.foto_thumb_path ?? null,
-      bs: v.precio_bs,
-      bcv: v.precio_usd,
-      ...(!proxima ? { quedan: (v as ModeloPublico).disponible } : {}),
-      nota: proxima ? 'Próximamente: todavía no se puede pedir' : v.variantes_nota,
-    })),
+    variantes: [...base, ...extra],
   };
 }
 
 /**
- * La página de una pieza (fase 10, `?pieza=<id>`): las fotos que se deslizan,
- * el nombre, el precio de la medida elegida, sus medidas, "Agregar" (que pasa
- * a contador), "Agrégale un dije" en las bases y "Compártela por WhatsApp".
- * Lo que viene en camino sale igual, sin agregar. Mientras está abierta cuenta
- * las miradas (`useMiradas`), como antes el visor.
+ * La página de un producto (fase 10 + #83, `?pieza=<id>`): galería deslizable
+ * con miniaturas (variantes + hasta 8 fotos adicionales), marca, características
+ * dinámicas según el tipo (reloj, cartera, perfume, joya...), precio en Bs y
+ * $ BCV, opciones, "Agregar" y ficha olfativa en perfumes.
  */
 export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (ficha: FotoAmpliada, proxima: boolean) => void }) {
   const estado = c.piezaCargada;
@@ -50,43 +71,72 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
   const familia = estado && (estado.estado === 'venta' || estado.estado === 'proxima') ? (estado.familia as Familia<Pieza>) : null;
   const proxima = estado?.estado === 'proxima';
   const [elegida, setElegida] = useState<number | null>(null);
+  const [fotoActiva, setFotoActiva] = useState(0);
   const sel = familia ? (familia.variantes.find((v) => v.id === (elegida ?? (estado as { abierta: number }).abierta)) ?? familia.cabeza) : null;
   const { abrir: mirar, cerrar: dejarDeMirar } = c.miradas;
   const fila = useRef<HTMLDivElement>(null);
-  // Un perfume trae su ficha olfativa (#79); antes del primer return, como todo hook.
-  const esPerfume = familia?.cabeza.categoria === 'perfume';
-  const ficha = useFichaPerfume(esPerfume ? familia!.clave : null);
 
-  // Las fotos, sin repetir: la de cada medida que tenga la suya.
+  // Todos los hooks antes de cualquier return temprano (regla de React 19 / lux-codigo).
+  const tipos = useTiposProducto();
+  const fichaProd = useFichaProducto(familia ? familia.clave : null);
+  const esPerfume = familia?.cabeza.categoria === 'perfume';
+  const fichaOlfativa = useFichaPerfume(esPerfume ? familia!.clave : null);
+
+  // Las fotos, sin repetir: la de cada medida más las fotos extra de la ficha (#83).
   const fotos = useMemo(() => {
     if (!familia) return [];
     const vistas = new Set<string>();
-    const salida: { id: number; foto: ReturnType<typeof fuenteFoto> }[] = [];
+    const salida: { clave: string; modeloId: number | null; foto: ReturnType<typeof fuenteFoto>; mini: ReturnType<typeof fuenteFoto> }[] = [];
     for (const v of familia.variantes) {
-      const clave = v.foto_path ?? v.foto_thumb_path;
-      if (!clave || vistas.has(clave)) continue;
-      vistas.add(clave);
-      salida.push({ id: v.id, foto: fuenteFoto(v.foto_path, v.foto_thumb_path, '(max-width: 900px) 100vw, 560px') });
+      const k = v.foto_path ?? v.foto_thumb_path;
+      if (!k || vistas.has(k)) continue;
+      vistas.add(k);
+      salida.push({
+        clave: `m-${v.id}`,
+        modeloId: v.id,
+        foto: fuenteFoto(v.foto_path, v.foto_thumb_path, '(max-width: 900px) 100vw, 560px'),
+        mini: fuenteFoto(v.foto_thumb_path, v.foto_path, '72px'),
+      });
+    }
+    for (const [idx, fx] of (fichaProd?.fotos ?? []).entries()) {
+      const k = fx.foto_path || fx.foto_thumb_path;
+      if (!k || vistas.has(k)) continue;
+      vistas.add(k);
+      salida.push({
+        clave: `x-${idx}-${k}`,
+        modeloId: null,
+        foto: fuenteFoto(fx.foto_path, fx.foto_thumb_path, '(max-width: 900px) 100vw, 560px'),
+        mini: fuenteFoto(fx.foto_thumb_path, fx.foto_path, '72px'),
+      });
     }
     return salida;
-  }, [familia]);
+  }, [familia, fichaProd?.fotos]);
+
   const grupos = useMemo(() => (familia ? cuadroDe(familia.variantes.map((v) => v.variante ?? v.sku)) : null), [familia]);
 
   useEffect(() => { titulo.current?.focus({ preventScroll: true }); }, [familia?.clave]);
-  useEffect(() => { setElegida(null); }, [c.pieza]);
-  // Las miradas: solo de lo que se vende, por medida.
+  useEffect(() => { setElegida(null); setFotoActiva(0); }, [c.pieza]);
   useEffect(() => {
     if (!sel || proxima) return;
     mirar(sel.id);
     return () => dejarDeMirar();
   }, [sel?.id, proxima, mirar, dejarDeMirar]);
 
-  // Al elegir una medida con foto propia, la fila va a esa foto.
+  function irAFoto(indice: number) {
+    setFotoActiva(indice);
+    const caja = fila.current;
+    if (caja) {
+      caja.scrollTo({
+        left: caja.clientWidth * indice,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+    }
+  }
+
   function elegir(id: number) {
     setElegida(id);
-    const i = fotos.findIndex((f) => f.id === id);
-    const caja = fila.current;
-    if (i >= 0 && caja) caja.scrollTo({ left: caja.clientWidth * i, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const i = fotos.findIndex((f) => f.modeloId === id);
+    if (i >= 0) irAFoto(i);
   }
 
   const volver = (
@@ -96,16 +146,16 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
   );
 
   if (!estado || estado.estado === 'cargando') {
-    return <div className="pub-contenedor pub-pieza" role="status" aria-busy="true">{volver}<p className="pub-secundario">Trayendo la joya…</p></div>;
+    return <div className="pub-contenedor pub-pieza" role="status" aria-busy="true">{volver}<p className="pub-secundario">Trayendo el producto…</p></div>;
   }
   if (!familia || !sel) {
     return (
       <div className="pub-contenedor pub-pieza pub-pieza--vacia">
         {volver}
         <h1 className="pub-titulo pub-titulo--medio" ref={titulo} tabIndex={-1}>
-          {estado.estado === 'error' ? 'No pudimos traer esta joya' : 'Esta joya ya no está disponible'}
+          {estado.estado === 'error' ? 'No pudimos abrir este producto' : 'Este producto ya no está disponible'}
         </h1>
-        <p className="pub-prosa">{estado.estado === 'error' ? 'Revisa tu conexión y vuelve a intentarlo.' : 'Se vendió o ya no está en el catálogo. Mira las demás: seguro hay otra que te encanta.'}</p>
+        <p className="pub-prosa">{estado.estado === 'error' ? 'Revisa tu conexión y vuelve a intentarlo.' : 'Se vendió o ya no está en el catálogo. Mira los demás: seguro hay otro que te encanta.'}</p>
         <div className="pub-pieza__acciones">
           {estado.estado === 'error' ? <button type="button" className="pub-boton" onClick={c.reintentarPieza}>Volver a intentar</button> : null}
           <button type="button" className={estado.estado === 'error' ? 'pub-boton pub-boton--claro' : 'pub-boton'} onClick={c.cerrarPieza}>Ver el catálogo</button>
@@ -114,9 +164,12 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
     );
   }
 
+  const tipo = tipoDe(sel.categoria, tipos);
+  const joya = esJoya(sel.categoria, tipos);
+  const marca = destacadoDe(tipo, fichaProd?.valores);
+  const listaCaract = caracteristicas(tipo, fichaProd?.valores);
   const unica = familia.variantes.length === 1;
   const nombre = unica ? nombreConVariante(sel.nombre, sel.variante) : sel.nombre;
-  // Lo que se vende trae lo libre y su clave de tienda; lo que viene, no.
   const venta = proxima ? null : (sel as ModeloPublico);
   const disponible = venta?.disponible ?? 0;
   const llevas = c.seleccion.get(sel.id) ?? 0;
@@ -128,39 +181,68 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
     void navigator.share({ title: nombre, text: textoParaCompartir(nombre, url) }).catch(() => undefined);
   };
   const ubicacion = venta?.ubicaciones_codigo ?? null;
-  const esBase = venta?.armado === 'base';
-  // Los materiales son de las joyas (acero, baño de oro): en un perfume no.
-  const materiales = esPerfume ? null : (c.textos.materiales_largo ?? null);
-  const ampliar = () => alAmpliar(fichaDe(familia, materiales, proxima), proxima);
+  const esBase = joya && venta?.armado === 'base';
+  // Materiales honestos: los de Textos son exclusivos de las joyas (acero 316L / PVD 18K).
+  // Relojes, carteras, perfumes u otros tipos usan solo los suyos propios si el tipo los define.
+  const materiales = joya ? (c.textos.materiales_largo ?? null) : (tipo.materiales ?? null);
+  const descripcionExtra = fichaProd?.descripcion?.trim() || null;
+  const ampliar = () => alAmpliar(fichaDe(familia, fichaProd?.fotos ?? [], materiales, proxima), proxima);
+  const etiquetaRubro = joya ? nombreDeTipo(sel.categoria) : tipo.singular;
 
   return (
     <article className="pub-pieza">
       <div className="pub-contenedor">{volver}</div>
       <div className="pub-pieza__rejilla">
         <div className="pub-pieza__fotos">
-          <div className="pub-pieza__fila" ref={fila}>
+          <div
+            className="pub-pieza__fila"
+            ref={fila}
+            onScroll={() => {
+              const el = fila.current;
+              if (el && el.clientWidth > 0) setFotoActiva(Math.round(el.scrollLeft / el.clientWidth));
+            }}
+          >
             {fotos.length > 0 ? fotos.map((f, i) => (
-              <button key={f.id} type="button" className="pub-pieza__foto" onClick={ampliar} aria-label={`Ver de cerca ${nombre}${fotos.length > 1 ? `, foto ${i + 1} de ${fotos.length}` : ''}`}>
+              <button key={f.clave} type="button" className="pub-pieza__foto" onClick={ampliar} aria-label={`Ver de cerca ${nombre}${fotos.length > 1 ? `, foto ${i + 1} de ${fotos.length}` : ''}`}>
                 {f.foto ? <img {...f.foto} alt="" className={i === 0 ? 'pub-pieza__primera' : undefined} /> : null}
               </button>
             )) : <span className="pub-pieza__foto" />}
           </div>
-          {fotos.length > 1 ? <p className="pub-pieza__cuenta pub-secundario">{fotos.length} fotos · desliza para verlas</p> : null}
+          {fotos.length > 1 ? (
+            <div className="pub-pieza__tira" role="group" aria-label="Fotos del producto">
+              {fotos.map((f, i) => (
+                <button
+                  key={f.clave}
+                  type="button"
+                  className={i === fotoActiva ? 'pub-pieza__mini pub-pieza__mini--activa' : 'pub-pieza__mini'}
+                  aria-label={`Ver foto ${i + 1} de ${fotos.length}`}
+                  aria-current={i === fotoActiva ? 'true' : undefined}
+                  onClick={() => irAFoto(i)}
+                >
+                  {f.mini ? <img {...f.mini} alt="" loading="lazy" /> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div className="pub-contenedor pub-pieza__info">
-          <p className="pub-etiqueta">{nombreDeTipo(sel.categoria)}{proxima ? ' · Próximamente' : ''}</p>
+          <p className="pub-etiqueta">{marca ? `${marca} · ${etiquetaRubro}` : etiquetaRubro}{proxima ? ' · Próximamente' : ''}</p>
           <h1 className="pub-titulo pub-titulo--grande pub-pieza__nombre" ref={titulo} tabIndex={-1}>{sel.nombre}</h1>
           <p className="pub-pieza__precio">
             <span className="pub-precio">{formatearBs(sel.precio_bs)}</span>
             <span className="pub-precio pub-secundario">{formatearBcv(sel.precio_usd)}</span>
           </p>
 
+          {descripcionExtra && !esPerfume ? (
+            <p className="pub-prosa pub-pieza__descripcion">{descripcionExtra}</p>
+          ) : null}
+
           {!unica ? (
             <div className="pub-pieza__medidas">
-              {(grupos ?? [{ nombre: 'Medida', opciones: familia.variantes.map((v, indice) => ({ indice, corta: v.variante ?? v.sku })) }]).map((g) => (
+              {(grupos ?? [{ nombre: 'Opción', opciones: familia.variantes.map((v, indice) => ({ indice, corta: v.variante ?? v.sku })) }]).map((g) => (
                 <fieldset key={g.nombre} className="pub-pieza__grupo">
-                  <legend className="pub-pieza__leyenda">{grupos ? g.nombre : 'Elige la medida'}</legend>
+                  <legend className="pub-pieza__leyenda">{grupos ? g.nombre : 'Elige la opción'}</legend>
                   <div className="pub-pieza__opciones">
                     {g.opciones.map((o) => {
                       const v = familia.variantes[o.indice]!;
@@ -191,31 +273,53 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
           ) : (
             <div className="pub-pieza__acciones">
               <button type="button" className="pub-boton pub-boton--ancho" disabled={agotada} onClick={() => c.agregarPorId(sel.id)}>
-                {agotada ? 'Agotada por ahora' : 'Agregar a mi pedido'}
+                {agotada ? 'Agotado por ahora' : 'Agregar a mi pedido'}
               </button>
             </div>
           )}
-          {!proxima && disponible > 0 ? <p className="pub-secundario pub-pieza__quedan">{disponible === 1 ? 'Última pieza' : `Quedan ${disponible}`}</p> : null}
-          {/* Lo que falla aquí (traer los dijes, armar uno) se dice aquí: el catálogo está escondido. */}
+          {!proxima && disponible > 0 ? <p className="pub-secundario pub-pieza__quedan">{disponible === 1 ? 'Última disponible' : `Quedan ${disponible}`}</p> : null}
           {c.error ? <p className="pub-pieza__error" role="alert">{c.error}</p> : null}
           {esBase ? (
             <button type="button" className="pub-boton pub-boton--claro pub-boton--ancho" onClick={() => void c.abrirArmar(sel.id)}>Agrégale un dije</button>
           ) : null}
 
-          <dl className="pub-pieza__datos">
-            {sel.variantes_nota ? <><dt>Nota</dt><dd>{sel.variantes_nota}</dd></> : null}
-            {ubicacion ? <><dt>En tienda</dt><dd>{ubicacion}</dd></> : null}
-          </dl>
+          {listaCaract.length > 0 || sel.variantes_nota || ubicacion ? (
+            <div className="pub-pieza__ficha-tecnica">
+              {listaCaract.length > 0 ? <h2 className="pub-pieza__subtitulo">Características</h2> : null}
+              <dl className="pub-pieza__datos">
+                {listaCaract.map((car) => (
+                  <div key={car.clave} className="pub-pieza__fila-dato">
+                    <dt>{car.nombre}</dt>
+                    <dd>{car.valor}</dd>
+                  </div>
+                ))}
+                {sel.variantes_nota ? (
+                  <div className="pub-pieza__fila-dato">
+                    <dt>Nota</dt>
+                    <dd>{sel.variantes_nota}</dd>
+                  </div>
+                ) : null}
+                {ubicacion ? (
+                  <div className="pub-pieza__fila-dato">
+                    <dt>En tienda</dt>
+                    <dd>{ubicacion}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
+          ) : null}
+
           {materiales ? <p className="pub-prosa pub-pieza__materiales">{materiales}</p> : null}
+          {!tipo.con_descuento ? (
+            <p className="pub-secundario pub-pieza__nota-precio">Precio fijo de etiqueta.</p>
+          ) : null}
 
           <a className="pub-boton pub-boton--claro pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
-            <IcoCompartir /> Compártela por WhatsApp
+            <IcoCompartir /> Compartir por WhatsApp
           </a>
         </div>
       </div>
-      {/* La ficha va debajo, a todo el ancho: al lado de la foto, la columna
-          pegajosa crecía sin fin en la computadora (15/12/2026). */}
-      {ficha ? <div className="pub-contenedor pub-pieza__ficha"><FichaOlfativa ficha={ficha} /></div> : null}
+      {fichaOlfativa ? <div className="pub-contenedor pub-pieza__ficha"><FichaOlfativa ficha={fichaOlfativa} /></div> : null}
     </article>
   );
 }

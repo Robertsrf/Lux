@@ -33,7 +33,8 @@ export const ENLACES_ADMIN: EnlaceNav[] = [
   { a: '/admin/grupos',       texto: 'Grupos',       icono: 'grupos',       grupo: 'Mercancía' },
   { a: '/admin/tramos',       texto: 'Tramos',       icono: 'tramos',       grupo: 'Mercancía' },
   { a: '/tasas',              texto: 'Tasas',        icono: 'tasas',        grupo: 'Mercancía' },
-  // La biblioteca de notas de perfumes (#79): cada nota con su foto, una vez.
+  // Los tipos de producto (#83) y sus características, más la biblioteca de notas (#79).
+  { a: '/admin/tipos',        texto: 'Tipos de producto', icono: 'grupos',  grupo: 'Mercancía' },
   { a: '/admin/notas',        texto: 'Notas de perfumes', icono: 'grupos',  grupo: 'Mercancía' },
 
   { a: '/clientes',           texto: 'Clientes',     icono: 'clientes',     grupo: 'Gente' },

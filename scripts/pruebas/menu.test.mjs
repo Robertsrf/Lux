@@ -18,11 +18,11 @@ test('cada ruta del administrador aparece una sola vez', () => {
   assert.equal(new Set(rutas).size, rutas.length);
 });
 
-test('están todas las de antes, más Inicio y Las cuentas (que reemplaza a Flujo y Caja)', () => {
+test('están todas las de antes, más Inicio, Las cuentas, Notas y Tipos de producto', () => {
   const rutas = new Set(ENLACES_ADMIN.map((e) => e.a));
-  for (const r of [...DE_ANTES, '/admin', '/admin/cuentas', '/admin/notas']) assert.ok(rutas.has(r), `falta ${r}`);
+  for (const r of [...DE_ANTES, '/admin', '/admin/cuentas', '/admin/notas', '/admin/tipos']) assert.ok(rutas.has(r), `falta ${r}`);
   for (const r of ['/admin/flujo', '/admin/caja']) assert.ok(!rutas.has(r), `sobra ${r}`);
-  assert.equal(rutas.size, DE_ANTES.length + 3);
+  assert.equal(rutas.size, DE_ANTES.length + 4);
 });
 
 test('los grupos, en el orden que eligió el dueño', () => {
@@ -32,7 +32,7 @@ test('los grupos, en el orden que eligió el dueño', () => {
   assert.deepEqual(g[2].enlaces.map((e) => e.a),
     ['/admin/cuentas', '/admin/credito', '/admin/reportes', '/admin/costos', '/admin/inversiones']);
   assert.deepEqual(g[3].enlaces.map((e) => e.a),
-    ['/admin/inventario', '/admin/lotes', '/admin/grupos', '/admin/tramos', '/tasas', '/admin/notas']);
+    ['/admin/inventario', '/admin/lotes', '/admin/grupos', '/admin/tramos', '/tasas', '/admin/tipos', '/admin/notas']);
 });
 
 test('las tres de abajo del administrador: Inicio, Mostrador y Pedidos', () => {

@@ -8,6 +8,8 @@ import type { Tasas } from '../lib/dinero';
 import { codigosQueAplican } from '../lib/ofertas';
 import type { CodigoOferta } from '../lib/ofertas';
 import type { VerOferta } from '../lib/ofertasApi';
+import { categoriaConDescuento } from '../lib/tiposProducto';
+import { useTiposProducto } from './useTiposProducto';
 import type { ClienteDeVenta, LineaCarrito, LineaCobro, MetodoPago, ModeloEnUbicacion, RespuestaCredito, TipoVenta, Tramo } from '../lib/tipos';
 
 /**
@@ -101,6 +103,7 @@ function lineaDe(m: ModeloEnUbicacion, cantidad: number): LineaCarrito {
     cantidad,
     disponible: m.cantidad,
     armado: m.armado ?? null,
+    categoria: m.categoria ?? null,
   };
 }
 
@@ -113,6 +116,7 @@ function lineaDe(m: ModeloEnUbicacion, cantidad: number): LineaCarrito {
   ficha que se le manda (`p_cliente_id`), no con este numero.
 */
 export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | null = null) {
+  const tipos = useTiposProducto();
   const [lineas, setLineas] = useState<LineaCarrito[]>([]);
   const [tramos, setTramos] = useState<Tramo[]>([]);
   const [cobrando, setCobrando] = useState(false);
@@ -243,11 +247,16 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
   }, []);
   const quitarExtra = useCallback(() => setExtra(SIN_EXTRA), []);
 
+  const lineasTramo = useMemo(
+    () => lineas.map((l) => ({ ...l, conDescuento: l.conDescuento ?? categoriaConDescuento(l.categoria, tipos) })),
+    [lineas, tipos],
+  );
+
   const totales = useMemo(() => {
     const piezas = lineas.reduce((n, l) => n + l.cantidad, 0);
-    // El tramo, linea por linea, como `tramo_de_carrito`: los dijes no
-    // cuentan, y solo lo reciben los que van con una base.
-    const tramo = descuentosDeCarrito(tramos, lineas);
+    // El tramo, linea por linea, como `tramo_de_carrito`: solo las joyas
+    // (tipos con `con_descuento`) suman y bajan, y los dijes van con su base.
+    const tramo = descuentosDeCarrito(tramos, lineasTramo);
     const descuento = tramo.descuento;
     const tasaBcv = tasa?.tasa_bcv ?? null;
     const clienta = descuentoClientaPct !== null && descuentoClientaPct > 0 ? descuentoClientaPct : null;
@@ -324,8 +333,10 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     const bs = deMonto(sumar([aMonto(piezasBs), aMonto(extraBs ?? 0)]));
 
     const activos = tramos.filter((t) => t.activo).sort((a, b) => a.min_piezas - b.min_piezas);
-    // Lo que falta para el siguiente tramo se cuenta sin dijes.
-    const siguiente = activos.find((t) => t.min_piezas > tramo.piezas) ?? null;
+    // Lo que falta para el siguiente tramo: solo si en el carrito hay al menos
+    // una pieza cuyo tipo entra en descuentos por cantidad (#84).
+    const hayConDescuento = lineasTramo.some((l) => l.conDescuento);
+    const siguiente = hayConDescuento ? (activos.find((t) => t.min_piezas > tramo.piezas) ?? null) : null;
 
     return {
       piezas,
@@ -363,9 +374,13 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       dijesSinBase: descuento
         ? calculadas.filter((l) => l.armado === 'dije' && !l.en_tramo).reduce((n, l) => n + l.cantidad, 0)
         : 0,
+      /** Productos cuyo tipo no entra en el tramo (relojes, carteras, perfumes) dentro de una venta con tramo. */
+      sinTramo: descuento
+        ? lineasTramo.filter((l) => !l.conDescuento).reduce((n, l) => n + l.cantidad, 0)
+        : 0,
       lineas: calculadas,
     };
-  }, [lineas, tramos, extra, codigos, tasa?.tasa_bcv, tasa?.tasa_venta, descuentoClientaPct]);
+  }, [lineas, lineasTramo, tramos, extra, codigos, tasa?.tasa_bcv, tasa?.tasa_venta, descuentoClientaPct]);
 
   /*
     LA REBAJA EN PORCENTAJE (26/11/2026)
@@ -482,7 +497,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setExtra(SIN_EXTRA);
     setCodigos([]);
     return { ok: true as const, ventaId: data as number };
-  }, [lineas, tramos, totales, extra.nota, codigos]);
+  }, [lineas, lineasTramo, tramos, totales, extra.nota, codigos]);
 
   /**
    * Apartar: la clienta paga una parte (al menos el mínimo) y las piezas se
@@ -522,7 +537,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCodigos([]);
     const r = data as { id: number; token: string; falta_bcv: number; vence_apartado_en: string };
     return { ok: true as const, ...r };
-  }, [lineas, tramos, totales, codigos]);
+  }, [lineas, lineasTramo, tramos, totales, codigos]);
 
   /**
    * A crédito (esquema-credito.sql, #71): la clienta se lleva las piezas hoy
@@ -575,7 +590,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCodigos([]);
     const r = data as RespuestaCredito;
     return { ok: true as const, ...r, falta_bcv: Number(r.falta_bcv) };
-  }, [lineas, tramos, totales, extra.nota, codigos]);
+  }, [lineas, lineasTramo, tramos, totales, extra.nota, codigos]);
 
   /**
    * Las piezas como las pide la base. Solo se manda lo que ELLA negoció, y
@@ -584,9 +599,9 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
    * sería dejar que el navegador decidiera el precio.
    */
   function piezasParaLaBase() {
-    // Linea por linea: un dije sin base, en una venta con tramo, esta fuera
-    // del tramo y se puede regatear como en una venta chica.
-    const tramo = descuentosDeCarrito(tramos, lineas);
+    // Linea por linea: un dije sin base o un reloj/cartera/perfume (#84), en
+    // una venta con tramo, esta fuera del tramo y se puede regatear.
+    const tramo = descuentosDeCarrito(tramos, lineasTramo);
     // Con un codigo en la linea, el precio a mano se ignora (la base tambien).
     // Y con el descuento de la clienta, como con el tramo.
     const conClienta = descuentoClientaPct !== null && descuentoClientaPct > 0;

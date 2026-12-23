@@ -248,10 +248,28 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 .pub-contador .pub-icono { color: var(--crema); }
 .pub-contador .pub-icono:disabled { opacity: 0.45; }
 .pub-contador__n { min-width: 20px; text-align: center; font-weight: 500; }
-.pub-tarjeta__cuerpo { padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.pub-tarjeta__cuerpo { padding-top: 10px; display: flex; flex-direction: column; gap: 3px; }
+.pub-tarjeta__marca {
+  font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--oro-texto); font-weight: 500; line-height: 1.2;
+}
 .pub-tarjeta__nombre { font-family: var(--fuente-prosa); font-size: var(--pub-t-nombre); line-height: 1.2; color: var(--tinta); }
-.pub-tarjeta__medidas { font-size: var(--pub-t-chico); color: var(--salvia-texto); }
-.pub-tarjeta__precio { line-height: 1.3; }
+.pub-tarjeta__medidas { font-size: var(--pub-t-chico); color: var(--salvia-texto); line-height: 1.3; }
+.pub-tarjeta__acordes {
+  list-style: none; margin: 2px 0 3px; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 4px 6px;
+}
+.pub-tarjeta__acorde {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: var(--pub-pildora);
+  background: var(--crema); color: var(--tinta);
+  font-size: 12px; line-height: 1.3;
+}
+.pub-tarjeta__punto {
+  width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px rgba(20, 41, 44, 0.22);
+}
+.pub-tarjeta__precio { line-height: 1.3; margin-top: 1px; }
 .pub-tarjeta--rejilla .pub-tarjeta__precio .pub-precio { display: block; }
 .pub-tarjeta--rejilla .pub-tarjeta__sep { display: none; }
 .pub-tarjeta__desde { font-size: var(--pub-t-chico); color: var(--salvia-texto); }
@@ -289,6 +307,35 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 .pub-tipo__mosaico img, .pub-tipo__mosaico span { width: 100%; height: 100%; object-fit: cover; background: var(--panel-hondo); }
 .pub-tipo__nombre { font-size: var(--pub-t-ui); font-weight: 500; }
 .pub-tipo__cuantas { font-size: 13px; color: var(--salvia-texto); }
+
+/* --- Mundos del catálogo (Joyas, Relojes, Carteras, Perfumes) ------- */
+.pub-mundos { padding-top: clamp(28px, 4vw, 52px); }
+.pub-mundos__cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.pub-mundos__rejilla {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+@media (min-width: 900px) { .pub-mundos__rejilla { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; } }
+.pub-mundo {
+  display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0;
+  border: 1px solid var(--linea); border-radius: var(--radio-md); overflow: hidden;
+  background: var(--blanco); color: var(--verde-profundo); text-align: left; cursor: pointer;
+  transition: transform 180ms var(--pub-curva), border-color 180ms;
+}
+.pub-mundo:hover { border-color: var(--verde-profundo); transform: translateY(-2px); }
+.pub-mundo:focus-visible { outline: 2px solid var(--verde-profundo); outline-offset: 3px; }
+.pub-mundo__caja { display: block; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: var(--panel-hondo); }
+.pub-mundo__foto { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--pub-curva); }
+@media (hover: hover) { .pub-mundo:hover .pub-mundo__foto { transform: scale(1.04); } }
+.pub-mundo__cuerpo { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
+.pub-mundo__nombre { font-family: var(--fuente-display); font-weight: 400; font-size: calc(22px * var(--pub-escala)); line-height: 1.1; color: var(--verde-profundo); }
+.pub-mundo__cuenta { font-size: 13px; color: var(--salvia-texto); }
+.pub-mundos__subtipos {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 14px;
+}
+.pub-mundos__etiqueta { font-size: 13px; color: var(--salvia-texto); margin-right: 2px; }
+.pub-ficha--chica { min-height: 36px; padding: 0 14px; font-size: 13px; }
 
 /* --- La lista ------------------------------------------------------- */
 .pub-lista { padding-top: 8px; }
@@ -345,9 +392,39 @@ html.letra-grande .pub { --pub-escala: 1.15; }
 .pub-pieza__error { padding: 12px 16px; border-radius: 14px; background: var(--blanco); color: var(--error); font-size: var(--pub-t-chico); }
 .pub-pieza__quedan { font-size: var(--pub-t-chico); margin-top: -6px; }
 .pub-pieza__aviso { padding: 14px 16px; border-radius: 14px; background: var(--crema); color: var(--tinta); font-size: var(--pub-t-chico); }
-.pub-pieza__datos { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 4px 0 0; font-size: var(--pub-t-chico); }
+.pub-pieza__tira {
+  display: flex; gap: 8px; overflow-x: auto; padding: 10px var(--pub-gutter) 2px;
+  scrollbar-width: none;
+}
+.pub-pieza__tira::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .pub-pieza__tira { padding-left: 0; padding-right: 0; flex-wrap: wrap; } }
+.pub-pieza__mini {
+  flex: 0 0 58px; width: 58px; aspect-ratio: 4 / 5; padding: 0;
+  border: 2px solid transparent; border-radius: var(--pub-foto-radio);
+  background: var(--panel-hondo); overflow: hidden; cursor: pointer; opacity: 0.72;
+  transition: opacity 160ms, border-color 160ms;
+}
+.pub-pieza__mini:hover { opacity: 1; }
+.pub-pieza__mini--activa { border-color: var(--verde-profundo); opacity: 1; }
+.pub-pieza__mini img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pub-pieza__descripcion { font-size: calc(18px * var(--pub-escala)); }
+.pub-pieza__ficha-tecnica {
+  display: grid; gap: 10px; margin-top: 6px; padding: 16px 18px;
+  border-radius: 16px; background: var(--crema);
+}
+.pub-pieza__subtitulo {
+  font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--salvia-texto); font-weight: 500;
+}
+.pub-pieza__datos { display: grid; gap: 8px; margin: 0; font-size: var(--pub-t-chico); }
+.pub-pieza__fila-dato {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--linea);
+}
+.pub-pieza__fila-dato:last-child { padding-bottom: 0; border-bottom: 0; }
 .pub-pieza__datos dt { color: var(--salvia-texto); }
-.pub-pieza__datos dd { margin: 0; color: var(--tinta); }
+.pub-pieza__datos dd { margin: 0; color: var(--tinta); font-weight: 500; text-align: right; }
+.pub-pieza__nota-precio { font-size: 13px; }
 .pub-pieza__materiales { font-size: calc(18px * var(--pub-escala)); }
 .pub-pieza__compartir { align-self: flex-start; }
 .pub-pieza__compartir svg { width: 20px; height: 20px; }

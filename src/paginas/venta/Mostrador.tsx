@@ -14,6 +14,8 @@ import type { Familia } from '../../lib/familias';
 import { useUbicaciones } from '../../hooks/useCatalogos';
 import { useTasa } from '../../hooks/useTasa';
 import { useTextos } from '../../hooks/useTextos';
+import { useTiposProducto } from '../../hooks/useTiposProducto';
+import { esJoya, tipoDe } from '../../lib/tiposProducto';
 import { useCarrito } from '../../hooks/useCarrito';
 import type { LineaCobroConCodigo } from '../../hooks/useCarrito';
 import { VisorFoto, useDobleToque, useVisorFoto } from '../../componentes/VisorFoto';
@@ -91,6 +93,7 @@ export function Mostrador() {
   const { ubicaciones } = useUbicaciones();
   const { tasa } = useTasa();
   const textos = useTextos();
+  const tiposProducto = useTiposProducto();
   // El descuento fijo de la clienta elegida (null: sin descuento, o sin el #70).
   const [descuentoClienta, setDescuentoClienta] = useState<number | null>(null);
   // Mientras se lee, o si la lectura falló, no se cobra: el carrito diría un
@@ -368,12 +371,13 @@ export function Mostrador() {
   // Lo que ensena el visor, pieza por pieza, para pasar de una a otra.
   const fichas = useMemo<FotoAmpliada[]>(() => familias.map((f) => {
     const portada = conFoto(f.variantes);
+    const tipoFicha = tipoDe(f.cabeza.categoria, tiposProducto);
     return {
       clave: f.clave,
       nombre: f.cabeza.nombre,
       categoria: f.cabeza.categoria,
-      // Los materiales son de las joyas: en un perfume no (#79).
-      materiales: f.cabeza.categoria === 'perfume' ? null : (textos.materiales_corto ?? null),
+      // Los materiales de Textos son de las joyas; cada otro tipo dice los suyos (#83).
+      materiales: esJoya(f.cabeza.categoria, tiposProducto) ? (textos.materiales_corto ?? null) : tipoFicha.materiales,
       variantes: f.variantes.map((v) => ({
         id: v.modelo_id,
         etiqueta: v.variante,
@@ -388,7 +392,7 @@ export function Mostrador() {
         nota: v.variantes_nota,
       })),
     };
-  }), [familias, textos.materiales_corto, tasa?.tasa_venta]);
+  }), [familias, textos.materiales_corto, tasa?.tasa_venta, tiposProducto]);
 
   const cerrarHoja = useCallback(() => setFamiliaAbierta(null), []);
 
@@ -722,8 +726,8 @@ export function Mostrador() {
 
         {rebajasIgnoradas ? (
           <Aviso tono="alerta" titulo="Manda el descuento por cantidad">
-            Con {t.piezasTramo} piezas se cobra el {formatearDescuento(t.descuento)} en todas. Lo que rebajaste
-            a mano no se suma encima; vuelve si la venta baja de {t.primerTramo} piezas.
+            Con {t.piezasTramo} joyas se cobra el {formatearDescuento(t.descuento)} en {t.sinTramo > 0 ? 'ellas' : 'todas'}. Lo que rebajaste
+            a mano no se suma encima; vuelve si la venta baja de {t.primerTramo} joyas.
           </Aviso>
         ) : null}
 
@@ -733,6 +737,13 @@ export function Mostrador() {
           <Aviso titulo="Dijes sin su cadena o pulsera">
             {t.dijesSinBase === 1 ? 'Un dije va' : `${t.dijesSinBase} dijes van`} sin base de armar: el descuento
             por cantidad no les llega. Su precio se puede rebajar hasta su mínimo.
+          </Aviso>
+        ) : null}
+
+        {t.sinTramo > 0 ? (
+          <Aviso titulo="Descuento por cantidad solo en joyas">
+            {t.sinTramo === 1 ? 'Un producto de otro rubro va' : `${t.sinTramo} productos de otros rubros van`} a su
+            etiqueta: el tramo aplica solo a las joyas. Si admite rebaja, puedes ajustarlo a mano.
           </Aviso>
         ) : null}
 
@@ -1443,9 +1454,8 @@ export function Mostrador() {
         </div>
       </div>
 
-      {/* Los materiales van UNA vez y arriba, no en cada tarjeta: son de la
-          casa entera, no de una pieza. */}
-      {textos.materiales_corto ? (
+      {/* Los materiales de Textos son de las joyas: si se filtra otro rubro no salen arriba. */}
+      {textos.materiales_corto && (!tipo || esJoya(tipo, tiposProducto)) ? (
         <p className="sello-materiales">{textos.materiales_corto}</p>
       ) : null}
 

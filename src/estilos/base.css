@@ -4033,3 +4033,12 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
   display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); flex-wrap: wrap;
   padding: var(--e-3); background: var(--superficie); border-radius: var(--radio);
 }
+
+/* --- Editor visual vivo de ficha (#83) -------------------------------- */
+.editor-vivo { display: grid; gap: var(--e-5); align-items: start; }
+@media (min-width: 820px) {
+  .editor-vivo { grid-template-columns: minmax(0, 1fr) 260px; }
+  .editor-vivo__previa { position: sticky; top: var(--e-5); }
+}
+.editor-vivo__previa { min-height: 0; background: transparent; }
+.editor-vivo__tarjeta { padding: var(--e-4); border-radius: var(--radio-md); background: var(--papel); border: 1px solid var(--linea); }

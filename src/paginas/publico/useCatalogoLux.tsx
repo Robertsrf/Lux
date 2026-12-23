@@ -18,6 +18,12 @@ import type { TipoVitrina } from './caras/Estante';
 import { useLanding } from '../../hooks/useLanding';
 import { useOfertas } from '../../hooks/useOfertas';
 import { useMiradas } from '../../hooks/useMiradas';
+import { useAcordesDePerfumes, useTiposProducto, useValoresDeFichas } from '../../hooks/useTiposProducto';
+import {
+  categoriaConDescuento, contarProductos, destacadoDe, esJoya, fichaCoincide, mundosDe,
+  resumenCortoDe, tipoDe, variado,
+} from '../../lib/tiposProducto';
+import type { Mundo } from '../../lib/tiposProducto';
 import { TUS_DATOS_VACIOS, datosParaReservar } from '../../componentes/TusDatos';
 import type { EstadoTusDatos } from '../../componentes/TusDatos';
 import { useTextos } from '../../hooks/useTextos';
@@ -79,6 +85,9 @@ export function useCatalogoLux() {
   // La landing y las ofertas: si el SQL #65 no está o fallan, el inicio es el de siempre.
   const landing = useLanding();
   const ofertas = useOfertas();
+  const tiposProducto = useTiposProducto();
+  const valoresFichas = useValoresDeFichas();
+  const acordesPerfumes = useAcordesDePerfumes();
   // Las dos que más miró: el umbral viene de la base; sin él (o con las ofertas
   // apagadas) no se ofrece nada, aunque lo mirado se siga contando.
   const datosOfertas = ofertas.ofertas;
@@ -124,25 +133,28 @@ export function useCatalogoLux() {
   // El tipo va en la ruta: el botón de atrás del teléfono vuelve del tipo al
   // inicio, que es lo que la clienta espera.
   const categoria = parametros.get('tipo');
+  const mundo = !categoria ? parametros.get('mundo') : null;
   const setCategoria = (c: string | null) => setParametros(conPara(c ? { tipo: c } : {}));
-  // "Todas las joyas", juntas y sin separar por tipo (pedido del dueño del
-  // 27/10/2026: "no hay una sección para ver todo"). También en la ruta.
-  const verTodas = !categoria && parametros.get('ver') === 'todas';
+  const irAMundo = (clave: string) => {
+    // Un mundo con su propia categoría (reloj, cartera, perfume) abre directo esa categoría;
+    // "joya" agrupa todas las categorías de joyería intercaladas.
+    if (clave === 'joya') setParametros(conPara({ mundo: 'joya' }));
+    else setParametros(conPara({ tipo: clave }));
+  };
+  // "Todo el catálogo", junto y en orden variado.
+  const verTodas = !categoria && !mundo && parametros.get('ver') === 'todas';
   const irATodas = () => setParametros(conPara({ ver: 'todas' }));
   // Cambiar de "Dama" a "Caballero" no es un paso atrás: reemplaza.
   const elegirPara = (x: Para | null) => {
-    const p: Record<string, string> = categoria ? { tipo: categoria } : verTodas ? { ver: 'todas' } : {};
+    const p: Record<string, string> = categoria ? { tipo: categoria } : mundo ? { mundo } : verTodas ? { ver: 'todas' } : {};
     setParametros(x ? { ...p, para: x } : p, { replace: true });
   };
-  const enLista = Boolean(categoria || verTodas || texto.trim() || orden !== 'nombre');
+  const enLista = Boolean(categoria || mundo || verTodas || texto.trim() || orden !== 'nombre');
   // La primera pieza que agrega: se le dice dónde quedó y cómo sigue.
   const [recienAgregada, setRecienAgregada] = useState(false);
   const yaSeDijo = useRef(false);
-  // De qué consulta son las filas que hay. Mientras no sean de la de ahora
-  // (se escribió una letra y la base no ha respondido), no se dibujan: la
-  // primera letra pintaba la lista con las mil filas del inicio, letra por
-  // letra, en un teléfono de gama baja.
-  const consultaActual = `${categoria ?? (verTodas ? '*' : '')}|${texto.trim()}|${orden}|${para ?? ''}`;
+  // De qué consulta son las filas que hay.
+  const consultaActual = `${categoria ?? (mundo ? `m:${mundo}` : verTodas ? '*' : '')}|${texto.trim()}|${orden}|${para ?? ''}`;
   const [cargadoPara, setCargadoPara] = useState<string | null>(null);
   const turno = useRef(0);
   // Los datos de la clienta viven aqui y no en el formulario: si vuelve a
@@ -167,22 +179,47 @@ export function useCatalogoLux() {
   const [totalProximos, setTotalProximos] = useState(0);
   const [todosProximos, setTodosProximos] = useState(false);
 
+  // Las familias cuyas características (marca, funciones...) o acordes coinciden con lo buscado.
+  const familiasPorFicha = useMemo(() => {
+    const q = texto.trim();
+    if (!q) return [];
+    const ids = new Set<number>();
+    for (const [fam, val] of valoresFichas) {
+      if (fichaCoincide(q, val)) ids.add(fam);
+    }
+    for (const [fam, ac] of acordesPerfumes) {
+      if (fichaCoincide(q, undefined, ac)) ids.add(fam);
+    }
+    return [...ids].slice(0, 80);
+  }, [texto, valoresFichas, acordesPerfumes]);
+
+  const clavesNoJoya = useMemo(
+    () => tiposProducto.filter((t) => t.clave !== 'joya').map((t) => t.clave),
+    [tiposProducto],
+  );
+
   const consulta = useCallback((desde: number) => {
     let q = supabase.from('v_disponible_publico').select(COLUMNAS, { count: 'exact' });
     if (categoria) q = q.eq('categoria', categoria);
+    else if (mundo === 'joya' && clavesNoJoya.length > 0) {
+      for (const cl of clavesNoJoya) q = q.neq('categoria', cl);
+    }
     if (para) q = q.in('para', paraQueVe(para));
     if (texto.trim()) {
       const t = texto.trim().replace(/[%,()"\\:]/g, ' ');
-      q = q.or(`nombre.ilike.%${t}%,categoria.ilike.%${t}%,variante.ilike.%${t}%`);
+      const extraFam = familiasPorFicha.length > 0 ? `,familia.in.(${familiasPorFicha.join(',')})` : '';
+      q = q.or(`nombre.ilike.%${t}%,categoria.ilike.%${t}%,variante.ilike.%${t}%${extraFam}`);
     }
-    // Familia e id al final: las variantes de un producto quedan juntas y
-    // el orden no cambia entre una tanda y la siguiente.
+    // Con orden por defecto ('nombre') en "ver todas" o "mundo=joya", traemos
+    // el catálogo entero (hasta TOPE_INICIO) para intercalarlo con `variado`
+    // y que la primera pantalla no abra con ocho alianzas iguales.
+    const intercalar = orden === 'nombre' && !categoria && !texto.trim();
     q = orden === 'nombre'
       ? q.order('categoria', { ascending: true }).order('nombre', { ascending: true })
       : q.order('precio_usd', { ascending: orden === 'menor' }).order('nombre', { ascending: true });
-    const hasta = enLista ? desde + POR_TANDA - 1 : TOPE_INICIO - 1;
+    const hasta = (enLista && !intercalar) ? desde + POR_TANDA - 1 : TOPE_INICIO - 1;
     return q.order('familia', { ascending: true }).order('id', { ascending: true }).range(desde, hasta);
-  }, [texto, categoria, orden, enLista, para]);
+  }, [texto, categoria, mundo, clavesNoJoya, familiasPorFicha, orden, enLista, para]);
 
   const recordar = useCallback((filas: ModeloPublico[]) => {
     setConocidos((prev) => {
@@ -247,11 +284,11 @@ export function useCatalogoLux() {
   // Al cambiar de tipo o de paso, arriba. Antes "Tu pedido" abría con el
   // desplazamiento del catálogo: lo primero que se veía era el botón de
   // apartar apagado y la cédula fuera de la pantalla.
-  useEffect(() => { window.scrollTo(0, 0); }, [categoria, verTodas, paso]);
+  useEffect(() => { window.scrollTo(0, 0); }, [categoria, mundo, verTodas, paso]);
   // "Ver todas" desaparece al tocarlo: el foco pasa al título del tipo, y no
   // se pierde al principio de la página.
   const tituloLista = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (categoria || verTodas) tituloLista.current?.focus({ preventScroll: true }); }, [categoria, verTodas]);
+  useEffect(() => { if (categoria || mundo || verTodas) tituloLista.current?.focus({ preventScroll: true }); }, [categoria, mundo, verTodas]);
 
   // El aviso de la primera pieza se va solo; no tapa nada mientras está.
   useEffect(() => {
@@ -321,9 +358,18 @@ export function useCatalogoLux() {
       piezas += n;
       items.push({ modelo_id: id, cantidad: n });
     }
-    // El tramo, línea por línea, como `tramo_de_carrito`: un dije sin su
-    // cadena o pulsera no cuenta ni recibe el descuento.
-    const tramo = descuentosDeCarrito(tramos, items.map((i) => ({ ...i, armado: conocidos.get(i.modelo_id)?.armado ?? null })));
+    // El tramo, línea por línea, como `tramo_de_carrito` (#84): relojes,
+    // carteras y perfumes ni suman al tramo ni reciben el descuento.
+    const lineasConCat = items.map((i) => {
+      const mod = conocidos.get(i.modelo_id);
+      return {
+        ...i,
+        armado: mod?.armado ?? null,
+        categoria: mod?.categoria ?? null,
+        conDescuento: categoriaConDescuento(mod?.categoria, tiposProducto),
+      };
+    });
+    const tramo = descuentosDeCarrito(tramos, lineasConCat);
     const partes = [];
     const conDescuento = [];
     for (const i of items) {
@@ -336,12 +382,13 @@ export function useCatalogoLux() {
     }
     const subtotal = deMonto(sumar(partes));
     const descuento = tramo.descuento;
-    // El tramo que viene: "3 mas y baja 5 %", contado sin dijes. Desde una
-    // pieza se puede pedir, y esto es lo que invita a llevar mas.
-    const siguiente = faltanParaTramo(
+    // El tramo que viene solo se sugiere si en el carrito va al menos una joya.
+    const hayJoyaEnPedido = lineasConCat.some((l) => l.conDescuento);
+    const siguiente = hayJoyaEnPedido ? faltanParaTramo(
       tramo.piezas,
       tramos.filter((t) => t.activo).map((t) => ({ piezas_min: t.min_piezas, descuento_pct: t.descuento_pct })),
-    );
+    ) : null;
+    const textoCantidad = contarProductos(lineasConCat.map((l) => ({ categoria: l.categoria, cantidad: l.cantidad })), tiposProducto);
     const deLaBase = cotizacion !== null && cotizacion.clave === claveDe(items) + '#' + claveCodigos ? cotizacion : null;
     // Cuántas unidades de cada pieza cubre un código, según la base.
     const ofertaDe = new Map<number, number>();
@@ -350,6 +397,8 @@ export function useCatalogoLux() {
     }
     return {
       piezas,
+      textoCantidad,
+      hayJoyaEnPedido,
       subtotal: deLaBase ? Number(deLaBase.subtotal_usd) : subtotal,
       descuento: deLaBase ? (Number(deLaBase.descuento_pct) || null) : descuento,
       totalUsd: deLaBase ? Number(deLaBase.total_usd) : deMonto(sumar(conDescuento)),
@@ -377,17 +426,30 @@ export function useCatalogoLux() {
     const ma = conocidos.get(a);
     const mb = conocidos.get(b);
     const sirve = ma && mb && ma.disponible > 0 && mb.disponible > 0 && ma.precio_usd !== null && mb.precio_usd !== null
+      && categoriaConDescuento(ma.categoria, tiposProducto) && categoriaConDescuento(mb.categoria, tiposProducto)
       && !(seleccion.has(a) && seleccion.has(b));
     if (!sirve) descartarPareja();
-  }, [parejaMirada, descartarPareja, conocidos, seleccion]);
+  }, [parejaMirada, descartarPareja, conocidos, seleccion, tiposProducto]);
 
-  // Un producto con variantes es UNA tarjeta, no dos: la cadena de 45 cm y
-  // la de 60 cm son la misma pieza con dos opciones.
-  const familias = useMemo(() => agruparPorFamilia(modelos), [modelos]);
-
-  // Los estantes del inicio y sus cuadros con foto: cada tipo con la foto
-  // de la primera de sus piezas que tenga una.
-  const estantes = useMemo(() => porCategoria(familias), [familias]);
+  // Un producto con variantes es UNA tarjeta, no dos.
+  const familiasCrudas = useMemo(() => agruparPorFamilia(modelos), [modelos]);
+  const estantesCrudos = useMemo(() => porCategoria(familiasCrudas), [familiasCrudas]);
+  // En "Todo el catálogo" o "Joyas" sin filtro de búsqueda ni orden de precio,
+  // intercalamos uno de cada categoría para mostrar variedad real desde la primera fila.
+  const familias = useMemo(
+    () => (orden === 'nombre' && !categoria && !texto.trim() ? variado(estantesCrudos) : familiasCrudas),
+    [orden, categoria, texto, estantesCrudos, familiasCrudas],
+  );
+  // Estantes ordenados por mundo (Joyas, Relojes, Carteras, Perfumes) para que los
+  // mundos nuevos tengan protagonismo limpio en la vitrina.
+  const mundos = useMemo<Mundo<ModeloPublico>[]>(
+    () => mundosDe(estantesCrudos, tiposProducto),
+    [estantesCrudos, tiposProducto],
+  );
+  const estantes = useMemo(
+    () => mundos.flatMap((m) => m.categorias),
+    [mundos],
+  );
   const tipos = useMemo<TipoVitrina[]>(() => estantes.map((e) => {
     const conImagen = e.familias.map((f) => conFoto(f.variantes)).find((p) => p && (p.foto_path || p.foto_thumb_path));
     return {
@@ -417,8 +479,8 @@ export function useCatalogoLux() {
       .join(' · ');
     return [
       {
-        titulo: 'Elige tus piezas',
-        texto: <>Toca <strong>Agregar</strong> en las que te gusten (o <strong>Elegir</strong>, si tiene medidas): se puede pedir desde una pieza.{porCantidadTexto ? ` Y mientras más llevas, más baja: ${porCantidadTexto}.` : ''}</>,
+        titulo: 'Elige tus productos',
+        texto: <>Toca <strong>Agregar</strong> en los que te gusten (o <strong>Elegir</strong>, si tiene opciones): puedes pedir desde uno.{porCantidadTexto ? ` En joyería, mientras más llevas, más baja: ${porCantidadTexto}.` : ''}</>,
       },
       {
         titulo: 'Apártalas con tu cédula',
@@ -588,9 +650,10 @@ export function useCatalogoLux() {
    */
   function complementoDe(id: number, pedido: Map<number, number>): ModeloPublico | null {
     const ancla = conocidos.get(id);
-    if (!ancla || ancla.armado === 'dije') return null;
+    if (!ancla || ancla.armado === 'dije' || !categoriaConDescuento(ancla.categoria, tiposProducto)) return null;
     const enPedido = new Set([...pedido.keys()].map((k) => conocidos.get(k)?.familia));
     const candidatas = [...conocidos.values()].filter((m) => m.familia !== ancla.familia
+      && categoriaConDescuento(m.categoria, tiposProducto)
       && !enPedido.has(m.familia) && m.disponible > 0 && m.precio_usd !== null && m.armado !== 'dije');
     const conjunto = armarConjunto(agruparPorFamilia([ancla, ...candidatas]), 0, 2);
     if (!conjunto.some((p) => p.familia === ancla.familia)) return null;
@@ -629,7 +692,21 @@ export function useCatalogoLux() {
     setArmandoBase(null);
   }
 
-  const esBase = (id: number) => conocidos.get(id)?.armado === 'base';
+  const esBase = (id: number) => {
+    const m = conocidos.get(id);
+    return Boolean(m && esJoya(m.categoria, tiposProducto) && m.armado === 'base');
+  };
+
+  /** Datos extra para enriquecer la tarjeta de una familia (marca, resumen, acordes). */
+  const datosTarjeta = useCallback((f: Familia<ModeloPublico | ModeloProximo>) => {
+    const tp = tipoDe(f.cabeza.categoria, tiposProducto);
+    const val = valoresFichas.get(f.clave);
+    return {
+      marca: destacadoDe(tp, val),
+      resumen: resumenCortoDe(tp, val),
+      acordes: tp.clave === 'perfume' ? (acordesPerfumes.get(f.clave) ?? null) : null,
+    };
+  }, [tiposProducto, valoresFichas, acordesPerfumes]);
 
 
   /** Del tipo o la búsqueda, de vuelta a la vitrina entera. */
@@ -727,7 +804,9 @@ export function useCatalogoLux() {
     conPara,
     setPaso,
     categoria,
+    mundo,
     setCategoria,
+    irAMundo,
     verTodas,
     irATodas,
     elegirPara,
@@ -776,6 +855,9 @@ export function useCatalogoLux() {
     descartarPareja,
     familias,
     estantes,
+    mundos,
+    tiposProducto,
+    datosTarjeta,
     tipos,
     familiasProximas,
     whatsappTienda,

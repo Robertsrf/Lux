@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Cargando, Vacio } from '../../componentes/Piezas';
 import { PagoMovil } from '../../componentes/PagoMovil';
 import { PagosHechos, ReportarPago } from '../../componentes/ReportarPago';
+import { montoDePago } from '../../componentes/ListaAbonos';
 import { bsDeBcv, formatearBcv, formatearBs, formatearFechaHora, precioEnBs, restarCifras, tiempoRestante } from '../../lib/dinero';
 import { urlPublicaFoto } from '../../lib/fotos';
 import { nombreConVariante } from '../../lib/familias';
@@ -45,6 +46,15 @@ export function ApartadoPublico() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [ahora, setAhora] = useState(Date.now());
   const [temaDemo, setTemaDemo] = useState<unknown>(null);
+  const [recienPagado, setRecienPagado] = useState(false);
+  const gracias = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!recienPagado) return;
+    window.scrollTo(0, 0);
+    gracias.current?.focus({ preventScroll: true });
+    setRecienPagado(false);
+  }, [recienPagado]);
 
   // Su tema sale de su perfil (#73). Sin él (o si falla), su paleta.
   const [temaGuardado, setTemaGuardado] = useState<unknown>(null);
@@ -118,12 +128,15 @@ export function ApartadoPublico() {
   const fase = apartado.fase ?? (apartado.estado === 'abierto' ? 'esperando_pago' : null);
   const quien = apartado.revendedor;
   const conPagoMovil = Boolean(apartado.pago_movil_cedula || apartado.pago_movil_telefono || apartado.pago_movil_banco);
-  // Recibe pagos mientras está vigente, y después de vendido si le dio crédito.
-  const recibePagos = falta > 0 && fase !== null && !['vencido', 'cancelado'].includes(fase);
+  const pagos = apartado.abonos ?? [];
+  const terminado = fase === 'vencido' || fase === 'cancelado';
+  const porRevisar = terminado || falta <= 0.005 ? null : pagos.filter((p) => p.estado === 'por_revisar').at(-1) ?? null;
+  // Si ya no falta nada (tolerancia de medio centavo), el formulario no vuelve a salir.
+  const recibePagos = falta > 0.005 && fase !== null && !['vencido', 'cancelado'].includes(fase);
   const daCredito = Boolean(apartado.dias_credito);
   const faltaMinimo = !apartado.confirmado_en && minimo !== null ? Math.max(0, restarCifras(minimo, pagado)) : null;
   const mensaje = `Hola ${quien}, es sobre mi pedido: ${enlaceApartado(token ?? '', apartado.usuario)}`;
-  const mensajePago = `Hola ${quien}, ya te pagué mi pedido. Lo reporté aquí: ${enlaceApartado(token ?? '', apartado.usuario)}`;
+  const mensajePago = `Hola ${quien}, ya te pagué mi pedido${porRevisar ? ` (${montoDePago(porRevisar)})` : ''}. Lo reporté aquí: ${enlaceApartado(token ?? '', apartado.usuario)}`;
 
   return (
     <div className={`rvc rvc--${tema.plantilla} rvc-apartado`} style={estilo}>
@@ -148,6 +161,28 @@ export function ApartadoPublico() {
         </div>
 
         {aviso ? <Aviso tono="exito">{aviso}</Aviso> : null}
+
+        {porRevisar ? (
+          <section className="panel" aria-labelledby="rv-pago-recibido" style={{ marginBottom: 'var(--e-4)' }}>
+            <h2 id="rv-pago-recibido" className="seccion-titulo" ref={gracias} tabIndex={-1} style={{ marginTop: 0 }}>
+              ¡Gracias! Recibimos tu aviso de pago
+            </h2>
+            <p className="prosa">
+              {montoDePago(porRevisar)}. Tu pedido está guardado mientras {quien} lo comprueba en su banco: no tienes que reportarlo otra vez.
+            </p>
+            {apartado.telefono ? (
+              <div className="acciones" style={{ marginTop: 'var(--e-3)' }}>
+                <a
+                  className="boton boton--confirmar"
+                  href={enlaceWhatsApp(apartado.telefono, mensajePago)}
+                  target="_blank" rel="noopener noreferrer"
+                >
+                  Avisarle a {quien} por WhatsApp
+                </a>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         {fase === 'esperando_pago' ? (
           <Aviso tono="alerta" titulo={`Apartado por ${tiempoRestante(apartado.expira_en, ahora) ?? 'unos minutos'}`}>
@@ -219,8 +254,8 @@ export function ApartadoPublico() {
         <PagosHechos pagos={apartado.abonos ?? []} quienRevisa={quien} />
 
         {recibePagos && tasa ? (
-          <>
-            <h2 className="seccion-titulo">{pagado > 0 ? 'Pagarle lo que falta' : `Pagarle a ${quien}`}</h2>
+          <details className="rvc-pagar" key={porRevisar ? 'plegado' : 'abierto'} open={!porRevisar}>
+            <summary><h2 className="seccion-titulo" style={{ display: 'inline' }}>{pagado > 0 ? 'Pagarle lo que falta' : `Pagarle a ${quien}`}</h2></summary>
             {!apartado.confirmado_en && minimo !== null && pagado <= 0 ? (
               <p className="prosa">
                 {daCredito
@@ -250,16 +285,15 @@ export function ApartadoPublico() {
                   p_fecha: p.fecha, p_cedula: p.cedula, p_telefono: p.telefono,
                 });
                 if (err) throw new Error(mensajeDeError(err));
-                setAviso(`Listo. ${quien} comprueba tu pago en su banco; tus piezas siguen apartadas mientras tanto.`);
+                setAviso(null);
                 await cargar();
-                // El aviso sale arriba y el botón está al final: se lleva a la clienta a verlo.
-                window.scrollTo(0, 0);
+                setRecienPagado(true);
               }}
             />
-          </>
+          </details>
         ) : null}
 
-        {apartado.telefono ? (
+        {apartado.telefono && !porRevisar ? (
           <div className="acciones">
             <a
               className="boton boton--secundario"

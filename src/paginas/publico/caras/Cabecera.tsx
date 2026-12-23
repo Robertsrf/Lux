@@ -34,7 +34,7 @@ export function Cabecera({ c, conBuscador }: { c: CatalogoLux; conBuscador: bool
             <span className="pub-cabecera__by" aria-hidden="true">by Emory</span>
           </Link>
           {conBuscador ? (
-            <button type="button" className="pub-icono" aria-label="Buscar una joya" onClick={() => document.getElementById('buscar-publico')?.focus()}>
+            <button type="button" className="pub-icono" aria-label="Buscar en el catálogo" onClick={() => document.getElementById('buscar-publico')?.focus()}>
               <IcoLupa />
             </button>
           ) : null}
@@ -45,7 +45,7 @@ export function Cabecera({ c, conBuscador }: { c: CatalogoLux; conBuscador: bool
           ) : null}
           <BotonLetra />
           {piezas > 0 && c.paso !== 'pedido' ? (
-            <button type="button" className="pub-icono" aria-label={`Ver mi pedido: ${piezas} joya${piezas === 1 ? '' : 's'}`} onClick={() => c.setPaso('pedido')}>
+            <button type="button" className="pub-icono" aria-label={`Ver mi pedido: ${c.resumen.textoCantidad}`} onClick={() => c.setPaso('pedido')}>
               <IcoBolsa />
               <span className="pub-bolsa__n" key={piezas} aria-hidden="true">{piezas}</span>
             </button>
@@ -55,12 +55,12 @@ export function Cabecera({ c, conBuscador }: { c: CatalogoLux; conBuscador: bool
       {conBuscador ? (
         <div className="pub-contenedor pub-busca">
           <div className="pub-busca__campo">
-            <label htmlFor="buscar-publico" className="visualmente-oculto">Buscar una joya</label>
+            <label htmlFor="buscar-publico" className="visualmente-oculto">Buscar en el catálogo</label>
             <IcoLupa />
             <input
               id="buscar-publico" type="search" value={c.texto} autoComplete="off"
               onChange={(e) => c.setTexto(e.target.value)}
-              placeholder="Busca: cadena, anillo, corazón…"
+              placeholder="Busca: Poedagar, reloj, cartera, perfume, cadena…"
             />
           </div>
           <ElegirPara para={c.para} alElegir={c.elegirPara} />

@@ -588,16 +588,19 @@ export interface LineaTramo {
   modelo_id: number;
   cantidad: number;
   armado?: Armado;
+  /** Si el tipo de este producto entra en el descuento por cantidad (#84). Por defecto true (joyas). */
+  conDescuento?: boolean;
 }
 
 /**
  * El tramo de un carrito, línea por línea. Es la cuenta de
  * `tramo_de_carrito` en la base, paso por paso:
  *
- *   1. las piezas del tramo son todo menos los dijes;
+ *   1. las piezas del tramo son las que tienen `conDescuento` (joyas) menos los dijes;
  *   2. el descuento es el del tramo de esas piezas;
- *   3. cada pieza que no es dije lleva ese descuento;
- *   4. los dijes, por modelo de menor a mayor id: lo llevan si sus unidades
+ *   3. un producto sin descuento por cantidad (reloj, cartera, perfume) ni suma ni baja;
+ *   4. cada joya que no es dije lleva ese descuento;
+ *   5. los dijes, por modelo de menor a mayor id: lo llevan si sus unidades
  *      caben enteras en las bases que quedan (y las gastan); si no, nada.
  *
  * Un dije solo no cuenta para el tramo ni lo recibe; puesto en una base es
@@ -609,24 +612,27 @@ export function descuentosDeCarrito(
   lineas: LineaTramo[],
 ): { piezas: number; descuento: number | null; porModelo: Map<number, number | null> } {
   // Por modelo: la misma pieza en dos ubicaciones es una sola línea aquí.
-  const porId = new Map<number, { cantidad: number; armado: Armado }>();
+  const porId = new Map<number, { cantidad: number; armado: Armado; baja: boolean }>();
   for (const l of lineas) {
     const previa = porId.get(l.modelo_id);
-    porId.set(l.modelo_id, { cantidad: (previa?.cantidad ?? 0) + Math.max(l.cantidad, 0), armado: l.armado ?? null });
+    const baja = l.conDescuento ?? previa?.baja ?? true;
+    porId.set(l.modelo_id, { cantidad: (previa?.cantidad ?? 0) + Math.max(l.cantidad, 0), armado: l.armado ?? null, baja });
   }
   const ordenadas = [...porId.entries()].sort((a, b) => a[0] - b[0]);
 
   let piezas = 0;
   let bases = 0;
   for (const [, l] of ordenadas) {
-    if (l.armado !== 'dije') piezas += l.cantidad;
-    if (l.armado === 'base') bases += l.cantidad;
+    if (l.baja && l.armado !== 'dije') piezas += l.cantidad;
+    if (l.baja && l.armado === 'base') bases += l.cantidad;
   }
   const descuento = descuentoPara(tramos, piezas);
 
   const porModelo = new Map<number, number | null>();
   for (const [id, l] of ordenadas) {
-    if (l.armado !== 'dije') {
+    if (!l.baja) {
+      porModelo.set(id, null);
+    } else if (l.armado !== 'dije') {
       porModelo.set(id, descuento);
     } else if (descuento && l.cantidad <= bases) {
       porModelo.set(id, descuento);

@@ -83,6 +83,7 @@ export function Catalogo() {
     para,
     setPaso,
     setCategoria,
+    irAMundo,
     irATodas,
     elegirPara,
     enLista,
@@ -100,6 +101,8 @@ export function Catalogo() {
     resumen,
     familias,
     estantes,
+    mundos,
+    datosTarjeta,
     tipos,
     familiasProximas,
     whatsappTienda,
@@ -256,13 +259,26 @@ export function Catalogo() {
   const catalogoProps: PropsCatalogo = {
     cargando,
     tipos: piezasListas ? tipos : [],
+    mundos: piezasListas ? mundos : [],
     estantes: piezasListas ? estantes : [],
     cuantasJoyas,
     traidas: modelos.length,
     totalEnBase: total,
-    tarjeta: (f, ancho = 'estante') => <Tarjeta key={f.clave} familia={f} ancho={ancho} alVer={() => verFoto(f)} pedido={pedidoTarjeta(f)} {...(cintaDe(f) ? { oferta: cintaDe(f)! } : {})} />,
+    tarjeta: (f, ancho = 'estante') => (
+      <Tarjeta
+        key={f.clave}
+        familia={f}
+        ancho={ancho}
+        alVer={() => verFoto(f)}
+        pedido={pedidoTarjeta(f)}
+        {...datosTarjeta(f)}
+        {...(cintaDe(f) ? { oferta: cintaDe(f)! } : {})}
+      />
+    ),
+    datosTarjeta,
     irATodas,
     irATipo: setCategoria,
+    irAMundo,
     pasos,
     pieComoPedir: whatsappTienda ? 'Al apartar te sale un botón para avisarnos por WhatsApp.' : null,
     proximas: familiasProximas,
@@ -305,12 +321,9 @@ export function Catalogo() {
             whatsapp={whatsappTienda}
             portadaDeHoy={portadaDeHoy}
             buscador={cuantasJoyas > 0 ? (
-              // "Todas las joyas", juntas y sin separar por tipo, a la vista
-              // justo después de la portada (dueño, 25/11/2026: "super
-              // visible, al alcance; no de primero pero más o menos").
               <div className="pub-bloque pub-ver-todas-arriba">
                 <button type="button" className="pub-boton pub-boton--ancho" onClick={irATodas}>
-                  Ver todas las joyas juntas · {formatearEntero(cuantasJoyas)}
+                  Ver todo el catálogo · {formatearEntero(cuantasJoyas)}
                 </button>
               </div>
             ) : null}

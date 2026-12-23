@@ -1313,6 +1313,40 @@ async function main() {
     dice(!!fa.error && /no existe/i.test(fa.error.message), 'admin_guardar_ficha_perfume(): el dueno si (producto -1)', fa.error ? fa.error.message : 'RESPONDIO');
   });
 
+  seccion('TIPOS DE PRODUCTO (#83 Y #84)', async (dice) => {
+    const tp = await P.from('v_tipos_producto').select('*').order('orden');
+    const claves = (tp.data ?? []).map((t) => t.clave);
+    dice(!tp.error && claves.includes('joya'), 'v_tipos_producto: sin sesion, legible',
+      tp.error ? 'ERROR ' + tp.error.code : claves.join(', '));
+    const fp = await P.from('v_producto_ficha').select('*').limit(1);
+    const deCosto = Object.keys(fp.data?.[0] ?? {}).filter((k) => /costo|margen|piso/.test(k));
+    dice(!fp.error && deCosto.length === 0, 'v_producto_ficha: sin sesion, sin costos',
+      fp.error ? 'ERROR ' + fp.error.code : deCosto.length ? 'TRAE ' + deCosto.join(', ') : 'responde');
+    for (const t of ['tipos_producto', 'producto_fichas']) {
+      const r = await V.from(t).select('*').limit(1);
+      dice(r.error?.code === '42501', `${t}: ella no la lee en crudo`, r.error ? 'rechazada ' + r.error.code : 'LA DEJO LEER');
+    }
+    const LLAMADAS = [
+      ['admin_guardar_tipo', { p_clave: 'prueba', p_singular: 'Prueba', p_plural: 'Pruebas', p_orden: 99, p_con_descuento: false, p_materiales: null, p_campos: [] }],
+      ['admin_borrar_tipo', { p_clave: 'prueba' }],
+      ['admin_guardar_ficha_producto', { p_familia: -1, p_descripcion: null, p_valores: {}, p_fotos: [] }],
+    ];
+    for (const [fn, args] of LLAMADAS) {
+      const v = await V.rpc(fn, args);
+      dice(!!v.error && /administrador/i.test(v.error.message), `${fn}(): ella no`, v.error ? 'rechazada' : 'RESPONDIO');
+      const p = await P.rpc(fn, args);
+      dice(p.error?.code === '42501', `${fn}() sin sesion, rechazada`, p.error ? 'rechazada ' + p.error.code : 'RESPONDIO');
+    }
+    // #84: un producto de un tipo sin descuento (p.ej. perfume) no recibe descuento por cantidad.
+    const noJoya = await P.from('v_disponible_publico').select('id, categoria').eq('categoria', 'perfume').limit(1).maybeSingle();
+    if (noJoya.data) {
+      const cot = await P.rpc('cotizar_pedido', { p_items: [{ modelo_id: noJoya.data.id, cantidad: 6 }] });
+      const desc = Number(cot.data?.descuento_pct ?? -1);
+      dice(!cot.error && desc === 0, '#84 cotizar_pedido: 6 perfumes -> 0 %',
+        cot.error ? 'ERROR ' + cot.error.code : `descuento_pct=${desc}`);
+    }
+  });
+
   // Todas las secciones a la vez: son independientes y casi todo es leer.
   // Cada una escribe en su búfer y el informe sale en el orden de siempre.
   // Una sección que se cae cuenta como fallo y no tumba a las demás.

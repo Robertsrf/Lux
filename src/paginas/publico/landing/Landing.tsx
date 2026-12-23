@@ -117,12 +117,14 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
     return {
       irATodas: catalogo.irATodas,
       irATipo: catalogo.irATipo,
+      irAMundo: catalogo.irAMundo,
+      mundos: catalogo.mundos.map((m) => ({ clave: m.tipo.clave, plural: m.tipo.plural, cuantas: m.familias.length })),
       whatsapp,
       seccionesVisibles: visibles,
       idOfertas: primeraOferta ? idSeccion(primeraOferta.tipo) : null,
       hayProximas: visibles.has('proximamente') && catalogo.proximas.length > 0,
     };
-  }, [secciones, datosOfertas, hayPiezas, hayAcciones, catalogo.irATodas, catalogo.irATipo, catalogo.proximas.length, whatsapp]);
+  }, [secciones, datosOfertas, hayPiezas, hayAcciones, catalogo.irATodas, catalogo.irATipo, catalogo.irAMundo, catalogo.mundos, catalogo.proximas.length, whatsapp]);
 
   if (secciones === null) {
     return (
@@ -171,6 +173,14 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
     }
   }
 
+  // "Catálogo primero" (22/12/2026): portada + cintas, enseguida Mundos grandes
+  // con foto (`tipos`) y productos con precio (`estantes`), y después las
+  // ofertas, historia, materiales y galería sin tocar `landing_secciones`.
+  const ordenadas = useMemo(() => {
+    const prioridad = (t: TipoSeccion) => (t === 'portada' ? 0 : t === 'cintas' ? 1 : t === 'tipos' ? 2 : t === 'estantes' ? 3 : 4);
+    return [...(secciones ?? [])].sort((a, b) => prioridad(a.tipo) - prioridad(b.tipo));
+  }, [secciones]);
+
   const partes: ReactNode[] = [];
   let buscadorPuesto = false;
   const ponerBuscador = () => {
@@ -180,7 +190,7 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
   };
   // `seccion-<tipo>` es de la primera de cada tipo (a ella lleva `seccion:<tipo>`); las demás llevan también su id.
   const tiposVistos = new Set<string>();
-  for (const s of secciones) {
+  for (const s of ordenadas) {
     const nodo = dibujar(s);
     if (nodo === undefined) continue;
     // El buscador va justo después de la portada y las cintas.
@@ -193,7 +203,7 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
 
   return (
     <ProveedorLanding valor={contexto}>
-      <h1 className="visualmente-oculto">Lux by Emory: joyas para usar todos los días</h1>
+      <h1 className="visualmente-oculto">Lux by Emory: joyas, relojes, carteras y perfumes</h1>
       <Puertas />
       {partes}
     </ProveedorLanding>

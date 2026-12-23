@@ -26,3 +26,10 @@ Respaldos Lux/
 
 # La caché local de wrangler (Cloudflare).
 .wrangler/
+
+# Carpetas locales de trabajo de agentes y archivos sueltos locales (nunca subir tokens).
+.agents/
+.superpowers/
+Tokrn.txt
+e.txt
+

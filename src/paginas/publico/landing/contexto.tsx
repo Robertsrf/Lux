@@ -13,6 +13,8 @@ import type { BotonLanding } from '../../../hooks/useLanding';
 export interface ContextoLanding {
   irATodas: () => void;
   irATipo: (categoria: string) => void;
+  irAMundo: (clave: string) => void;
+  mundos: { clave: string; plural: string; cuantas: number }[];
   /** El chat de WhatsApp de la tienda, o null sin número válido. */
   whatsapp: string | null;
   /** Los tipos de sección que hoy se dibujan. */

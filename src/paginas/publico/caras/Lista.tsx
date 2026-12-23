@@ -19,10 +19,19 @@ export function Lista({ c, tarjeta, aviso, listas }: {
   /** Las filas que hay ya son de esta consulta. */
   listas: boolean;
 }) {
-  const { categoria, texto, para, categorias, orden } = c;
+  const { categoria, mundo, texto, para, categorias, orden } = c;
   const buscando = texto.trim();
   const quedanPorVer = Math.max(0, c.total - c.modelos.length);
-  const titulo = categoria ? nombreDeTipo(categoria) : buscando ? `Buscaste “${buscando}”` : para ? `Joyas de ${para}` : 'Todas las joyas';
+  const mundoObj = mundo ? c.tiposProducto.find((t) => t.clave === mundo) : null;
+  const titulo = categoria
+    ? nombreDeTipo(categoria)
+    : buscando
+      ? `Buscaste “${buscando}”`
+      : mundoObj
+        ? mundoObj.plural
+        : para
+          ? `Productos para ${para}`
+          : 'Todo el catálogo';
   const conTipos = categorias.length > 1 && !buscando;
 
   return (
@@ -48,7 +57,7 @@ export function Lista({ c, tarjeta, aviso, listas }: {
           <label className="pub-selector pub-selector--tipo">
             <span>Ver</span>
             <select value={categoria ?? ''} onChange={(e) => (e.target.value ? c.setCategoria(e.target.value) : c.irATodas())}>
-              <option value="">Todas las joyas</option>
+              <option value="">Todo el catálogo</option>
               {categorias.map((t) => <option key={t} value={t}>{nombreDeTipo(t)}</option>)}
             </select>
           </label>

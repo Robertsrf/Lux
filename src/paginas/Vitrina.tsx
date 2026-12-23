@@ -17,6 +17,9 @@ import { armarConjunto, zonasDe } from '../lib/combinar';
 import type { Zona } from '../lib/combinar';
 import { useTextos } from '../hooks/useTextos';
 import { useFrases } from '../hooks/useFrases';
+import { useTiposProducto } from '../hooks/useTiposProducto';
+import { esJoya, tipoDe } from '../lib/tiposProducto';
+import type { TipoProducto } from '../lib/tiposProducto';
 import type { Frase, ModeloPublico, ParaQuien } from '../lib/tipos';
 import { paraQueVe, type Para } from '../componentes/ElegirPara';
 import '../estilos/vitrina.css';
@@ -322,6 +325,7 @@ const leerPara = (): Para | null => {
  */
 export function Vitrina() {
   const textos = useTextos();
+  const tiposProducto = useTiposProducto();
   const { secuencia } = useFrases('TV');
   const [modelos, setModelos] = useState<PiezaVitrina[]>([]);
   // Lo que viene en un lote que no ha llegado: sin existencia ni ubicación.
@@ -710,7 +714,7 @@ export function Vitrina() {
               style={estilo}
               aria-hidden={entra ? undefined : true}
             >
-              <EscenaVitrina escena={e} materiales={materiales} materialesCortos={materialesCortos} conQr={conQr} />
+              <EscenaVitrina escena={e} materiales={materiales} materialesCortos={materialesCortos} tipos={tiposProducto} conQr={conQr} />
             </div>
           );
         })}
@@ -816,23 +820,33 @@ export function Vitrina() {
 
 /* ------------------------------------------------------------ escenas */
 
-function EscenaVitrina({ escena, materiales, materialesCortos, conQr }: {
+function EscenaVitrina({ escena, materiales, materialesCortos, tipos, conQr }: {
   escena: Escena;
   materiales: string | null;
   materialesCortos: string | null;
+  tipos: TipoProducto[];
   conQr: boolean;
 }) {
   switch (escena.tipo) {
-    case 'pieza': return <EscenaPieza familia={escena.familia} lado={escena.lado} materiales={materialesCortos} />;
+    case 'pieza': {
+      const mat = esJoya(escena.familia.cabeza.categoria, tipos) ? materialesCortos : tipoDe(escena.familia.cabeza.categoria, tipos).materiales;
+      return <EscenaPieza familia={escena.familia} lado={escena.lado} materiales={mat} />;
+    }
     case 'conjunto': return <EscenaConjunto piezas={escena.piezas} />;
     case 'coleccion': return <EscenaColeccion titulo={tituloCategoria(escena.categoria)} nota={`${escena.cuantas} para elegir en la vitrina`} piezas={escena.piezas} />;
     case 'regalo': return <EscenaRegalo piezas={escena.piezas} />;
-    // Los materiales son de las joyas: un perfume de cerca va sin ellos (#79).
-    case 'detalle': return <EscenaDetalle familia={escena.familia} materiales={escena.familia.cabeza.categoria === 'perfume' ? null : materiales} />;
+    // Los materiales de Textos son de las joyas; cada otro tipo muestra los suyos (#83).
+    case 'detalle': {
+      const mat = esJoya(escena.familia.cabeza.categoria, tipos) ? materiales : tipoDe(escena.familia.cabeza.categoria, tipos).materiales;
+      return <EscenaDetalle familia={escena.familia} materiales={mat} />;
+    }
     case 'frase': return <EscenaFrase frase={escena.frase} />;
     case 'escote': return <EscenaEscote escote={escena.escote} piezas={escena.piezas} />;
     case 'guia': return <EscenaGuia conQr={conQr} />;
-    case 'proxima': return <EscenaPieza familia={escena.familia} lado={escena.lado} materiales={materialesCortos} proxima />;
+    case 'proxima': {
+      const mat = esJoya(escena.familia.cabeza.categoria, tipos) ? materialesCortos : tipoDe(escena.familia.cabeza.categoria, tipos).materiales;
+      return <EscenaPieza familia={escena.familia} lado={escena.lado} materiales={mat} proxima />;
+    }
   }
 }
 

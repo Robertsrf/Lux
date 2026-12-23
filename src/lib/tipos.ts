@@ -410,6 +410,10 @@ export interface LineaCarrito {
   disponible: number;
   /** Dije, base para armar o nada: un dije sin su base no cuenta para el tramo. */
   armado: Armado;
+  /** Categoría del producto (#83/#84): dice si entra en el descuento por cantidad. */
+  categoria?: string | null;
+  /** Si entra en el descuento por cantidad (#84). Si falta, se deduce de `categoria`. */
+  conDescuento?: boolean;
 }
 
 /** Una linea ya calculada: lo que se va a cobrar de verdad y por que. */

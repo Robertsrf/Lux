@@ -25,7 +25,7 @@ export function BarraPedido({ c }: { c: CatalogoLux }) {
       <div className="pub-barra">
         <div className="pub-barra__resumen">
           <span className="pub-barra__total" aria-live="polite" aria-busy={r.calculando}>
-            {r.piezas} joya{r.piezas === 1 ? '' : 's'} · <span className="pub-precio">{formatearBs(precioEnBs(r.totalUsd, c.tasa))}</span>
+            {r.textoCantidad} · <span className="pub-precio">{formatearBs(precioEnBs(r.totalUsd, c.tasa))}</span>
           </span>
           {extra ? <span className="pub-barra__extra">{extra}</span> : null}
         </div>

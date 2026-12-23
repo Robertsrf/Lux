@@ -5,6 +5,7 @@ import { Aviso, Ayuda, Campo, Cargando } from '../../componentes/Piezas';
 import { Icono } from '../../componentes/Iconos';
 import { VaCon } from '../../componentes/VaCon';
 import { EditorPerfume } from '../../componentes/EditorPerfume';
+import { EditorFichaProducto } from '../../componentes/EditorFichaProducto';
 import { Descargar } from '../../componentes/Descargar';
 import {
   aDolaresReales, aMonto, binanceDesdeBs, deMonto, formatearBcv, formatearBinance, formatearBs,
@@ -13,6 +14,8 @@ import {
 import { formatearPeso, OBJETIVO_GRANDE, procesarFoto, subirFoto, urlPublicaFoto } from '../../lib/fotos';
 import type { FotoProcesada } from '../../lib/fotos';
 import { useCategorias, useGrupos, useUbicaciones } from '../../hooks/useCatalogos';
+import { useTiposProducto } from '../../hooks/useTiposProducto';
+import { esJoya, tipoDe } from '../../lib/tiposProducto';
 import { useTasa } from '../../hooks/useTasa';
 import type { LoteAdmin, ModeloAdmin, ParaQuien, PrecioSugerido } from '../../lib/tipos';
 import { claveDeSugerencia, grupoTrasSugerencia } from '../../lib/grupoSugerido';
@@ -119,6 +122,7 @@ function Formulario() {
 
   const { grupos } = useGrupos();
   const categorias = useCategorias();
+  const tiposProducto = useTiposProducto();
   const { ubicaciones } = useUbicaciones();
   const { tasa } = useTasa();
 
@@ -147,9 +151,10 @@ function Formulario() {
   const [claveSugerencia, setClaveSugerencia] = useState('');
   const [cargando, setCargando] = useState(!esNuevo);
   const [guardando, setGuardando] = useState(false);
-  // La que guarda la ficha del perfume; la pone EditorPerfume si hay algo que guardar.
+  // La que guarda la ficha del perfume y la ficha de características/fotos (#83).
   const fichaPerfume = useRef<((familia: number) => Promise<void>) | null>(null);
-  // Un perfume nuevo que se guardó y cuya ficha no: el próximo toque guarda solo la ficha.
+  const fichaProducto = useRef<((familia: number, carpeta: string) => Promise<void>) | null>(null);
+  // Un producto nuevo que se guardó y cuya ficha falló: el próximo toque guarda solo la ficha.
   const creado = useRef<number | null>(null);
   const [procesandoFoto, setProcesandoFoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -519,14 +524,15 @@ function Formulario() {
     setGuardando(true);
 
     try {
+      const carpeta = form.sku.trim() || form.nombre.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
       if (creado.current !== null) {
-        await fichaPerfume.current?.(creado.current);
+        if (form.categoria === 'perfume') await fichaPerfume.current?.(creado.current);
+        await fichaProducto.current?.(creado.current, carpeta);
         navegar(volverA);
         return;
       }
       let rutas: { foto_path: string | null; foto_thumb_path: string | null } | null = null;
       if (foto) {
-        const carpeta = form.sku.trim() || form.nombre.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
         rutas = await subirFoto(carpeta, foto);
       }
 
@@ -574,15 +580,23 @@ function Formulario() {
       if (paraDisponible && para && para !== paraOriginal) {
         await supabase.rpc('admin_fijar_para', { p_modelos: [Number(data)], p_para: para });
       }
-      // La ficha del perfume, con la familia del producto (la de uno nuevo es
-      // su id). El producto ya está guardado: si la ficha falla, se queda
-      // abierto en su edición para guardarla otra vez, sin duplicar nada.
+      const famGuardada = familia ?? Number(data);
       if (form.categoria === 'perfume' && fichaPerfume.current) {
         try {
-          await fichaPerfume.current(familia ?? Number(data));
+          await fichaPerfume.current(famGuardada);
         } catch (e) {
           if (esNuevo) creado.current = Number(data);
-          setError(`El perfume se guardó, pero su ficha no: ${mensajeDeError(e)} Revisa la ficha y toca el botón otra vez: solo se guarda la ficha.`);
+          setError(`El perfume se guardó, pero su ficha olfativa no: ${mensajeDeError(e)} Revisa la ficha y toca el botón otra vez.`);
+          setGuardando(false);
+          return;
+        }
+      }
+      if (fichaProducto.current) {
+        try {
+          await fichaProducto.current(famGuardada, carpeta);
+        } catch (e) {
+          if (esNuevo) creado.current = Number(data);
+          setError(`El producto se guardó, pero sus características o fotos extra no: ${mensajeDeError(e)} Revisa los datos y toca guardar otra vez.`);
           setGuardando(false);
           return;
         }
@@ -624,6 +638,10 @@ function Formulario() {
   const margenPct = precioBcv && precioBcv > 0 && ganancia !== null ? (ganancia / precioBcv) * 100 : null;
   // La misma ganancia en los dolares que se recompran en Binance.
   const gananciaReal = aDolaresReales(ganancia, tasa);
+
+  const tipoActual = tipoDe(form.categoria, tiposProducto);
+  const esJoyaActual = esJoya(form.categoria, tiposProducto);
+  const categoriasUnidas = [...new Set([...categorias, ...tiposProducto.filter((t) => t.clave !== 'joya').map((t) => t.clave)])];
 
   if (cargando) return <Cargando texto="Cargando producto" />;
 
@@ -704,9 +722,6 @@ function Formulario() {
 
           <div className="fila">
             <Campo etiqueta="Categoría" htmlFor="m-categoria">
-              {/* Lista y no campo libre: escribiendola a mano terminan
-                  conviviendo "Collar", "collar" y "collares", y despues no
-                  hay forma de filtrar por categoria sin fallar. */}
               <select
                 id="m-categoria"
                 required
@@ -717,7 +732,7 @@ function Formulario() {
                 }}
               >
                 <option value="">Elige una</option>
-                {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+                {categoriasUnidas.map((c) => <option key={c} value={c}>{c}</option>)}
                 <option value="__nueva">Otra, la escribo yo</option>
               </select>
             </Campo>
@@ -726,11 +741,7 @@ function Formulario() {
             </Campo>
           </div>
 
-          {/* Un dije va sin lo de tienda: se lo cobra la base en la que va,
-              y así cadena + dije cuesta lo que una pieza con los dos costos
-              sumados (esquema-dijes.sql). */}
-          {/* Un perfume no se arma: ni dije ni base (#79). */}
-          {form.categoria !== 'perfume' ? <Campo
+          {esJoyaActual ? <Campo
             etiqueta="Tipo de pieza"
             htmlFor="m-armado"
             pista={form.armado === 'dije'
@@ -793,9 +804,19 @@ function Formulario() {
           ) : null}
         </div>
 
-        {/* La ficha del perfume, dentro del formulario desde que se elige
-            "perfume", nuevo o no: se guarda con el mismo botón (15/12/2026). */}
+        {/* La ficha del perfume (#79) y el editor visual vivo (#83). */}
         {form.categoria === 'perfume' ? <EditorPerfume familia={familia} registrar={(g) => { fichaPerfume.current = g; }} /> : null}
+        <EditorFichaProducto
+          tipo={tipoActual}
+          familia={familia}
+          nombre={form.nombre}
+          variante={form.variante}
+          variantesNota={form.variantes_nota}
+          precioBs={precioEnBs(precioBcv, tasa)}
+          precioBcv={precioBcv}
+          fotoPrincipal={previa ?? fotoActual}
+          registrar={(g) => { fichaProducto.current = g; }}
+        />
 
         <div className="tarjeta">
           <h2>Costo y precio</h2>
@@ -835,7 +856,9 @@ function Formulario() {
             <Campo
               etiqueta="Precio propio $"
               htmlFor="m-override"
-              pista="Solo si esta pieza no sigue el precio de su grupo. Con coma para los decimales: 12,50."
+              pista={sugerenciaAlDia && !sugerenciaAlDia.grupo_alcanza
+                ? 'Este producto supera el grupo más alto ($34): escribe aquí su precio final en $ BCV (ej. 45,00).'
+                : 'Solo si esta pieza no sigue el precio de su grupo. Con coma para los decimales: 12,50.'}
               error={precioPropioIlegible ? 'No se entiende esa cifra. Escríbela así: 12,50, o déjala vacía.' : null}
             >
               <input id="m-override" type="text" inputMode="decimal" autoComplete="off" value={form.precio_override_usd} onChange={(e) => cambiar('precio_override_usd', e.target.value)} />

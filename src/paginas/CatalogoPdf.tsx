@@ -10,6 +10,8 @@ import { agruparPorFamilia, conFoto, etiquetasCortas, listaCorta, porPrecio } fr
 import type { Familia } from '../lib/familias';
 import { useTextos } from '../hooks/useTextos';
 import { useFrases } from '../hooks/useFrases';
+import { useTiposProducto } from '../hooks/useTiposProducto';
+import { esJoya, tipoDe } from '../lib/tiposProducto';
 import type { ModeloProximo, ModeloVenta } from '../lib/tipos';
 import '../estilos/impresion.css';
 
@@ -27,6 +29,7 @@ const POR_TANDA = 9;
  */
 export function CatalogoPdf() {
   const textos = useTextos();
+  const tiposProducto = useTiposProducto();
   const { secuencia: frases } = useFrases('TV');
   const [modelos, setModelos] = useState<ModeloVenta[]>([]);
   // Lo que viene en un lote que no ha llegado (pedido del dueño del
@@ -200,8 +203,10 @@ export function CatalogoPdf() {
                   {!varias && (m.variante || m.variantes_nota) ? (
                     <div className="ficha__variantes">{[m.variante, m.variantes_nota].filter(Boolean).join(' · ')}</div>
                   ) : null}
-                  {textos.materiales_corto && m.categoria !== 'perfume' ? (
-                    <div className="ficha__material">{textos.materiales_corto}</div>
+                  {(esJoya(m.categoria, tiposProducto) ? textos.materiales_corto : tipoDe(m.categoria, tiposProducto).materiales) ? (
+                    <div className="ficha__material">
+                      {esJoya(m.categoria, tiposProducto) ? textos.materiales_corto : tipoDe(m.categoria, tiposProducto).materiales}
+                    </div>
                   ) : null}
                   <div>
                     <PreciosDeFicha familia={f} />
@@ -265,8 +270,10 @@ export function CatalogoPdf() {
                   {!varias && (m.variante || m.variantes_nota) ? (
                     <div className="ficha__variantes">{[m.variante, m.variantes_nota].filter(Boolean).join(' · ')}</div>
                   ) : null}
-                  {textos.materiales_corto && m.categoria !== 'perfume' ? (
-                    <div className="ficha__material">{textos.materiales_corto}</div>
+                  {(esJoya(m.categoria, tiposProducto) ? textos.materiales_corto : tipoDe(m.categoria, tiposProducto).materiales) ? (
+                    <div className="ficha__material">
+                      {esJoya(m.categoria, tiposProducto) ? textos.materiales_corto : tipoDe(m.categoria, tiposProducto).materiales}
+                    </div>
                   ) : null}
                   <div>
                     <PreciosDeFicha familia={f} />

@@ -82,6 +82,10 @@ src/
                 perfumes.ts (la ficha olfativa, pura: `leerFragrantica` lee lo
                 pegado de fragrantica.es, `claveNota` (la misma regla que
                 `clave_perfume`), las barras, `letraSobre` y `cuadriculaNotas`),
+                tiposProducto.ts (los tipos de producto #83 y descuentos #84:
+                `tipoDe`, `esJoya`, `categoriaConDescuento`, `caracteristicas`,
+                `destacadoDe`, `resumenCortoDe`, `fichaCoincide`, `mundosDe`,
+                `variado` — intercalado de categorías en catálogo),
                 descargar.ts ("Descargar foto" en JPG y el nombre del archivo),
                 imagenPerfume.ts (la imagen para vender, en canvas; carga
                 sola: `import()` al pedirla),
@@ -113,7 +117,10 @@ src/
                 hacia abajo), useMiradas (cuánto mira una pieza y cuándo
                 ofrecerle la pareja), useAparecer (algo entra al verse),
                 useCodigosDePedidos (el código de cada línea, para Pedidos),
-                useFichaPerfume (la ficha de un perfume, una vez por producto)
+                useFichaPerfume (la ficha de un perfume, una vez por producto),
+                useTiposProducto (`useTiposProducto`, `useFichaProducto`,
+                `useValoresDeFichas`, `useAcordesDePerfumes` — vistas públicas
+                de #83 y acordes de #79)
   componentes/  Disposicion (las secciones de la tienda), Armazon (la barra
                 lateral y la de abajo, de la tienda y del revendedor), Piezas
                 (Aviso, Campo, Cargando, Vacio, Filtros, Ayuda), Iconos,
@@ -153,7 +160,11 @@ src/
                 catálogo y del pedido), ElegirPara ("Todas · Dama ·
                 Caballero", de los dos catálogos en línea), EditorPerfume (la
                 ficha del perfume DENTRO del formulario desde que se elige
-                "perfume"; se guarda con el producto, #79), FichaOlfativa ("Cómo
+                "perfume"; se guarda con el producto, #79), EditorFichaProducto
+                (editor visual vivo de tipos de producto #83 dentro de
+                FormularioModelo: campos dinámicos, hasta 8 fotos extra,
+                sugerencias de marcas de relojería y vista previa de la tarjeta
+                del catálogo), FichaOlfativa ("Cómo
                 huele", en la página de la pieza), Descargar ("Descargar foto" y
                 la imagen para vender; nunca en lo público)
   paginas/
@@ -177,6 +188,8 @@ src/
                 Costos, Inversiones, Reportes, Textos, Revendedores, Vendedoras,
                 NotasPerfume (/admin/notas: la biblioteca de notas de
                 perfumes, cada una con su foto, una vez para todos),
+                TiposProducto (/admin/tipos: CRUD de tipos de producto #83,
+                sus campos dinámicos, materiales y si entran en descuentos #84),
                 Credito (/admin/credito: quién le debe a la tienda, venta por
                 venta, con sus pagos y "Cargar un pago"),
                 Landing (/admin/landing: Secciones, Ofertas y Resultados;
