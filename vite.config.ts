@@ -28,12 +28,12 @@ function politicaDeSeguridad(urlSupabase: string): Plugin {
   const tiempoReal = origen.replace(/^https:/, 'wss:');
   const politica = [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${origen}`.trim(),
     `media-src 'self' ${origen}`.trim(),
     "font-src 'self' data:",
-    `connect-src 'self' ${origen} ${tiempoReal}`.trim(),
+    `connect-src 'self' ${origen} ${tiempoReal} https://cloudflareinsights.com`.trim(),
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
