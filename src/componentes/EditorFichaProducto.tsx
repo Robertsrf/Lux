@@ -57,6 +57,7 @@ export function EditorFichaProducto({
   const [subiendo, setSubiendo] = useState(false);
   const [errorFoto, setErrorFoto] = useState<string | null>(null);
   const cargadaDe = useRef<number | null>(null);
+  const inputFotos = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!fichaActual || cargadaDe.current === fichaActual.familia) return;
@@ -143,12 +144,14 @@ export function EditorFichaProducto({
   // Vista previa en vivo con la misma Tarjeta real del catálogo.
   const marcaPrevia = destacadoDe(tipo, valores);
   const resumenPrevia = resumenCortoDe(tipo, valores);
+  const sing = tipo.singular.toLowerCase();
+  const nombreDefecto = `${/(?:a|ón|cion|ción)$/i.test(sing) ? 'Nueva' : 'Nuevo'} ${sing}`;
   const familiaPrevia: Familia<PiezaTarjeta> = {
     clave: familia ?? 0,
     cabeza: {
       id: 0,
       familia: familia ?? 0,
-      nombre: nombre.trim() || `Nuevo ${tipo.singular.toLowerCase()}`,
+      nombre: nombre.trim() || nombreDefecto,
       categoria: tipo.clave,
       variante: variante.trim() || null,
       variantes_nota: variantesNota.trim() || null,
@@ -160,7 +163,7 @@ export function EditorFichaProducto({
     variantes: [{
       id: 0,
       familia: familia ?? 0,
-      nombre: nombre.trim() || `Nuevo ${tipo.singular.toLowerCase()}`,
+      nombre: nombre.trim() || nombreDefecto,
       categoria: tipo.clave,
       variante: variante.trim() || null,
       variantes_nota: variantesNota.trim() || null,
@@ -189,7 +192,7 @@ export function EditorFichaProducto({
               return (
                 <div key={c.clave}>
                   <span className="campo__etiqueta">{c.nombre}</span>
-                  <div className="metodos-pago" style={{ marginTop: '6px' }}>
+                  <div className="ficha-chips">
                     {(c.opciones ?? []).map((op) => (
                       <button
                         key={op}
@@ -209,7 +212,7 @@ export function EditorFichaProducto({
               return (
                 <div key={c.clave}>
                   <span className="campo__etiqueta">{c.nombre}</span>
-                  <div className="metodos-pago" style={{ marginTop: '6px' }}>
+                  <div className="ficha-chips">
                     {(c.opciones ?? []).map((op) => (
                       <button
                         key={op}
@@ -228,7 +231,7 @@ export function EditorFichaProducto({
               return (
                 <div key={c.clave}>
                   <span className="campo__etiqueta">{c.nombre}</span>
-                  <div className="metodos-pago" style={{ marginTop: '6px' }}>
+                  <div className="ficha-chips">
                     {([['si', 'Sí'], ['no', 'No']] as const).map(([k, lbl]) => (
                       <button
                         key={k}
@@ -260,7 +263,7 @@ export function EditorFichaProducto({
                   />
                 </Campo>
                 {esMarcaReloj ? (
-                  <div className="metodos-pago" style={{ marginTop: '6px' }}>
+                  <div className="ficha-chips">
                     {MARCAS_RELOJ_SUGERIDAS.map((m) => (
                       <button key={m} type="button" aria-pressed={val === m} onClick={() => fijarValor(c.clave, m)}>
                         {m}
@@ -283,21 +286,29 @@ export function EditorFichaProducto({
           ) : null}
 
           <div>
-            <Campo
-              etiqueta={`Fotos adicionales (${fotosExtra.length}/8)`}
-              htmlFor="ficha-fotos"
-              pista="Se muestran como galería deslizable en la página del producto."
-              error={errorFoto}
-            >
+            <span className="campo__etiqueta">Fotos adicionales ({fotosExtra.length}/8)</span>
+            <div className="ficha-fotos__fila">
               <input
+                ref={inputFotos}
                 id="ficha-fotos"
                 type="file"
                 accept="image/*"
                 multiple
+                hidden
                 disabled={subiendo || fotosExtra.length >= 8}
-                onChange={(e) => void agregarFotos(e.target.files)}
+                onChange={(e) => { void agregarFotos(e.target.files); e.target.value = ''; }}
               />
-            </Campo>
+              <button
+                type="button"
+                className="boton boton--secundario boton--pequeno"
+                disabled={subiendo || fotosExtra.length >= 8}
+                onClick={() => inputFotos.current?.click()}
+              >
+                {subiendo ? 'Procesando…' : fotosExtra.length >= 8 ? 'Máximo alcanzado' : 'Agregar fotos'}
+              </button>
+              <span className="campo__pista">Galería deslizable en la página del producto.</span>
+            </div>
+            {errorFoto ? <p className="campo__error" role="alert">{errorFoto}</p> : null}
             {fotosExtra.length > 0 ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
                 {fotosExtra.map((f, i) => (
@@ -318,7 +329,7 @@ export function EditorFichaProducto({
           </div>
         </div>
 
-        <aside className="pub editor-vivo__previa" aria-label="Vista previa en el catálogo">
+        <aside className="editor-vivo__previa" aria-label="Vista previa en el catálogo">
           <span className="campo__pista" style={{ display: 'block', marginBottom: '8px' }}>Así lo ve la clienta</span>
           <div className="editor-vivo__tarjeta">
             {/* Reutilizamos la tarjeta real en apariencia sin duplicar estilos */}

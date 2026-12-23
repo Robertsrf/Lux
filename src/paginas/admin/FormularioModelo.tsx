@@ -736,7 +736,7 @@ function Formulario() {
                 <option value="__nueva">Otra, la escribo yo</option>
               </select>
             </Campo>
-            <Campo etiqueta="SKU" htmlFor="m-sku" pista={esNuevo ? 'Si lo dejas vacio se genera: CAD-G13-007.' : undefined}>
+            <Campo etiqueta="SKU" htmlFor="m-sku" pista={esNuevo ? 'Si lo dejas vacío se genera: CAD-G13-007.' : undefined}>
               <input id="m-sku" value={form.sku} onChange={(e) => cambiar('sku', e.target.value)} />
             </Campo>
           </div>

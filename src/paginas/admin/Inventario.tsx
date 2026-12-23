@@ -629,7 +629,7 @@ export function Inventario() {
       <div className="encabezado-pagina">
         <div>
           <h1>Inventario</h1>
-          <p>{total} productos activos · los precios en Bs salen de la tasa vigente, no estan guardados.</p>
+          <p>{total} productos activos · los precios en Bs salen de la tasa vigente, no están guardados.</p>
         </div>
         <Link className="boton" to="/admin/modelos/nuevo">Agregar producto</Link>
       </div>
@@ -642,7 +642,7 @@ export function Inventario() {
             elige antes de teclear el costo final.
           </p>
           <p className="campo__pista">
-            Las mas flojas: {bajas.slice(0, 3).map((m) => `${m.sku} (${formatearPorcentaje(m.margen_pct)})`).join(' · ')}
+            Las más flojas: {bajas.slice(0, 3).map((m) => `${m.sku} (${formatearPorcentaje(m.margen_pct)})`).join(' · ')}
           </p>
           <div className="acciones acciones--sueltas" style={{ marginTop: 'var(--e-3)' }}>
             <button type="button" className="boton boton--confirmar" disabled={reasignando} onClick={() => void reasignar()}>
