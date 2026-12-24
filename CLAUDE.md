@@ -469,13 +469,21 @@ verificada, ninguna línea baja a cero, ni desde el SQL Editor.
 
 ### Las vistas, que es por donde entra la vendedora
 
+Desde el #85, `es_personal()` y `es_admin()` consultan el perfil activo del
+usuario al hacer la petición. Las vistas internas y las políticas de tablas
+usan esa comprobación. El perfil propio sigue disponible para mostrar el
+estado de la cuenta. Las ventas se escriben mediante RPC. Los auxiliares de
+precios, saldos y fases que consumen las vistas se resuelven en `lux_interno`,
+fuera del acceso directo de PostgREST. Al reemplazar una RPC que los utiliza,
+conserva su `search_path` o califica esas llamadas con `lux_interno`.
+
 | Vista | Qué da | Quién |
 |---|---|---|
 | `v_catalogo_venta` | El catálogo **sin una sola columna de costo**, y sin lo que no ha llegado | vendedora y admin |
 | `v_venta_ubicacion` | Lo mismo, desglosado por ubicación | vendedora y admin |
 | `v_disponible_publico` | El catálogo público, menos lo reservado. La ubicación va **en clave** (`V1 · BG`), nunca con el nombre | cualquiera, sin sesión |
 | `v_catalogo_admin` | Agrega costo y margen; filtra con `es_admin()`. Trae también lo próximo (`proximamente`, `por_llegar`, `por_llegar_lotes`) | solo admin |
-| `v_catalogo_base` | Las fórmulas del catálogo, con lo próximo dentro: de ella cuelgan `v_catalogo_venta` (sin lo próximo) y `v_catalogo_admin` (con todo) | nadie: la leen las otras vistas |
+| `v_catalogo_base` | Las fórmulas que usan las vistas de venta, administración, disponibilidad pública y próximos modelos | acceso por sus vistas |
 | `v_proximamente` | Lo nuevo de un lote en camino: foto, nombre, precio. Sin cantidad, ubicación ni pisos. La leen el catálogo en línea, el PDF y la vitrina | cualquiera, sin sesión |
 | `v_por_llegar` | Lo que viene en cada lote, línea por línea: nueva o reposición (y cuántas hay ya), a dónde va, cuántas se esperan y cuántas llegaron | solo admin |
 | `v_clientes` | El maestro de clientes con su resumen de compras, su descuento fijo (`descuento_pct`), qué revendedor ES esa clienta (`es_revendedor`; `revendedor` es de quién es clienta) y su crédito (`credito_dias`, `credito_tope_usd`) | vendedora y admin |

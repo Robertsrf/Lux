@@ -15,12 +15,8 @@ export function RutaProtegida({ soloAdmin = false, children }: { soloAdmin?: boo
   if (cargando) return <Cargando texto="Verificando sesión" />;
   if (!sesion) return <Navigate to="/entrar" replace state={{ desde: ubicacion.pathname }} />;
 
-  if (errorPerfil) {
-    return (
-      <div className="pagina pagina--angosta">
-        <Aviso tono="error" titulo="Falta el perfil">{errorPerfil}</Aviso>
-      </div>
-    );
+  if (!perfil || !perfil.activo || errorPerfil) {
+    return <Navigate to="/entrar" replace />;
   }
 
   if (soloAdmin && !esAdmin) {

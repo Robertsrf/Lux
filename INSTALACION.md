@@ -106,6 +106,7 @@ En **SQL Editor**, uno por uno. Cada archivo dice en su cabecera de qué depende
 | 82 | `esquema-cuentas-local.sql` | **La inversión del local, aparte en Las cuentas** (15/12/2026, pedido del dueño). `admin_libro` gana `p_local boolean default null` al final (se borra la firma de dos: una sola): null, todo como antes; false, el flujo sin exhibidores de los lotes ni Inversiones, con su saldo anterior sin ellos; true, solo lo del local. Mismas reglas (`libro_movimientos`), mismo guardián. Se puede correr varias veces. Debería dar: para cualquier período, el neto con false más el neto con true es el de null; `select count(*) from pg_proc where proname = 'admin_libro'` → 1; como vendedora, `admin_libro(null, null, true)` falla. Probado en PGlite (10 comprobaciones más sobre las del #80). Depende del 81 |
 | 83 | `esquema-tipos-de-producto.sql` | **Tipos de producto y fichas técnicas dinámicas** (22/12/2026). Tablas revocadas `tipos_producto` (sembrada con `joya`, `reloj`, `cartera`, `perfume`, cada una con `con_descuento`, `materiales` y `campos` jsonb) y `producto_fichas` (por producto: descripción, valores dinámicos y hasta 8 fotos extra). Vistas públicas `v_tipos_producto` y `v_producto_ficha` (sin costos). RPCs solo admin: `admin_guardar_tipo`, `admin_borrar_tipo`, `admin_guardar_ficha_producto`. Helper `categoria_con_descuento(text)`. Depende del 82 |
 | 84 | `esquema-descuento-solo-joyas.sql` | **Descuento por cantidad y ofertas automáticas solo en joyas** (22/12/2026). Reemplaza `tramo_de_carrito`, `seleccion_de_hoy`, `emitir_oferta` y `admin_respaldo` (mismas firmas) para consultar `categoria_con_descuento(m.categoria)`: relojes, carteras y perfumes ni suman ni reciben descuento por cantidad ni entran solos en Selección/pareja/Complétalo/escote; regateo manual y descuento fijo de clienta siguen iguales. Depende del 83 |
+| 85 | `esquema-personal-activo.sql` | **Permisos de personal activo.** Aplica en una transacción y se puede repetir. Usa el perfil actual para acceder a clientes, pedidos, abonos y mostrador. Mantiene el catálogo y las reservas por token. Los navegadores escriben ventas por las RPC autorizadas. Los auxiliares que usan datos internos quedan bajo `lux_interno`. Depende del 84. La matriz aislada corre con `node --test scripts/pruebas/seguridad-personal.test.mjs`. |
 
 ### Los que NO se corren
 
@@ -126,8 +127,8 @@ Users**, crea estos con correo sintético:
 
 | Correo | Contraseña | Rol |
 |---|---|---|
-| `admin@lux.local` | larga y real, nunca un PIN | admin |
-| `socio@lux.local` | larga y real | admin |
+| `admin@lux.local` | única, aleatoria y de al menos 16 caracteres | admin |
+| `socio@lux.local` | única, aleatoria y de al menos 16 caracteres | admin |
 
 Luego, en `perfiles`, ponle a cada uno su `rol` y su `nombre`.
 
@@ -160,17 +161,17 @@ Sin publicarla, la pantalla Vendedoras lo dice al intentar crear una, y
 misma receta de `src/lib/auth.ts`. Se enseña una sola vez al crearla o al darle
 PIN nuevo.
 
-**El código del administrador ve costos, márgenes y puede retirar inventario, y
-este sitio es estático.** Tiene que ser largo y no solo dígitos: seis cifras
-numéricas son un millón de combinaciones y se prueban enteras. Activa además el
-rate limiting de Auth en Supabase.
+**El código del administrador ve costos, márgenes y puede retirar inventario.**
+Usa el generador del gestor de contraseñas para crear una contraseña distinta
+de 24 caracteres con letras y números para cada administrador. La pantalla
+acepta contraseñas desde 16 caracteres con algún carácter distinto de un
+dígito. El cambio efectivo se hace en Supabase Auth.
 
 **Los revendedores no son usuarios de Supabase y no se crean aquí.** Se crean en
 la pantalla **Revendedores** del administrador, que da a cada uno su código de
 doce caracteres una sola vez. No tocan Authentication: para la base son
 visitantes sin sesión con la llave de su propio panel (ver la cabecera de
-`esquema-revendedores.sql`). No crees nunca una cuenta de Supabase para un
-revendedor: con sesión vería todo lo que ve la vendedora.
+`esquema-revendedores.sql`). Su panel usa el acceso de revendedor.
 
 ### 3.2 La función de servidor `logo-revendedor`
 
@@ -191,6 +192,42 @@ dos en la misma función. Deja activado "Verify JWT" (el panel manda la llave
 pública; quien es lo dice su testigo). Sin publicarla, Mi catálogo dice
 "Todavía no se puede subir desde aquí: mándale tu logo a Lux por WhatsApp" y
 el dueño lo sigue subiendo en Revendedores, como antes.
+
+### 3.3 Auth y rotación antes de publicar el #85
+
+1. En **Authentication → Sign In / Providers**, desactiva **Allow new users to sign up** y mantén apagadas las sesiones anónimas. El alta de administradores y la función `vendedoras` usan la administración de Auth. Prueba el alta desde Vendedoras en ensayo tras cambiar el ajuste. [Configuración de Auth](https://supabase.com/docs/guides/auth/general-configuration)
+2. En **Authentication → Auth Hooks**, revisa **Before User Created**, **Custom Access Token** y, si existe en el plan, **Password Verification Attempt**. Registra cuáles están activos y confirma en ensayo que permiten altas administrativas y conservan el acceso de la encargada. En **Rate Limits**, registra el límite de inicio de sesión y renovación. Comprueba la respuesta 429 en ensayo antes de ajustar la cuota de la red de tienda. [Hooks de Auth](https://supabase.com/docs/guides/auth/auth-hooks) · [Límites de Auth](https://supabase.com/docs/guides/auth/rate-limits)
+3. Rota las contraseñas de administración antes de publicar el frontend. Usa la administración de Auth o `auth.admin.updateUserById` desde un entorno privado con los valores obtenidos del gestor de secretos en tiempo de ejecución. Comprueba cada acceso con la contraseña nueva en una ventana privada y cierra globalmente las sesiones anteriores. Si sospechas que una cuenta quedó expuesta, pausa primero su perfil para cortar las peticiones con tokens de acceso aún vigentes. [Administración de usuarios](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid) · [Cierre de sesión](https://supabase.com/docs/guides/auth/signout)
+4. Para la encargada, usa **Vendedoras → PIN nuevo** y confirma el acceso con su código personal. En el perfil de cuatro dígitos, esta acción asigna un número y cambia el correo de acceso, conservando el historial. Aplica una longitud mínima global de 16 en Auth después de la transición. El código personal en pantalla tiene ocho dígitos y su contraseña derivada tiene 16 caracteres. Las reglas globales de composición deben ser compatibles con la contraseña que genera Vendedoras.
+5. En el SQL Editor, toma una lectura de los permisos y los perfiles antes y después de ejecutar la migración. La consulta de perfiles devuelve solo conteos. En la consulta de ventas se esperan `false` en las cuatro columnas de escritura para ambos roles después del #85.
+
+```sql
+select count(*) filter (where p.id is null) as cuentas_sin_perfil,
+       count(*) filter (where p.id is not null and not p.activo) as perfiles_pausados,
+       count(*) filter (where p.activo and p.rol = 'admin') as admins_activos,
+       count(*) filter (where p.activo and p.rol = 'vendedora') as vendedoras_activas
+from auth.users u left join public.perfiles p on p.id = u.id;
+
+select rol,
+       has_table_privilege(rol, 'public.ventas', 'INSERT') as inserta,
+       has_table_privilege(rol, 'public.ventas', 'UPDATE') as actualiza,
+       has_table_privilege(rol, 'public.ventas', 'DELETE') as borra,
+       has_any_column_privilege(rol, 'public.ventas', 'INSERT')
+         or has_any_column_privilege(rol, 'public.ventas', 'UPDATE') as escribe_columnas
+from (values ('anon'), ('authenticated')) roles(rol);
+
+select schemaname, tablename, policyname, roles, cmd, qual, with_check
+from pg_policies
+where (schemaname = 'public' and tablename in
+  ('perfiles', 'clientes', 'reservas', 'reserva_items', 'ventas', 'venta_items', 'abonos'))
+  or (schemaname = 'storage' and tablename = 'objects')
+order by schemaname, tablename, policyname;
+```
+
+El ensayo con PGlite reproduce las migraciones y los roles de PostgreSQL con
+datos sintéticos. Para comprobar también GoTrue, PostgREST y Storage, corre
+`npm run verificar` con las sesiones de ensayo y valida el acceso de las
+cuentas y rutas indicadas antes de aplicar en producción.
 
 ## 4. El bucket de fotos
 

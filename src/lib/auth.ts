@@ -40,69 +40,39 @@ function contrasenaDesdePin(pin: string): string {
   return `lux.${pin.trim()}.emory`;
 }
 
-/**
- * Entrar con un solo codigo, sin escribir usuario.
- *
- * Cada persona tiene su codigo y el sistema deduce quien es probandolo
- * contra los usuarios en orden. Un codigo de cuatro digitos es el de
- * mostrador, asi que se prueba primero por ahi; cualquier otra cosa se
- * prueba primero como administrador. Son dos intentos en el peor caso.
- *
- * AVISO IMPORTANTE: quitar el campo de usuario no cambia la seguridad,
- * pero el LARGO del codigo si. El administrador ve costos, margenes y
- * puede borrar inventario, y este sitio es estatico: su codigo tiene que
- * seguir siendo largo y no solo digitos. Un codigo numerico de seis
- * cifras son un millon de combinaciones, y eso se prueba entero.
- */
-const CANDIDATOS: { usuario: string; derivar: (codigo: string) => string }[] = [
-  { usuario: 'admin',     derivar: (c) => c },
-  { usuario: 'socio',     derivar: (c) => c },
-  { usuario: 'vendedora', derivar: contrasenaDesdePin },
-];
-
 export async function entrarConCodigo(codigo: string) {
   const limpio = codigo.trim();
   if (!limpio) {
-    return { error: { message: 'Escribe tu codigo.' } as { message: string } };
+    return { error: { message: 'Escribe tu código.' } };
   }
 
-  // Ocho dígitos: una vendedora del local. Los dos primeros son su número
-  // (su cuenta es vendedora03@lux.local) y los seis últimos, su PIN. Se
-  // prueba SOLO esa cuenta: si se probaran también las de administrador,
-  // cada error al teclear les sumaría un intento fallido.
+  // Cada PIN de mostrador corresponde a una única cuenta.
   if (/^\d{8}$/.test(limpio)) {
-    const { error } = await supabase.auth.signInWithPassword({
+    return supabase.auth.signInWithPassword({
       email: correoDesdeUsuario(`vendedora${limpio.slice(0, 2)}`),
       password: contrasenaDesdePin(limpio.slice(2)),
     });
-    return { error: error ?? null };
   }
-
-  // Un PIN de cuatro digitos es del mostrador: se prueba de primero.
-  //
-  // OJO CON LA BARRA INVERTIDA. Aqui decia /^d{4}$/, que busca la palabra
-  // literal "dddd" y jamas coincide con un PIN. El efecto no era una pantalla
-  // rota sino algo peor de ver: la vendedora entraba igual, pero su codigo se
-  // probaba primero como contrasena de admin y de socio. Tres viajes en vez de
-  // uno, y dos cuentas de administrador acumulando intentos fallidos.
-  const esPin = /^\d{4}$/.test(limpio);
-  // La vendedora primero y los demás en su orden. Antes era un `sort` con
-  // un comparador que miraba un solo lado, que no es un orden: el resultado
-  // dependía del motor del navegador.
-  const orden = esPin
-    ? [...CANDIDATOS.filter((c) => c.usuario === 'vendedora'), ...CANDIDATOS.filter((c) => c.usuario !== 'vendedora')]
-    : CANDIDATOS;
-
-  let ultimo: { message: string } | null = null;
-  for (const c of orden) {
-    const { error } = await supabase.auth.signInWithPassword({
-      email: correoDesdeUsuario(c.usuario),
-      password: c.derivar(limpio),
+  if (/^\d{4}$/.test(limpio)) {
+    return supabase.auth.signInWithPassword({
+      email: correoDesdeUsuario('vendedora'),
+      password: contrasenaDesdePin(limpio),
     });
-    if (!error) return { error: null };
-    ultimo = error;
   }
-  return { error: ultimo };
+  if (limpio.length < 16 || /^\d+$/.test(limpio)) {
+    return { error: { message: 'Revisa tu código. La contraseña de administración tiene al menos 16 caracteres.' } };
+  }
+
+  // Si Auth limita los intentos o falla la conexión, termina aquí.
+  const respuesta = await supabase.auth.signInWithPassword({
+    email: correoDesdeUsuario('admin'),
+    password: limpio,
+  });
+  if (respuesta.error?.code !== 'invalid_credentials') return respuesta;
+  return supabase.auth.signInWithPassword({
+    email: correoDesdeUsuario('socio'),
+    password: limpio,
+  });
 }
 
 export async function cerrarSesion() {

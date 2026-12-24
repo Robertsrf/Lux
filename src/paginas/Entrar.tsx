@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Monograma, Wordmark } from '../componentes/Marca';
-import { Aviso, Campo } from '../componentes/Piezas';
-import { entrarConCodigo } from '../lib/auth';
+import { Aviso, Campo, Cargando } from '../componentes/Piezas';
+import { cerrarSesion, entrarConCodigo } from '../lib/auth';
 import { hayConfiguracion } from '../lib/supabase';
 import { useSesion } from '../hooks/useSesion';
 
@@ -18,7 +18,7 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'borrar', '0', 'ent
  * pulgar.
  */
 export function Entrar() {
-  const { sesion, perfil, cargando: cargandoSesion } = useSesion();
+  const { sesion, perfil, cargando: cargandoSesion, errorPerfil } = useSesion();
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
@@ -29,19 +29,20 @@ export function Entrar() {
     setError(null);
 
     const { error: err } = await entrarConCodigo(codigo);
+    setCodigo('');
+    setEntrando(false);
     if (err) {
-      setError(
-        err.message.toLowerCase().includes('invalid')
-          ? 'Ese código no es de nadie. Revísalo e intenta otra vez.'
-          : err.message,
-      );
-      setCodigo('');
-      setEntrando(false);
+      const estado = 'status' in err ? err.status : undefined;
+      setError(estado === 429
+        ? 'Hubo demasiados intentos. Espera unos minutos y vuelve a entrar.'
+        : 'status' in err
+          ? 'No pudimos iniciar sesión. Revisa tu código e intenta otra vez.'
+          : err.message);
     }
     // Si entro, el proveedor de sesion redirige solo.
   }
 
-  if (sesion && perfil && !cargandoSesion) {
+  if (sesion && perfil?.activo && !cargandoSesion && !errorPerfil) {
     return <Navigate to={perfil.rol === 'admin' ? '/admin/inventario' : '/venta'} replace />;
   }
 
@@ -69,49 +70,60 @@ export function Entrar() {
 
         {error ? <Aviso tono="error">{error}</Aviso> : null}
 
-        <form onSubmit={(e) => { e.preventDefault(); void entrar(); }}>
-          <Campo etiqueta="Tu código" htmlFor="codigo">
-            <input
-              id="codigo"
-              type="password"
-              inputMode="text"
-              value={codigo}
-              onChange={(e) => { setCodigo(e.target.value); setError(null); }}
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoFocus
-            />
-          </Campo>
+        {sesion && cargandoSesion ? (
+          <Cargando texto="Verificando sesión" />
+        ) : sesion ? (
+          <>
+            <Aviso tono="error" titulo="Acceso al sistema">
+              {errorPerfil ?? 'Tu cuenta está pausada. Pídele al administrador que revise tu acceso.'}
+            </Aviso>
+            <button type="button" className="boton" onClick={() => void cerrarSesion()}>Cerrar sesión</button>
+          </>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); void entrar(); }}>
+            <Campo etiqueta="Tu código" htmlFor="codigo">
+              <input
+                id="codigo"
+                type="password"
+                inputMode="text"
+                value={codigo}
+                onChange={(e) => { setCodigo(e.target.value); setError(null); }}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+              />
+            </Campo>
 
-          <div className="puntos-pin" aria-hidden="true">
-            {Array.from({ length: Math.min(codigo.length, 12) }, (_, i) => (
-              <span key={i} className="lleno" />
-            ))}
-          </div>
+            <div className="puntos-pin" aria-hidden="true">
+              {Array.from({ length: Math.min(codigo.length, 12) }, (_, i) => (
+                <span key={i} className="lleno" />
+              ))}
+            </div>
 
-          <div className="teclado-pin">
-            {TECLAS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => tecla(t)}
-                disabled={entrando}
-                className={t === 'borrar' || t === 'entrar' ? 'tecla-util' : undefined}
-                aria-label={t === 'borrar' ? 'Borrar' : t === 'entrar' ? 'Entrar' : `Dígito ${t}`}
-              >
-                {t === 'borrar' ? 'Borrar' : t === 'entrar' ? 'Entrar' : t}
+            <div className="teclado-pin">
+              {TECLAS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => tecla(t)}
+                  disabled={entrando}
+                  className={t === 'borrar' || t === 'entrar' ? 'tecla-util' : undefined}
+                  aria-label={t === 'borrar' ? 'Borrar' : t === 'entrar' ? 'Entrar' : `Dígito ${t}`}
+                >
+                  {t === 'borrar' ? 'Borrar' : t === 'entrar' ? 'Entrar' : t}
+                </button>
+              ))}
+            </div>
+
+            <div className="acciones">
+              <button type="submit" className="boton" disabled={entrando || codigo.length === 0}>
+                {entrando ? 'Entrando' : 'Entrar'}
               </button>
-            ))}
-          </div>
-
-          <div className="acciones">
-            <button type="submit" className="boton" disabled={entrando || codigo.length === 0}>
-              {entrando ? 'Entrando' : 'Entrar'}
-            </button>
-          </div>
-        </form>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

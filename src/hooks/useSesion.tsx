@@ -80,7 +80,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [sesion?.user?.id]);
 
   const valor = useMemo<EstadoSesion>(
-    () => ({ sesion, perfil, cargando, esAdmin: perfil?.rol === 'admin', errorPerfil }),
+    () => ({ sesion, perfil, cargando, esAdmin: perfil?.activo === true && perfil.rol === 'admin', errorPerfil }),
     [sesion, perfil, cargando, errorPerfil],
   );
 

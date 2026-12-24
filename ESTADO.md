@@ -174,7 +174,7 @@ Al 14/10/2026, cero vulnerabilidades, también en las de desarrollo (`sharp`
 y `source-map-js` se subieron de parche ese día). La que hay que vigilar de
 verdad es `@supabase/supabase-js`, porque es la que habla con la base y la que
 sostiene la sesión. Las mayores de `vite` y `typescript` no corren prisa: este
-proyecto solo tiene `npm run pruebas` para lo que no es base, así que una mayor se prueba a mano o no se prueba.
+proyecto verifica la interfaz con `npm run pruebas` y el acceso SQL con una base aislada.
 
 **`uqr` va fijado en `0.1.2`, sin `^`.** Dibuja el QR de la vitrina. La 0.1.3
 salió en abril de 2026 después de dos años y medio sin versiones, y un paquete
@@ -182,12 +182,11 @@ que despierta así es justo el patrón de una cuenta comprometida. Antes de
 subirlo: leer su código (es uno solo, `dist/index.mjs`) y buscar `fetch`,
 `eval` o `localStorage`, que hoy no tiene.
 
-**`write-excel-file` va fijado en `4.1.17`, sin `^`** (15/12/2026, el Excel de
-Las cuentas). Se carga solo al tocar "Descargar Excel" (`import()` en
-`lib/excelCuentas.ts`) y se usa su entrada `/browser`, que arma el `.xlsx` con
-`fflate`. `npm audit` avisa por `archiver-node` (y su `minimatch`): esa parte es
-de su entrada para Node y no llega al sitio (comprobado: `archiver` no sale en
-`dist/`). Antes de subirlo, mirar que siga así.
+**`write-excel-file` va fijado en `4.1.23`, sin `^`.** Se carga al tocar
+"Descargar Excel" (`import()` en `lib/excelCuentas.ts`) por su entrada
+`/browser`, que arma el `.xlsx` con `fflate`. La fase 1 también actualizó
+React Router a `7.18.5`, `es-toolkit` a `1.54.0` y Vite a `7.3.8`.
+La auditoría de npm quedó con cero alertas.
 
 **La política de seguridad de contenido** (`vite.config.ts`, solo al
 construir) dice que la página carga cosas de sí misma y del proyecto de
