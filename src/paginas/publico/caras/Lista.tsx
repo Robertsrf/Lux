@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { nombreDeTipo } from '../../../lib/familias';
 import type { Familia } from '../../../lib/familias';
-import { formatearEntero } from '../../../lib/dinero';
+import { formatearBcv, formatearEntero } from '../../../lib/dinero';
 import type { ModeloPublico } from '../../../lib/tipos';
 import type { CatalogoLux, Orden } from '../useCatalogoLux';
+import { PRESUPUESTOS } from '../landing/PrimeraVisita';
 import { IcoVolver } from './iconos';
 
 /**
@@ -23,7 +24,9 @@ export function Lista({ c, tarjeta, aviso, listas }: {
   const buscando = texto.trim();
   const quedanPorVer = Math.max(0, c.total - c.modelos.length);
   const mundoObj = mundo ? c.tiposProducto.find((t) => t.clave === mundo) : null;
-  const titulo = categoria
+  const titulo = c.intencion === 'regalo' && !categoria && !buscando ? 'Para regalar'
+    : c.intencion === 'personal' && !categoria && !buscando ? 'Para mí'
+    : categoria
     ? nombreDeTipo(categoria)
     : buscando
       ? `Buscaste “${buscando}”`
@@ -72,6 +75,20 @@ export function Lista({ c, tarjeta, aviso, listas }: {
         </label>
       </div>
 
+      <div className="pub-lista__controles primera-filtros">
+        <label className="pub-selector">
+          <span>Presupuesto</span>
+          <select value={c.limite} onChange={(e) => c.cambiarFiltro('hasta', Number(e.target.value) > 0 ? e.target.value : null)}>
+            <option value={0}>Cualquier precio</option>
+            {(c.limite > 0 && !PRESUPUESTOS.includes(c.limite) ? [...PRESUPUESTOS, c.limite].sort((a, b) => a - b) : PRESUPUESTOS).map((monto) =>
+              <option key={monto} value={monto}>Hasta {formatearBcv(monto)}</option>,
+            )}
+          </select>
+        </label>
+        <label className="primera-filtros__variante"><input type="checkbox" checked={c.conVariante} onChange={(e) => c.cambiarFiltro('variante', e.target.checked ? 'si' : null)} /> Con medida o variante</label>
+        <button type="button" className="pub-enlace" onClick={c.irAProximas}>Ver lo que viene</button>
+      </div>
+
       {aviso}
 
       {listas ? (
@@ -81,7 +98,7 @@ export function Lista({ c, tarjeta, aviso, listas }: {
             <div className="pub-mas">
               <p className="pub-secundario">Viendo {formatearEntero(c.modelos.length)} de {formatearEntero(c.total)}</p>
               <button type="button" className="pub-boton pub-boton--claro" disabled={c.cargandoMas} onClick={() => void c.cargarMas()}>
-                {c.cargandoMas ? 'Trayendo más' : `Ver más joyas · faltan ${formatearEntero(quedanPorVer)}`}
+                {c.cargandoMas ? 'Trayendo más' : `Ver más · faltan ${formatearEntero(quedanPorVer)}`}
               </button>
             </div>
           ) : null}

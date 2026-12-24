@@ -1,5 +1,5 @@
 import { fuenteFoto } from '../../../lib/fotos';
-import { conFoto, etiquetasCortas, nombreConVariante, rangoDe } from '../../../lib/familias';
+import { conFoto, nombreConVariante, rangoDe } from '../../../lib/familias';
 import type { Familia } from '../../../lib/familias';
 import { formatearBcv, formatearBs } from '../../../lib/dinero';
 import type { AcordeResumen } from '../../../lib/tiposProducto';
@@ -60,7 +60,7 @@ export function Tarjeta<T extends PiezaTarjeta>({
   const foto = fuenteFoto(portada.foto_path, portada.foto_thumb_path, ancho === 'estante' ? '(max-width: 640px) 64vw, 280px' : '(max-width: 640px) 46vw, 280px');
   const bs = rangoDe(familia.variantes, (v) => v.precio_bs);
   const bcv = rangoDe(familia.variantes, (v) => v.precio_usd);
-  const etiquetas = etiquetasCortas(familia);
+  const etiquetas = unica ? null : familia.variantes.length + ' opciones';
   const nombre = unica ? nombreConVariante(m.nombre, m.variante) : m.nombre;
   const quedan = pedido ? familia.variantes.reduce((n, v) => n + pedido.disponible(v.id), 0) : 0;
   const puestas = pedido ? familia.variantes.reduce((n, v) => n + pedido.llevas(v.id), 0) : 0;
@@ -90,13 +90,15 @@ export function Tarjeta<T extends PiezaTarjeta>({
             aria-label={unica ? `Agregar ${nombre} a mi pedido` : `Elegir opción de ${m.nombre}${puestas > 0 ? `, llevas ${puestas}` : ''}`}
           >
             <IcoMas />
+            <span>{unica ? 'Agregar' : 'Elegir'}</span>
             {!unica && puestas > 0 ? <span className="pub-bolsa__n" aria-hidden="true">{puestas}</span> : null}
           </button>
         ) : null}
       </div>
       <div className="pub-tarjeta__cuerpo">
         {marca ? <p className="pub-tarjeta__marca">{marca}</p> : null}
-        <h3 className="pub-tarjeta__nombre">{m.nombre}</h3>
+        <h3 className="pub-tarjeta__nombre">{nombre}</h3>
+        <button type="button" className="pub-enlace pub-tarjeta__detalle" onClick={alVer} aria-label={`Ver detalles de ${nombre}`}>Ver detalles</button>
         {etiquetas ? <p className="pub-tarjeta__medidas">{etiquetas}</p> : null}
         {resumen ? <p className="pub-tarjeta__medidas">{resumen}</p> : null}
         {acordes && acordes.length > 0 ? (

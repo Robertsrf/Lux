@@ -121,16 +121,50 @@ export function useCatalogoLux() {
   const paso: 'catalogo' | 'pedido' = parametros.get('paso') === 'pedido' ? 'pedido' : 'catalogo';
   // Para quién: va en la ruta y se conserva al cambiar de tipo (ElegirPara).
   const para = paraDeRuta(parametros.get('para'));
+  const intencion = parametros.get('elegir');
+  const presupuesto = Number(parametros.get('hasta'));
+  const limite = Number.isFinite(presupuesto) && presupuesto > 0 ? presupuesto : 0;
+  const conVariante = parametros.get('variante') === 'si';
+  function cambiarFiltro(clave: string, valor: string | null) {
+    setParametros((prev) => {
+      const p = new URLSearchParams(prev);
+      if (valor) p.set(clave, valor);
+      else p.delete(clave);
+      if (!p.has('tipo') && !p.has('mundo') && !p.has('ver')) p.set('ver', 'todas');
+      return p;
+    }, { replace: true });
+  }
+  function explorar(elegir: 'personal' | 'regalo' | 'perfumes', hasta: number) {
+    setTexto('');
+    setOrden('nombre');
+    setParametros({
+      elegir,
+      ...(elegir === 'perfumes' ? { tipo: 'perfume' } : elegir === 'personal' ? { mundo: 'joya' } : { ver: 'todas' }),
+      ...(hasta > 0 ? { hasta: String(hasta) } : {}),
+    });
+  }
   const conPara = (p: Record<string, string>): Record<string, string> => (para ? { ...p, para } : p);
   const setPaso = (p: 'catalogo' | 'pedido') => {
     // Sin replace: cada cambio deja su huella en el historial.
-    setParametros(conPara(p === 'pedido' ? { paso: 'pedido' } : {}));
+    setParametros((prev) => {
+      const q = new URLSearchParams(prev);
+      if (p === 'pedido') q.set('paso', p);
+      else q.delete('paso');
+      return q;
+    });
   };
   // El tipo va en la ruta: el botón de atrás del teléfono vuelve del tipo al
   // inicio, que es lo que la clienta espera.
   const categoria = parametros.get('tipo');
   const mundo = !categoria ? parametros.get('mundo') : null;
-  const setCategoria = (c: string | null) => setParametros(conPara(c ? { tipo: c } : {}));
+  const setCategoria = (c: string | null) => {
+    if (!c) { setParametros(conPara({})); return; }
+    const p = new URLSearchParams(parametros);
+    p.delete('mundo');
+    p.delete('ver');
+    p.set('tipo', c);
+    setParametros(p);
+  };
   const irAMundo = (clave: string) => {
     // Un mundo con su propia categoría (reloj, cartera, perfume) abre directo esa categoría;
     // "joya" agrupa todas las categorías de joyería intercaladas.
@@ -138,19 +172,34 @@ export function useCatalogoLux() {
     else setParametros(conPara({ tipo: clave }));
   };
   // "Todo el catálogo", junto y en orden variado.
+  const verProximas = parametros.get('ver') === 'proximas';
   const verTodas = !categoria && !mundo && parametros.get('ver') === 'todas';
-  const irATodas = () => setParametros(conPara({ ver: 'todas' }));
+  const irAProximas = () => {
+    setTexto('');
+    setOrden('nombre');
+    setParametros({ ver: 'proximas' });
+  };
+  const irATodas = () => {
+    const p = new URLSearchParams(parametros);
+    p.delete('tipo');
+    p.delete('mundo');
+    p.delete('elegir');
+    p.set('ver', 'todas');
+    setParametros(p);
+  };
   // Cambiar de "Dama" a "Caballero" no es un paso atrás: reemplaza.
   const elegirPara = (x: Para | null) => {
-    const p: Record<string, string> = categoria ? { tipo: categoria } : mundo ? { mundo } : verTodas ? { ver: 'todas' } : {};
-    setParametros(x ? { ...p, para: x } : p, { replace: true });
+    const p = new URLSearchParams(parametros);
+    if (x) p.set('para', x);
+    else p.delete('para');
+    setParametros(p, { replace: true });
   };
-  const enLista = Boolean(categoria || mundo || verTodas || texto.trim() || orden !== 'nombre');
+  const enLista = Boolean(categoria || mundo || verTodas || texto.trim() || orden !== 'nombre' || limite > 0 || conVariante);
   // La primera pieza que agrega: se le dice dónde quedó y cómo sigue.
   const [recienAgregada, setRecienAgregada] = useState(false);
   const yaSeDijo = useRef(false);
   // De qué consulta son las filas que hay.
-  const consultaActual = `${categoria ?? (mundo ? `m:${mundo}` : verTodas ? '*' : '')}|${texto.trim()}|${orden}|${para ?? ''}`;
+  const consultaActual = `${categoria ?? (mundo ? `m:${mundo}` : verTodas ? '*' : '')}|${texto.trim()}|${orden}|${para ?? ''}|${limite}|${conVariante}`;
   const [cargadoPara, setCargadoPara] = useState<string | null>(null);
   const turno = useRef(0);
   // Los datos de la clienta viven aqui y no en el formulario: si vuelve a
@@ -171,6 +220,10 @@ export function useCatalogoLux() {
   // Lo que viene en un lote que todavía no llega (pedido del dueño del
   // 20/10/2026): se enseña para antojar, nunca para pedir. Su propio visor,
   // sin el botón de agregar.
+  const [proximosCargando, setProximosCargando] = useState(true);
+  const [errorProximos, setErrorProximos] = useState<string | null>(null);
+  const [intentoProximos, setIntentoProximos] = useState(0);
+  const recargarProximos = () => setIntentoProximos((intento) => intento + 1);
   const [proximos, setProximos] = useState<ModeloProximo[]>([]);
   const [totalProximos, setTotalProximos] = useState(0);
   const [todosProximos, setTodosProximos] = useState(false);
@@ -201,6 +254,8 @@ export function useCatalogoLux() {
       for (const cl of clavesNoJoya) q = q.neq('categoria', cl);
     }
     if (para) q = q.in('para', paraQueVe(para));
+    if (limite > 0) q = q.lte('precio_usd', limite);
+    if (conVariante) q = q.not('variante', 'is', null);
     if (texto.trim()) {
       const t = texto.trim().replace(/[%,()"\\:]/g, ' ');
       const extraFam = familiasPorFicha.length > 0 ? `,familia.in.(${familiasPorFicha.join(',')})` : '';
@@ -215,7 +270,7 @@ export function useCatalogoLux() {
       : q.order('precio_usd', { ascending: orden === 'menor' }).order('nombre', { ascending: true });
     const hasta = (enLista && !intercalar) ? desde + POR_TANDA - 1 : TOPE_INICIO - 1;
     return q.order('familia', { ascending: true }).order('id', { ascending: true }).range(desde, hasta);
-  }, [texto, categoria, mundo, clavesNoJoya, familiasPorFicha, orden, enLista, para]);
+  }, [texto, categoria, mundo, clavesNoJoya, familiasPorFicha, orden, enLista, para, limite, conVariante]);
 
   const recordar = useCallback((filas: ModeloPublico[]) => {
     setConocidos((prev) => {
@@ -255,9 +310,11 @@ export function useCatalogoLux() {
   }, [consulta, recordar, consultaActual]);
 
   async function cargarMas() {
+    const mio = turno.current;
     setCargandoMas(true);
     const { data, error: err, count } = await consulta(modelos.length);
     setCargandoMas(false);
+    if (mio !== turno.current) return;
     if (err) { setError(mensajeDeError(err)); return; }
     const filas = (data as unknown as ModeloPublico[] | null) ?? [];
     setModelos((prev) => {
@@ -280,7 +337,7 @@ export function useCatalogoLux() {
   // Al cambiar de tipo o de paso, arriba. Antes "Tu pedido" abría con el
   // desplazamiento del catálogo: lo primero que se veía era el botón de
   // apartar apagado y la cédula fuera de la pantalla.
-  useEffect(() => { window.scrollTo(0, 0); }, [categoria, mundo, verTodas, paso]);
+  useEffect(() => { window.scrollTo(0, 0); }, [categoria, mundo, verTodas, verProximas, paso]);
   // "Ver todas" desaparece al tocarlo: el foco pasa al título del tipo, y no
   // se pierde al principio de la página.
   const tituloLista = useRef<HTMLHeadingElement>(null);
@@ -293,12 +350,10 @@ export function useCatalogoLux() {
     return () => window.clearTimeout(id);
   }, [recienAgregada]);
 
-  // Lo próximo se pide una vez y se filtra aquí con la búsqueda y la
-  // categoría: son pocas piezas. Su error se mira y a propósito no se
-  // enseña: si esta sección falla, el catálogo de verdad sigue entero, y
-  // un aviso rojo por un adelanto asustaría a la clienta por nada.
   useEffect(() => {
     let vivo = true;
+    setProximosCargando(true);
+    setErrorProximos(null);
     void (async () => {
       let q = supabase
         .from('v_proximamente')
@@ -308,13 +363,15 @@ export function useCatalogoLux() {
         .order('categoria', { ascending: true }).order('nombre', { ascending: true })
         .order('familia', { ascending: true }).order('id', { ascending: true })
         .range(0, TOPE_PROXIMO - 1);
-      if (err || !vivo) return;
+      if (!vivo) return;
+      setProximosCargando(false);
+      setErrorProximos(err ? mensajeDeError(err) : null);
       const filas = (data as unknown as ModeloProximo[] | null) ?? [];
       setProximos(filas);
       setTotalProximos(count ?? filas.length);
     })();
     return () => { vivo = false; };
-  }, [para]);
+  }, [para, intentoProximos]);
 
   // Las categorias se piden una sola vez y sin filtrar: si salieran de lo
   // que ya esta en pantalla, elegir una haria desaparecer a las demas. Las
@@ -449,13 +506,13 @@ export function useCatalogoLux() {
         titulo: 'Apártalas con tu cédula',
         texto: reglas
           ? `Sin pagar todavía: te las guardamos ${decirMinutos(reglas.reserva_minutos)} mientras pagas.`
-          : 'Sin pagar todavía: te las guardamos un rato mientras pagas.',
+          : 'Consulta el tiempo de reserva al cotizar tu pedido.',
       },
       {
         titulo: 'Paga por pago móvil',
         texto: reglas
           ? `El total, o al menos el ${formatearDescuento(reglas.apartado_inicial_pct)} para apartarlas ${reglas.apartado_dias} días y pagar lo demás por partes. Cada pago lo reportas con su referencia en la página de tu pedido.`
-          : 'El total, o solo una parte para apartarlas unos días y pagar lo demás por partes. Cada pago lo reportas con su referencia en la página de tu pedido.',
+          : 'Reporta cada pago con su referencia en la página de tu pedido. Al cotizar verás las condiciones para apartar.',
       },
       {
         titulo: 'Retíralo o te lo enviamos',
@@ -489,10 +546,9 @@ export function useCatalogoLux() {
     p.delete('pieza');
     setParametros(p, { replace: true });
   };
-  const piezaConocida = pieza !== null && conocidos.has(pieza);
   const piezaProximaConocida = pieza !== null && proximos.some((m) => m.id === pieza);
   useEffect(() => {
-    if (pieza === null || piezaConocida || piezaProximaConocida) return;
+    if (pieza === null || piezaProximaConocida) return;
     let vivo = true;
     setPiezaFuera({ id: pieza, estado: 'cargando' });
     void (async () => {
@@ -517,7 +573,7 @@ export function useCatalogoLux() {
       setPiezaFuera({ id: pieza, estado: 'proxima', filas: filas.some((x) => x.id === p.id) ? filas : [p, ...filas] });
     })();
     return () => { vivo = false; };
-  }, [pieza, piezaConocida, piezaProximaConocida, recordar, intentoPieza]);
+  }, [pieza, piezaProximaConocida, recordar, intentoPieza]);
   const piezaCargada = useMemo<EstadoPieza | null>(() => {
     if (pieza === null) return null;
     const m = conocidos.get(pieza);
@@ -764,9 +820,16 @@ export function useCatalogoLux() {
     setCategoria,
     irAMundo,
     verTodas,
+    verProximas,
+    irAProximas,
     irATodas,
     elegirPara,
     enLista,
+    intencion,
+    limite,
+    conVariante,
+    cambiarFiltro,
+    explorar,
     recienAgregada,
     setRecienAgregada,
     yaSeDijo,
@@ -794,6 +857,9 @@ export function useCatalogoLux() {
     armandoBase,
     setArmandoBase,
     proximos,
+    proximosCargando,
+    errorProximos,
+    recargarProximos,
     setProximos,
     totalProximos,
     setTotalProximos,

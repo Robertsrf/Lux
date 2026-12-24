@@ -117,6 +117,7 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
         </div>
 
         <h2 className="pub-pedido__paso"><span aria-hidden="true">2</span> Tus datos</h2>
+        <p className="pub-secundario">Usamos tu cédula para identificar el pedido y confirmar el retiro. Los datos de contacto y envío nos permiten coordinar la entrega contigo.</p>
         <TusDatos valor={datos} alCambiar={c.setDatos} />
 
         <h2 className="pub-pedido__paso"><span aria-hidden="true">3</span> Cómo lo recibes</h2>
@@ -150,7 +151,9 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
 
         {/* Antes del botón, lo que pasa al tocarlo, con las cifras de verdad. */}
         <div className="pub-pedido__que-pasa">
-          <p className="pub-pedido__rotulo">Qué pasa al apartar</p>
+          <h2 className="pub-pedido__paso">Revisa antes de reservar</h2>
+          {precio ? <p><strong>{formatearBs(precio.total_bs)} · {formatearBcv(precio.total_usd)}</strong> · {entrega === 'tienda' ? 'Retiro en tienda' : 'Envío por ' + c.empresa.toUpperCase() + ' (flete aparte)'}</p> : null}
+          <p className="pub-pedido__rotulo">Pago móvil y plazo de apartado</p>
           <p className="pub-prosa">
             {reglas
               ? `Tus piezas quedan guardadas a tu nombre ${decirMinutos(reglas.reserva_minutos)}. En la página de tu pedido pagas el total, o al menos el ${formatearDescuento(reglas.apartado_inicial_pct)} para apartarlas ${reglas.apartado_dias} días y pagar lo demás por partes. Si no terminas de pagar a tiempo, lo abonado no se devuelve y las piezas vuelven a la venta.`
@@ -159,13 +162,14 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
           </p>
         </div>
 
+        {whatsappTienda ? <p className="pub-secundario">Si tienes dudas sobre la garantía o la entrega, <a href={whatsappTienda} target="_blank" rel="noopener noreferrer">consúltanos por WhatsApp</a>.</p> : null}
         <div className="pub-pedido__acciones">
           <button
             type="button" className="pub-boton pub-boton--ancho"
             disabled={c.reservando || !precio || !listos || faltaEnvio}
             onClick={() => void c.reservar()}
           >
-            {c.reservando ? 'Apartando' : 'Apartar mis piezas'}
+            {c.reservando ? 'Reservando' : 'Reservar mis piezas'}
           </button>
           {/* Un botón apagado sin explicación es una trampa. */}
           {!listos

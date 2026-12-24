@@ -1,3 +1,4 @@
+import { useOperacionDeConteo } from '../../hooks/useOperacionDeVenta';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { supabase, mensajeDeError } from '../../lib/supabase';
@@ -123,6 +124,7 @@ export function ConteoSemanal() {
   const [texto, setTexto] = useState('');
   const [notas, setNotas] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const operarConteo = useOperacionDeConteo();
   const [ceroAFaltan, setCeroAFaltan] = useState(false);
   const [anteriores, setAnteriores] = useState<ConteoAnterior[]>([]);
   const [detalleDe, setDetalleDe] = useState<number | null>(null);
@@ -389,7 +391,7 @@ export function ConteoSemanal() {
   }
 
   async function guardar() {
-    if (ubicacionId === null || cuentas.contadas.length === 0) return;
+    if (guardando || ubicacionId === null || cuentas.contadas.length === 0) return;
     setGuardando(true);
     setError(null);
     const detalle = cuentas.contadas.map((p) => ({
@@ -397,7 +399,7 @@ export function ConteoSemanal() {
       contada: contado.get(p.modelo_id) ?? 0,
       vista: p.vista,
     }));
-    const { data, error: err } = await supabase.rpc('registrar_conteo', {
+    const { data, error: err } = await operarConteo('registrar_conteo', {
       p_ubicacion_id: ubicacionId,
       p_detalle: detalle,
       p_notas: notas.trim() || null,

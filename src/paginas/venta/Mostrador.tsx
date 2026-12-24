@@ -107,6 +107,8 @@ export function Mostrador() {
 
   const [ubicacionId, setUbicacionId] = useState<number | null>(null);
   const [tipo, setTipo] = useState('');
+  const [existencia, setExistencia] = useState<'disponible' | 'apartada'>('disponible');
+  const consultaEnCurso = useRef(0);
   const [tipos, setTipos] = useState<string[]>([]);
   const [texto, setTexto] = useState('');
   const [modelos, setModelos] = useState<ModeloEnUbicacion[]>([]);
@@ -298,8 +300,7 @@ export function Mostrador() {
         .from('v_venta_ubicacion')
         .select('categoria')
         .eq('ubicacion_id', ubicacionId)
-        .gt('cantidad', 0)
-        .limit(2000);
+          .limit(2000);
       if (!vigente) return;
       const lista = [...new Set(((data as { categoria: string | null }[] | null) ?? [])
         .map((f) => (f.categoria ?? '').trim())
@@ -324,6 +325,7 @@ export function Mostrador() {
 
   const cargar = useCallback(async () => {
     if (ubicacionId === null) return;
+    const turno = ++consultaEnCurso.current;
     setCargando(true);
     setError(null);
 
@@ -331,10 +333,10 @@ export function Mostrador() {
       .from('v_venta_ubicacion')
       .select(COLUMNAS)
       .eq('ubicacion_id', ubicacionId)
-      .gt('cantidad', 0)
       .order('nombre', { ascending: true })
       .limit(LIMITE);
 
+    consulta = consulta.gt(existencia === 'disponible' ? 'cantidad' : 'apartadas', 0);
     if (tipo) consulta = consulta.eq('categoria', tipo);
 
     if (texto.trim()) {
@@ -343,14 +345,19 @@ export function Mostrador() {
     }
 
     const { data, error: err } = await consulta;
+    if (turno !== consultaEnCurso.current) return;
     if (err) setError(mensajeDeError(err));
     setModelos((data as unknown as ModeloEnUbicacion[] | null) ?? []);
     setCargando(false);
-  }, [ubicacionId, texto, tipo]);
+  }, [ubicacionId, texto, tipo, existencia]);
 
   useEffect(() => {
+    setCargando(true);
     const t = setTimeout(() => void cargar(), texto ? 300 : 0);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      consultaEnCurso.current++;
+    };
   }, [cargar, texto]);
 
   useEffect(() => {
@@ -680,7 +687,7 @@ export function Mostrador() {
     const extraEnOrden = !t.extraIlegible && !t.extraSinNota;
     const conExtra = t.extraBs > 0 || t.extraIlegible;
     const listoParaCobrar = Boolean(metodo) && (Boolean(cliente) || sinCliente) && estadoDescuento === 'listo'
-      && !carrito.cobrando && carrito.lineas.length > 0 && extraEnOrden;
+      && !carrito.cobrando && !guardandoFicha && carrito.lineas.length > 0 && extraEnOrden;
     const previa = aparta ? cuentaDelApartado() : null;
     const cuentaCredito = credito ? cuentaDelCredito() : null;
     // Un apartado de verdad: con la clienta, al menos el minimo, y menos
@@ -717,6 +724,7 @@ export function Mostrador() {
           <ResumenErrores titulo="No se registro la venta">{carrito.error}</ResumenErrores>
         ) : null}
 
+        <h2>Piezas y descuentos</h2>
         {carrito.avisoCodigo ? <Aviso tono="alerta" titulo="Un código se cayó">{carrito.avisoCodigo}</Aviso> : null}
         {carrito.codigos.map((c) => (
           <div className="aviso aviso--exito codigo-puesto" key={c.codigo}>
@@ -1006,7 +1014,7 @@ export function Mostrador() {
             se pregunta mientras se envuelve, no mientras se cobra. De aqui
             salen la garantia y los meses de lavado y abrillantado: una
             venta sin nombre no se los puede dar a nadie. */}
-        <h2>Quién se lo lleva</h2>
+        <h2>Clienta</h2>
         <div className="panel">
           <BuscadorCliente
             valor={cliente}
@@ -1032,7 +1040,31 @@ export function Mostrador() {
           ) : null}
         </div>
 
-        <h2>Como paga</h2>
+        <h2>Modalidad</h2>
+        {/* Se lo lleva o lo aparta. Apartar: paga al menos el minimo, la
+            pieza se queda aqui y tiene unos dias para pagar lo demas; si no,
+            pierde lo abonado. Lo demas se carga en Pedidos, abono por abono. */}
+        {/* A crédito: con cualquier clienta, de la lista o nueva (#77). Se
+            lleva las piezas hoy y paga en los días que se escriben aquí. */}
+        {(reglaApartado || cliente) ? (
+          <div className="metodos-pago cobro-parte" role="group" aria-label="Se lo lleva, lo aparta o a crédito">
+            <button type="button" aria-pressed={!aparta && !credito} onClick={() => { setAparta(false); setCredito(false); }}>
+              Contado
+            </button>
+            {reglaApartado ? (
+              <button type="button" aria-pressed={aparta} onClick={() => { setAparta(true); setCredito(false); }}>
+                Apartado
+              </button>
+            ) : null}
+            {cliente ? (
+              <button type="button" aria-pressed={credito} onClick={() => { setCredito(true); setAparta(false); }}>
+                A crédito
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <h2>Método de pago</h2>
         <div className="metodos-pago" style={{ marginTop: 'var(--e-3)' }}>
           {METODOS_PAGO.map((m) => (
             <button
@@ -1051,29 +1083,6 @@ export function Mostrador() {
             Cobra <strong>{formatearBinance(t.totalBinance)}</strong>: el total en bolívares a la
             tasa Binance de hoy, {formatearTasa(tasa.tasa_venta)} Bs por dólar.
           </p>
-        ) : null}
-
-        {/* Se lo lleva o lo aparta. Apartar: paga al menos el minimo, la
-            pieza se queda aqui y tiene unos dias para pagar lo demas; si no,
-            pierde lo abonado. Lo demas se carga en Pedidos, abono por abono. */}
-        {/* A crédito: con cualquier clienta, de la lista o nueva (#77). Se
-            lleva las piezas hoy y paga en los días que se escriben aquí. */}
-        {metodo && (reglaApartado || cliente) ? (
-          <div className="metodos-pago cobro-parte" role="group" aria-label="Se lo lleva, lo aparta o a crédito">
-            <button type="button" aria-pressed={!aparta && !credito} onClick={() => { setAparta(false); setCredito(false); }}>
-              Pagó todo
-            </button>
-            {reglaApartado ? (
-              <button type="button" aria-pressed={aparta} onClick={() => { setAparta(true); setCredito(false); }}>
-                Lo aparta
-              </button>
-            ) : null}
-            {cliente ? (
-              <button type="button" aria-pressed={credito} onClick={() => { setCredito(true); setAparta(false); }}>
-                A crédito
-              </button>
-            ) : null}
-          </div>
         ) : null}
 
         {/* Para el inventario de un revendedor (#72): no se aparta para su
@@ -1132,7 +1141,7 @@ export function Mostrador() {
               </Aviso>
             ) : null}
             <Campo
-              etiqueta={enDolares ? 'Si paga algo hoy · $' : 'Si paga algo hoy · Bs'}
+              etiqueta={enDolares ? 'Si paga algo hoy · $ Binance' : 'Si paga algo hoy · Bs'}
               htmlFor="cobro-credito-abono"
               pista={enDolares
                 ? 'Opcional. En dólares; se pasa a bolívares a la tasa Binance de hoy.'
@@ -1152,7 +1161,7 @@ export function Mostrador() {
                 <p className="campo__error" role="alert">
                   {cuentaCredito.pasa
                     ? `Eso es más que el total, ${formatearBs(t.totalBs)}.`
-                    : 'Eso ya es el total: toca "Pagó todo" y regístrala como venta.'}
+                    : 'Eso ya es el total: toca "Contado" y regístrala como venta.'}
                 </p>
               ) : cuentaCredito.sobreTope ? (
                 <p className="campo__error" role="alert">
@@ -1177,7 +1186,7 @@ export function Mostrador() {
               {' '}si no, pierde lo abonado y las piezas vuelven a la venta.
             </p>
             <Campo
-              etiqueta={enDolares ? 'Cuánto paga ahora · $' : 'Cuánto paga ahora · Bs'}
+              etiqueta={enDolares ? 'Cuánto paga ahora · $ Binance' : 'Cuánto paga ahora · Bs'}
               htmlFor="cobro-abono"
               pista={enDolares
                 ? 'En dólares. Se pasa a bolívares a la tasa Binance de hoy.'
@@ -1219,7 +1228,7 @@ export function Mostrador() {
             <p className="campo__error" role="alert">
               {previa.pasa
                 ? `Eso es más que el total, ${formatearBs(t.totalBs)}.`
-                : 'Eso ya es el total: toca "Pagó todo" y regístrala como venta.'}
+                : 'Eso ya es el total: toca "Contado" y regístrala como venta.'}
             </p>
           ) : !previa.llega ? (
             <p className="campo__error" role="alert">
@@ -1233,6 +1242,18 @@ export function Mostrador() {
             </p>
           )
         ) : null}
+
+        <div className="panel cobro-revision">
+          <h2>Revisa antes de registrar</h2>
+          <dl>
+            <div><dt>Modalidad</dt><dd>{credito ? 'Crédito' : aparta ? 'Apartado' : 'Contado'}</dd></div>
+            <div><dt>Clienta</dt><dd>{nombreCliente || (sinCliente ? 'Sin ficha' : 'Por elegir')}</dd></div>
+            <div><dt>Total de la operación</dt><dd>{formatearBs(t.totalBs)} · {formatearBcv(t.totalBcv)}</dd></div>
+            {metodo ? <div><dt>Método</dt><dd>{METODOS_PAGO.find((m) => m.valor === metodo)?.texto}</dd></div> : null}
+            {referencia.trim() && metodo && PIDE_REFERENCIA.includes(metodo) ? <div><dt>Referencia</dt><dd>{referencia.trim()}</dd></div> : null}
+          </dl>
+          {!enPersona && metodo ? <p className="campo__pista">Si el pago está en el banco, puedes registrarlo como comprobado. Si aún esperas confirmación, elige la opción por verificar.</p> : null}
+        </div>
 
         {credito ? (
           <div className="acciones">
@@ -1338,7 +1359,7 @@ export function Mostrador() {
         ) : aparta && conExtra ? (
           <p className="campo__error" role="alert">
             Lo de fuera del catálogo no se aparta. Quítalo para apartar las piezas, o cobra todo
-            junto con "Pagó todo".
+            junto con "Contado".
           </p>
         ) : t.extraSinNota ? (
           <p className="campo__pista">Falta decir qué es lo que sumas fuera del catálogo.</p>
@@ -1362,7 +1383,7 @@ export function Mostrador() {
     ? null
     : familias.find((f) => f.clave === familiaAbierta)
       ?? (familiaSugerida?.clave === familiaAbierta ? familiaSugerida : null);
-  const filtrando = Boolean(texto.trim() || tipo);
+  const filtrando = Boolean(texto.trim() || tipo || existencia === 'apartada');
 
   return (
     <div className={carrito.totales.piezas > 0 ? 'pagina mostrador mostrador--venta pagina--con-barra' : 'pagina mostrador mostrador--venta'}>
@@ -1397,7 +1418,7 @@ export function Mostrador() {
       ))}
 
       {exito ? <Aviso tono="exito">{exito}</Aviso> : null}
-      {error ? <Aviso tono="error" titulo="No se pudo cargar el catálogo">{error}</Aviso> : null}
+      {error ? <Aviso tono="error" titulo="No se pudo cargar el catálogo">{error}<button type="button" className="boton boton--secundario" onClick={() => void cargar()}>Reintentar</button></Aviso> : null}
       {!tasa ? (
         <Aviso tono="alerta" titulo="Sin tasa vigente">
           No se puede cobrar sin la tasa del día. <Link to="/tasas">Fíjala en Tasas</Link> y vuelve.
@@ -1440,6 +1461,12 @@ export function Mostrador() {
           </select>
         </Campo>
 
+        <Campo etiqueta="Disponibilidad" htmlFor="existencia-venta">
+          <select id="existencia-venta" value={existencia} onChange={(e) => setExistencia(e.target.value === 'apartada' ? 'apartada' : 'disponible')}>
+            <option value="disponible">Disponibles</option>
+            <option value="apartada">Con unidades apartadas</option>
+          </select>
+        </Campo>
         <div className="filtros-mostrador__buscar">
           <Campo etiqueta="Buscar" htmlFor="buscar-venta">
             <input
@@ -1461,7 +1488,7 @@ export function Mostrador() {
 
       {cargando ? (
         <Cargando texto="Buscando piezas" />
-      ) : familias.length === 0 ? (
+      ) : error ? null : familias.length === 0 ? (
         <Vacio titulo={filtrando ? 'Ninguna pieza coincide' : `Aún no hay piezas en ${ubicacion?.nombre ?? 'esta ubicación'}`}>
           <p>{filtrando ? 'Prueba con otro nombre, otro tipo o borra la búsqueda.' : 'Un administrador tiene que cargarlas primero.'}</p>
         </Vacio>
@@ -1675,7 +1702,7 @@ export function Mostrador() {
               ) : null}
             </div>
             <div className="barra-carrito__total">
-              {formatearBs(carrito.totales.totalBs)}
+              {formatearBs(carrito.totales.totalBs)} <small>{formatearBcv(carrito.totales.totalBcv)}</small>
               {carrito.totales.ahorroBs > 0 ? (
                 <span className="barra-carrito__ahorro">ahorra {formatearBs(carrito.totales.ahorroBs)}</span>
               ) : null}

@@ -17,7 +17,7 @@ import { Galeria } from './Galeria';
 import { Buscamos, Nosotros } from './Historia';
 import { Materiales } from './Materiales';
 import { Portada } from './Portada';
-import { Puertas } from './Puertas';
+import { SeleccionesRecientes } from './PrimeraVisita';
 import { Redes } from './Redes';
 import {
   SeccionComoPedir, SeccionEstantes, SeccionProximamente, SeccionTipos,
@@ -79,21 +79,7 @@ function Seccion({ id, tipo, children }: { id: string; tipo: TipoSeccion; childr
   return <div id={id} ref={ref} className={clase} data-tipo={tipo}>{children}</div>;
 }
 
-/**
- * El inicio del catálogo público. Lo arman las secciones que el dueño
- * eligió en el panel (`v_landing`): portada con slider, cintas de ofertas,
- * tipos, estantes, historia, materiales, galería, video, redes... en el
- * orden que quiso. Las tres puertas (Joyas, Ofertas, Lo que viene) van
- * fijas arriba.
- *
- * SIN LA LANDING (`secciones` null: el SQL #65 todavía no está o la lectura
- * falló) se dibuja el inicio de siempre, en su orden de siempre, y la clienta
- * no se entera. Eso es lo que hace seguro desplegar primero el SQL y después
- * el navegador, o al revés.
- *
- * Un tipo sin componente (las ofertas, hasta que se dibujen) no sale ni
- * deja un hueco.
- */
+/** La portada y la guía permanecen montadas mientras se carga la edición de la landing. */
 export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsapp, portadaDeHoy, buscador, aviso }: PropsLanding) {
   const encendidas = ofertas?.ofertas?.encendidas === true;
   const datosOfertas = ofertas?.ofertas ?? null;
@@ -126,20 +112,10 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
     };
   }, [secciones, datosOfertas, hayPiezas, hayAcciones, catalogo.irATodas, catalogo.irATipo, catalogo.irAMundo, catalogo.mundos, catalogo.proximas.length, whatsapp]);
 
-  if (secciones === null) {
-    return (
-      <>
-        {portadaDeHoy}
-        {buscador}
-        {aviso}
-        <SeccionTipos c={catalogo} />
-        <SeccionEstantes c={catalogo} />
-        <SeccionComoPedir c={catalogo} />
-        <SeccionProximamente c={catalogo} />
-        {!catalogo.cargando ? <LaTienda id="la-tienda" textos={textos} /> : null}
-      </>
-    );
-  }
+  const ordenadas = useMemo(() => {
+    const prioridad = (t: TipoSeccion) => t === 'tipos' ? 0 : t === 'estantes' ? 1 : t === 'portada' ? 3 : 2;
+    return [...(secciones ?? [])].sort((a, b) => prioridad(a.tipo) - prioridad(b.tipo));
+  }, [secciones]);
 
   function dibujar(s: SeccionLanding): ReactNode | undefined {
     switch (s.tipo) {
@@ -147,7 +123,6 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
       case 'cintas': return <Cintas ofertas={encendidas ? (ofertas?.ofertas ?? null) : null} />;
       case 'tipos': return <SeccionTipos c={catalogo} />;
       case 'estantes': return <SeccionEstantes c={catalogo} />;
-      case 'como_pedir': return <SeccionComoPedir c={catalogo} />;
       case 'proximamente': return <SeccionProximamente c={catalogo} />;
       case 'nosotros': return <Nosotros seccion={s} />;
       case 'buscamos': return <Buscamos seccion={s} />;
@@ -173,39 +148,33 @@ export function Landing({ secciones, catalogo, ofertas, acciones, textos, whatsa
     }
   }
 
-  // "Catálogo primero" (22/12/2026): portada + cintas, enseguida Mundos grandes
-  // con foto (`tipos`) y productos con precio (`estantes`), y después las
-  // ofertas, historia, materiales y galería sin tocar `landing_secciones`.
-  const ordenadas = useMemo(() => {
-    const prioridad = (t: TipoSeccion) => (t === 'portada' ? 0 : t === 'cintas' ? 1 : t === 'tipos' ? 2 : t === 'estantes' ? 3 : 4);
-    return [...(secciones ?? [])].sort((a, b) => prioridad(a.tipo) - prioridad(b.tipo));
-  }, [secciones]);
-
   const partes: ReactNode[] = [];
-  let buscadorPuesto = false;
-  const ponerBuscador = () => {
-    if (buscadorPuesto) return;
-    buscadorPuesto = true;
-    partes.push(<div key="buscador">{buscador}{aviso}</div>);
-  };
   // `seccion-<tipo>` es de la primera de cada tipo (a ella lleva `seccion:<tipo>`); las demás llevan también su id.
   const tiposVistos = new Set<string>();
   for (const s of ordenadas) {
+    if (s.tipo === 'como_pedir') continue;
     const nodo = dibujar(s);
     if (nodo === undefined) continue;
-    // El buscador va justo después de la portada y las cintas.
-    if (s.tipo !== 'portada' && s.tipo !== 'cintas') ponerBuscador();
     const idDom = tiposVistos.has(s.tipo) ? `${idSeccion(s.tipo)}-${s.id}` : idSeccion(s.tipo);
     tiposVistos.add(s.tipo);
     partes.push(<Seccion key={s.id} id={idDom} tipo={s.tipo}>{nodo}</Seccion>);
   }
-  ponerBuscador();
 
   return (
     <ProveedorLanding valor={contexto}>
-      <h1 className="visualmente-oculto">Lux by Emory: joyas, relojes, carteras y perfumes</h1>
-      <Puertas />
-      {partes}
+      {portadaDeHoy}
+      {buscador}
+      {aviso}
+      <div id={idSeccion('como_pedir')}><SeccionComoPedir c={catalogo} /></div>
+      <SeleccionesRecientes catalogo={catalogo} />
+      {secciones === null ? (
+        <>
+          <SeccionTipos c={catalogo} />
+          <SeccionEstantes c={catalogo} />
+          <SeccionProximamente c={catalogo} />
+          {!catalogo.cargando ? <LaTienda id="la-tienda" textos={textos} /> : null}
+        </>
+      ) : partes}
     </ProveedorLanding>
   );
 }

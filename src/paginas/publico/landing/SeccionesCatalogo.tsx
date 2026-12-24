@@ -30,7 +30,7 @@ export interface PropsCatalogo {
   irATipo: (categoria: string) => void;
   irAMundo: (clave: string) => void;
   pasos: PasoPedido[];
-  pieComoPedir: string | null;
+  pieComoPedir: ReactNode;
   proximas: Familia<ModeloProximo>[];
   proximasVisibles: Familia<ModeloProximo>[];
   totalProximos: number;
@@ -154,7 +154,6 @@ export function SeccionEstantes({ c }: { c: PropsCatalogo }) {
 
 /** "Cómo pedir", con las cifras de la base. */
 export function SeccionComoPedir({ c, id }: { c: PropsCatalogo; id?: string }) {
-  if (c.cargando) return null;
   return <ComoPedir id={id ?? 'como-pedir'} pasos={c.pasos} pie={c.pieComoPedir ?? undefined} />;
 }
 

@@ -6,7 +6,6 @@ import { formatearBcv, formatearBs } from '../lib/dinero';
 /** Lo que la hoja necesita de cada dije: lo mismo en los dos catálogos. */
 export interface DijeParaArmar {
   id: number;
-  sku: string;
   nombre: string;
   variante: string | null;
   familia: number;
@@ -87,9 +86,9 @@ export function ArmarDije({ base, dijes, llevas, alElegir, alCerrar }: {
       key={elegida.clave}
       titulo={elegida.cabeza.nombre}
       subtitulo={`Para ${base}. Se suma con su precio de dije.`}
-      opciones={elegida.variantes.map((v) => ({
+      opciones={elegida.variantes.map((v, indice) => ({
         id: v.id,
-        etiqueta: v.variante ?? v.sku,
+        etiqueta: v.variante ?? 'Opción ' + (indice + 1),
         detalle: v.disponible === 1 ? 'Queda 1' : `Quedan ${v.disponible}`,
         precios: (
           <>

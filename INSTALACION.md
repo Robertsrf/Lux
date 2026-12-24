@@ -114,6 +114,8 @@ En **SQL Editor**, uno por uno. Cada archivo dice en su cabecera de qué depende
 | 90 | `esquema-conciliacion-tesoreria.sql` | **Conciliación y pagos de capital.** Enlaza cada salida respaldada de Caja con su obligación de capital, abre cuentas en su moneda, asigna movimientos efectivos y compara saldos contra cortes verificados. Aplica después del #89 y antes del navegador. |
 | 91 | `esquema-cotizacion-confirmada.sql` | **Cotización al reservar.** Alinea tramos y bases elegibles. Comparte el cálculo del catálogo de revendedor y comprueba precios, variantes y reglas al confirmar. Reintentos idempotentes. Aplica después del #90 y antes del navegador. |
 | 92 | `esquema-dinero-periodo.sql` | **Dinero y vistas previas.** Lee y exporta los movimientos completos del período. Previsualiza el plan y los grupos antes de aplicar cambios. Aplica después del #91 y antes del navegador. |
+| 93 | `esquema-conteos-reintentables.sql` | **Cierre y conteo.** Una solicitud confirmada se puede recuperar sin duplicar registros. Aplica después del #92 y antes del navegador. |
+| 94 | `esquema-seleccion-publica.sql` | **Selección pública.** Publica IDs de productos disponibles a partir de altas recientes y compras comprobadas, con devoluciones descontadas. Aplica después del #93. |
 
 ### Los que NO se corren
 

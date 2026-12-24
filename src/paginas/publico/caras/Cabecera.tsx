@@ -60,7 +60,7 @@ export function Cabecera({ c, conBuscador }: { c: CatalogoLux; conBuscador: bool
             <input
               id="buscar-publico" type="search" value={c.texto} autoComplete="off"
               onChange={(e) => c.setTexto(e.target.value)}
-              placeholder="Busca: Poedagar, reloj, cartera, perfume, cadena…"
+              placeholder="Busca por nombre, tipo o medida"
             />
           </div>
           <ElegirPara para={c.para} alElegir={c.elegirPara} />

@@ -1,25 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Cargando, Vacio } from '../../componentes/Piezas';
 import { formatearEntero } from '../../lib/dinero';
+import { useOperacionDeConteo } from '../../hooks/useOperacionDeVenta';
 import type { CuadreUbicacion } from '../../lib/tipos';
 
-/**
- * Cierre diario. La vendedora cuenta SOLO CANTIDADES por ubicacion y el
- * sistema compara contra lo que cree que hay. Rapido y sostenible: el
- * detalle pieza por pieza es el conteo semanal.
- *
- * POR QUE ES UNA LISTA Y NO CINCO TARJETAS
- * Antes cada ubicacion era una tarjeta con su titulo, su campo, su pista y
- * SU PROPIO BOTON de guardar. Cinco tarjetas eran casi 2.000 px de
- * deslizamiento para escribir cinco numeros, todos los dias, en un
- * telefono. Y obligaban a guardar cinco veces.
- *
- * Ahora es una lista: cuenta las cinco y guarda una vez. Por dentro sigue
- * siendo una llamada por ubicacion, porque asi esta hecha `cerrar_dia` y
- * porque cada ubicacion se cuadra por separado; lo que cambia es que no
- * tiene que acordarse de pulsar cinco veces.
- */
 /**
  * Lo que esperaba el sistema CUANDO se contó, guardado en el conteo. No
  * `esperado`, que es la existencia de ahora: una venta después del conteo
@@ -35,6 +20,10 @@ export function Cierre() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorLectura, setErrorLectura] = useState<string | null>(null);
+  const [guardadas, setGuardadas] = useState<number[]>([]);
+  const guardandoAhora = useRef(false);
+  const operar = useOperacionDeConteo();
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -42,51 +31,59 @@ export function Cierre() {
       .from('v_cuadre_dia')
       .select('ubicacion_id, ubicacion, orden, esperado, conteo_id, cantidad_contada, diferencia, contado_en')
       .order('orden', { ascending: true });
-    if (err) setError(mensajeDeError(err));
-    setFilas((data as CuadreUbicacion[] | null) ?? []);
+    setErrorLectura(err ? mensajeDeError(err) : null);
+    if (!err) setFilas((data as CuadreUbicacion[] | null) ?? []);
     setCargando(false);
   }, []);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
-  const escritas = Object.entries(contado).filter(([, v]) => v.trim() !== '');
+  const escritas = filas
+    .map(({ ubicacion_id }) => [ubicacion_id, contado[ubicacion_id] ?? ''] as const)
+    .filter(([, valor]) => valor.trim() !== '');
   // Un número de piezas es un entero desde cero. "12,5" o "-1" llegaban a la
   // base, que respondía con un error de tipos que no decía qué ubicación.
-  const ilegibles = escritas.filter(([, v]) => !/^\d+$/.test(v.trim()));
+  const ilegibles = escritas.filter(([, v]) => !/^\d+$/.test(v.trim()) || Number(v) > 2147483647);
 
   async function guardarTodo() {
-    if (escritas.length === 0) return;
+    if (guardandoAhora.current || escritas.length === 0) return;
     if (ilegibles.length > 0) {
-      const donde = ilegibles.map(([id]) => filas.find((f) => f.ubicacion_id === Number(id))?.ubicacion ?? 'una ubicación');
+      const donde = ilegibles.map(([id]) => filas.find((f) => f.ubicacion_id === id)?.ubicacion ?? 'una ubicación');
       setError(`${donde.join(', ')}: escribe solo cuántas piezas hay, un número entero.`);
       return;
     }
+    guardandoAhora.current = true;
     setGuardando(true);
     setError(null);
-
-    // Una por una y en orden. Si alguna falla se para ahi y se dice cual:
-    // seguir a ciegas dejaria el cierre a medias sin que ella lo sepa.
-    for (const [id, valor] of escritas) {
-      const { error: err } = await supabase.rpc('cerrar_dia', {
-        p_ubicacion_id: Number(id),
-        p_contado: Number(valor.trim()),
-        p_notas: null,
-      });
-      if (err) {
-        const donde = filas.find((f) => f.ubicacion_id === Number(id))?.ubicacion ?? 'una ubicación';
-        setError(donde + ': ' + mensajeDeError(err));
-        setGuardando(false);
-        await cargar();
-        return;
+    setGuardadas([]);
+    try {
+      for (const [ubicacion, valor] of escritas) {
+        const { error: err } = await operar('cerrar_dia', {
+          p_ubicacion_id: ubicacion,
+          p_contado: Number(valor),
+          p_notas: null,
+        });
+        if (err) {
+          const nombre = filas.find((f) => f.ubicacion_id === ubicacion)?.ubicacion ?? 'Una ubicación';
+          setError(nombre + ': ' + mensajeDeError(err) + ' Vuelve a guardar las ubicaciones pendientes.');
+          break;
+        }
+        setGuardadas((prev) => [...prev, ubicacion]);
+        setContado((prev) => {
+          const pendientes = { ...prev };
+          delete pendientes[ubicacion];
+          return pendientes;
+        });
       }
+      await cargar();
+    } finally {
+      guardandoAhora.current = false;
+      setGuardando(false);
     }
-
-    setContado({});
-    await cargar();
-    setGuardando(false);
   }
 
-  if (cargando) return <Cargando texto="Preparando el cierre" />;
+  if (cargando && filas.length === 0) return <Cargando texto="Preparando el cierre" />;
+
 
   const descuadres = filas.filter((f) => f.diferencia !== null && f.diferencia !== 0);
   const faltan = filas.filter((f) => f.conteo_id === null).length;
@@ -97,13 +94,17 @@ export function Cierre() {
         <div>
           <h1>Cierre del día</h1>
           <p>
-            {faltan === 0
+            {errorLectura ? 'Vuelve a cargar las ubicaciones para ver el cierre.' : faltan === 0
               ? 'Ya contaste todas las ubicaciones de hoy.'
               : `Cuenta las piezas de cada ubicación y anota el número. Faltan ${faltan}.`}
           </p>
         </div>
       </div>
 
+      {errorLectura ? <Aviso tono="error" titulo="No se pudo leer el cierre">{errorLectura}
+        <button type="button" className="boton boton--secundario" onClick={() => void cargar()}>Reintentar lectura</button>
+      </Aviso> : null}
+      {guardadas.length > 0 ? <Aviso tono="exito">Guardadas: {filas.filter((f) => guardadas.includes(f.ubicacion_id)).map((f) => f.ubicacion).join(', ')}.</Aviso> : null}
       {error ? <Aviso tono="error" titulo="No se pudo guardar el conteo">{error}</Aviso> : null}
 
       {descuadres.length > 0 ? (
@@ -118,7 +119,7 @@ export function Cierre() {
         </Aviso>
       ) : null}
 
-      {filas.length === 0 ? (
+      {errorLectura && filas.length === 0 ? null : filas.length === 0 ? (
         <Vacio titulo="No hay ubicaciones que cuadrar">
           <p>Un administrador tiene que marcar cuáles ubicaciones entran en el cuadre.</p>
         </Vacio>
@@ -154,6 +155,7 @@ export function Cierre() {
                     type="number"
                     min="0"
                     step="1"
+                    disabled={guardando}
                     inputMode="numeric"
                     placeholder={yaContada ? 'De nuevo' : '0'}
                     value={contado[f.ubicacion_id] ?? ''}

@@ -112,7 +112,7 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
     return salida;
   }, [familia, fichaProd?.fotos]);
 
-  const grupos = useMemo(() => (familia ? cuadroDe(familia.variantes.map((v) => v.variante ?? v.sku)) : null), [familia]);
+  const grupos = useMemo(() => (familia ? cuadroDe(familia.variantes.map((v) => v.variante ?? 'Opción ' + (familia.variantes.indexOf(v) + 1))) : null), [familia]);
 
   useEffect(() => { titulo.current?.focus({ preventScroll: true }); }, [familia?.clave]);
   useEffect(() => { setElegida(null); setFotoActiva(0); }, [c.pieza]);
@@ -180,11 +180,10 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
     e.preventDefault();
     void navigator.share({ title: nombre, text: textoParaCompartir(nombre, url) }).catch(() => undefined);
   };
-  const ubicacion = venta?.ubicaciones_codigo ?? null;
   const esBase = joya && venta?.armado === 'base';
   // Materiales honestos: los de Textos son exclusivos de las joyas (acero 316L / PVD 18K).
   // Relojes, carteras, perfumes u otros tipos usan solo los suyos propios si el tipo los define.
-  const materiales = joya ? (c.textos.materiales_largo ?? null) : (tipo.materiales ?? null);
+  const materiales = joya ? null : (tipo.materiales ?? null);
   const descripcionExtra = fichaProd?.descripcion?.trim() || null;
   const ampliar = () => alAmpliar(fichaDe(familia, fichaProd?.fotos ?? [], materiales, proxima), proxima);
   const etiquetaRubro = joya ? nombreDeTipo(sel.categoria) : tipo.singular;
@@ -240,7 +239,7 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
 
           {!unica ? (
             <div className="pub-pieza__medidas">
-              {(grupos ?? [{ nombre: 'Opción', opciones: familia.variantes.map((v, indice) => ({ indice, corta: v.variante ?? v.sku })) }]).map((g) => (
+              {(grupos ?? [{ nombre: 'Opción', opciones: familia.variantes.map((v, indice) => ({ indice, corta: v.variante ?? 'Opción ' + (indice + 1) })) }]).map((g) => (
                 <fieldset key={g.nombre} className="pub-pieza__grupo">
                   <legend className="pub-pieza__leyenda">{grupos ? g.nombre : 'Elige la opción'}</legend>
                   <div className="pub-pieza__opciones">
@@ -283,7 +282,7 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
             <button type="button" className="pub-boton pub-boton--claro pub-boton--ancho" onClick={() => void c.abrirArmar(sel.id)}>Agrégale un dije</button>
           ) : null}
 
-          {listaCaract.length > 0 || sel.variantes_nota || ubicacion ? (
+          {listaCaract.length > 0 || sel.variantes_nota ? (
             <div className="pub-pieza__ficha-tecnica">
               {listaCaract.length > 0 ? <h2 className="pub-pieza__subtitulo">Características</h2> : null}
               <dl className="pub-pieza__datos">
@@ -297,12 +296,6 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
                   <div className="pub-pieza__fila-dato">
                     <dt>Nota</dt>
                     <dd>{sel.variantes_nota}</dd>
-                  </div>
-                ) : null}
-                {ubicacion ? (
-                  <div className="pub-pieza__fila-dato">
-                    <dt>En tienda</dt>
-                    <dd>{ubicacion}</dd>
                   </div>
                 ) : null}
               </dl>

@@ -1,6 +1,8 @@
 import { useOperacionDeVenta } from '../../hooks/useOperacionDeVenta';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { TAREAS_PEDIDOS, plazoDePedido, plazoDeRevendedor, tareaDePedido, tareaDeVenta } from '../../lib/bandejaPedidos';
+import type { TareaPedido } from '../../lib/bandejaPedidos';
 import { Link } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Cargando, Vacio } from '../../componentes/Piezas';
@@ -45,27 +47,7 @@ type VerFotos = (piezas: PiezaFoto[], i: number) => void;
 
 const soloDigitos = (s: string) => s.replace(/[^0-9]/g, '');
 
-/**
- * Pedidos: lo que falta cerrar.
- *
- * TRES SECCIONES
- *   1. Pedidos y apartados de la tienda. Los del catálogo y los que se
- *      apartaron en el mostrador. Cada uno dice en qué va (esperando el
- *      pago, apartado con su plazo, pagado), cuánto se ha pagado, abono por
- *      abono con su referencia y lo que quedaba después de cada uno, y
- *      dónde está cada pieza. Se entrega cuando todo el dinero está
- *      verificado; la venta nace ahí, con el precio que se congeló al
- *      apartar.
- *   2. Ventas por verificar. Se cobraron en el mostrador, la pieza ya salió,
- *      pero el pago todavía no se comprobó en el banco.
- *   3. Pedidos de revendedores. Llegan cuando él confirma el pago de su
- *      clienta; él tiene un día para pagarle a Lux. Se aprueba cuando llegó
- *      todo (ahí se registra la venta a nombre de su clienta) y se marca
- *      cuando se lo lleva. Lo que su clienta le paga a él no se ve aquí.
- *
- * Todo lo que se puede hacer con el dinero lo decide la base; esta
- * pantalla solo no enseña botones que van a decir que no.
- */
+/** Bandejas de trabajo con las acciones y los permisos de cada pedido. */
 export function Pedidos() {
   const { tasa } = useTasa();
   const { esAdmin } = useSesion();
@@ -80,6 +62,8 @@ export function Pedidos() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ahora, setAhora] = useState(Date.now());
+  const [filtroTarea, setFiltroTarea] = useState<TareaPedido | 'todas'>('todas');
+  const [abierto, setAbierto] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     const [pedidos, ventas, deRevendedores] = await Promise.all([
@@ -159,13 +143,6 @@ export function Pedidos() {
     return [...mapa.values()];
   }, [porVerificar]);
 
-  // Los pagos que alguien reportó y nadie ha comprobado: es lo primero que
-  // hay que mirar en el banco.
-  const porRevisar = useMemo(
-    () => abonos.filter((a) => !a.verificado_en && !a.anulado_en && a.venta_id === null).length,
-    [abonos],
-  );
-
   // Ver en grande lo que se apartó o se vendió: la foto grande de cada
   // pieza en pantalla, pedida de una vez. Antes del primer return (React 310).
   const visor = useVisorFoto();
@@ -201,105 +178,116 @@ export function Pedidos() {
 
   if (cargando) return <Cargando texto="Buscando pedidos" />;
 
-  const nada = pedidos.length === 0 && ventas.length === 0 && apartados.length === 0;
+  const hoy = fechaVenezuelaMas(0);
+  const filas: FilaBandeja[] = [
+    ...pedidos.map(({ cabecera, items }) => ({
+      id: 'pedido-' + cabecera.reserva_id,
+      tarea: tareaDePedido(cabecera),
+      quien: [cabecera.cliente_nombre, cabecera.cliente_apellido].filter(Boolean).join(' ') || 'Sin nombre',
+      tipo: cabecera.origen === 'tienda' ? 'Apartado en tienda' : 'Pedido ' + referenciaPedido(cabecera.token),
+      saldo: Number(cabecera.falta_bcv),
+      plazo: plazoDePedido(cabecera),
+      detalle: () => (<PedidoDeTienda
+        cabecera={cabecera}
+        items={items}
+        codigo={codigoDeLineas(items, dePedido.get(cabecera.reserva_id))}
+        abonos={abonos.filter((a) => a.reserva_id === cabecera.reserva_id)}
+        cambios={cambios.filter((x) => x.reserva_id === cabecera.reserva_id)}
+        armados={armados.filter((x) => x.reserva_id === cabecera.reserva_id)}
+        tasa={tasa}
+        esAdmin={esAdmin}
+        ahora={ahora}
+        alTerminar={alTerminar}
+        verFotos={verFotos}
+      />),
+    })),
+    ...ventas.map(({ cabecera, items }) => ({
+      id: 'venta-' + cabecera.venta_id,
+      tarea: tareaDeVenta(cabecera, abonos.filter((a) => a.venta_id === cabecera.venta_id), hoy),
+      quien: cabecera.cliente_nombre || 'Sin nombre',
+      tipo: cabecera.credito_vence ? 'Crédito' : 'Venta',
+      saldo: Number(cabecera.falta_bcv),
+      plazo: cabecera.credito_vence ?? null,
+      detalle: () => (<VentaPorVerificar
+        cabecera={cabecera}
+        items={items}
+        codigo={codigoDeLineas(items, deVenta.get(cabecera.venta_id))}
+        abonos={abonos.filter((a) => a.venta_id === cabecera.venta_id)}
+        cambios={cambiosVenta.filter((x) => x.venta_id === cabecera.venta_id)}
+        tasa={tasa}
+        esAdmin={esAdmin}
+        alTerminar={alTerminar}
+        verFotos={verFotos}
+      />),
+    })),
+    ...apartados.map((a) => ({
+      id: 'revendedor-' + a.id,
+      tarea: 'revendedores' as const,
+      quien: a.revendedor,
+      tipo: a.fase === 'vencido' ? 'Vencido' : a.fase === 'vendido' ? 'Por retirar' : 'Pedido de revendedor',
+      saldo: Number(a.lux_falta_bcv),
+      plazo: plazoDeRevendedor(a),
+      detalle: () => (<PedidoDeRevendedor
+        apartado={a}
+        abonos={abonos.filter((x) => x.apartado_id === a.id)}
+        tasa={tasa}
+        esAdmin={esAdmin}
+        ahora={ahora}
+        alTerminar={alTerminar}
+        verFotos={verFotos}
+      />),
+    })),
+  ];
+  const grupos = TAREAS_PEDIDOS.map((t) => ({
+    ...t,
+    filas: filas.filter((f) => f.tarea === t.id).sort((a, b) => (a.plazo ?? '9999').localeCompare(b.plazo ?? '9999')),
+  }));
+  const nada = filas.length === 0;
 
   return (
     <div className="pagina mostrador">
       <div className="encabezado-pagina">
         <div>
           <h1>Pedidos</h1>
-          <p>Los apartados y pedidos por cobrar y entregar, las ventas que esperan comprobar el pago y lo que piden los revendedores.</p>
+          <p>Comprueba pagos, cobra saldos y prepara entregas.</p>
         </div>
         <button type="button" className="boton boton--secundario" onClick={() => { setAviso(null); void cargar(); }}>Actualizar</button>
       </div>
 
       {error ? <Aviso tono="error" titulo="No se pudieron leer los pedidos">{error}</Aviso> : null}
       {aviso ? <Aviso tono="exito">{aviso}</Aviso> : null}
-      {porRevisar > 0 ? (
-        <Aviso tono="alerta" titulo={porRevisar === 1 ? 'Un pago por comprobar' : `${porRevisar} pagos por comprobar`}>
-          Búscalos en el banco y marca en cada uno si llegó o no. Los que dicen "Por verificar" todavía
-          no cuentan en la caja.
-        </Aviso>
-      ) : null}
+      {!error && nada ? <Vacio titulo="No hay pedidos pendientes" /> : null}
 
-      {nada ? (
-        <Vacio titulo="No hay nada pendiente">
-          <p>
-            Aquí llegan los pedidos del catálogo y los apartados del mostrador, las ventas que se dejan
-            por verificar y los pedidos que confirman los revendedores.
-          </p>
-        </Vacio>
-      ) : null}
-
-      {/* ------------------------------------ pedidos y apartados de la tienda */}
-
-      {pedidos.length > 0 ? (
+      {!nada && !error ? (
         <>
-          <h2 className="seccion-titulo">Pedidos y apartados · {pedidos.length}</h2>
-          <div className="pila">
-            {pedidos.map(({ cabecera, items }) => (
-              <PedidoDeTienda
-                key={cabecera.reserva_id}
-                cabecera={cabecera}
-                items={items}
-                codigo={codigoDeLineas(items, dePedido.get(cabecera.reserva_id))}
-                abonos={abonos.filter((a) => a.reserva_id === cabecera.reserva_id)}
-                cambios={cambios.filter((x) => x.reserva_id === cabecera.reserva_id)}
-                armados={armados.filter((x) => x.reserva_id === cabecera.reserva_id)}
-                tasa={tasa}
-                esAdmin={esAdmin}
-                ahora={ahora}
-                alTerminar={alTerminar}
-                verFotos={verFotos}
-              />
+          <div className="metodos-pago bandeja-pedidos__filtros" role="group" aria-label="Acciones de pedidos">
+            <button type="button" aria-pressed={filtroTarea === 'todas'} onClick={() => setFiltroTarea('todas')}>Todos · {filas.length}</button>
+            {grupos.filter((g) => g.filas.length > 0).map((g) => (
+              <button key={g.id} type="button" aria-pressed={filtroTarea === g.id} onClick={() => setFiltroTarea(g.id)}>{g.nombre} · {g.filas.length}</button>
             ))}
           </div>
-        </>
-      ) : null}
-
-      {/* ------------------------------------------ ventas por verificar */}
-
-      {ventas.length > 0 ? (
-        <>
-          <h2 className="seccion-titulo">Por verificar el pago · {ventas.length}</h2>
-          <div className="pila">
-            {ventas.map(({ cabecera, items }) => (
-              <VentaPorVerificar
-                key={cabecera.venta_id}
-                cabecera={cabecera}
-                items={items}
-                codigo={codigoDeLineas(items, deVenta.get(cabecera.venta_id))}
-                abonos={abonos.filter((a) => a.venta_id === cabecera.venta_id)}
-                cambios={cambiosVenta.filter((x) => x.venta_id === cabecera.venta_id)}
-                tasa={tasa}
-                esAdmin={esAdmin}
-                alTerminar={alTerminar}
-                verFotos={verFotos}
-              />
-            ))}
-          </div>
-        </>
-      ) : null}
-
-      {/* ------------------------------------ pedidos de revendedores */}
-
-      {apartados.length > 0 ? (
-        <>
-          <h2 className="seccion-titulo">De revendedores · {apartados.length}</h2>
-          <div className="pila">
-            {apartados.map((a) => (
-              <PedidoDeRevendedor
-                key={a.id}
-                apartado={a}
-                abonos={abonos.filter((x) => x.apartado_id === a.id)}
-                tasa={tasa}
-                esAdmin={esAdmin}
-                ahora={ahora}
-                alTerminar={alTerminar}
-                verFotos={verFotos}
-              />
-            ))}
-          </div>
+          {grupos.filter((g) => g.filas.length > 0 && (filtroTarea === 'todas' || filtroTarea === g.id)).map((g) => (
+            <section key={g.id} className="bandeja-pedidos" aria-label={g.nombre}>
+              <h2 className="seccion-titulo">{g.nombre}</h2>
+              <div className="pila">
+                {g.filas.map((f) => (
+                  <div key={f.id} className="bandeja-pedidos__fila">
+                    <button type="button" className="bandeja-pedidos__resumen" aria-expanded={abierto === f.id}
+                      aria-controls={f.id} onClick={() => setAbierto(abierto === f.id ? null : f.id)}>
+                      <span><strong>{f.quien}</strong><small>{f.tipo}</small></span>
+                      <span><strong>Saldo {formatearBcv(f.saldo)}</strong><small>{f.plazo ? 'Plazo ' + (f.plazo.length === 10 ? formatearFecha(f.plazo) : formatearFechaHora(f.plazo)) : ' '}</small></span>
+                      <span className="bandeja-pedidos__accion">{abierto === f.id ? 'Cerrar detalle' : g.accion}</span>
+                    </button>
+                    <div id={f.id} hidden={abierto !== f.id}>
+                      {abierto === f.id ? f.detalle() : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+          {filtroTarea !== 'todas' && !grupos.some((g) => g.id === filtroTarea && g.filas.length > 0)
+            ? <Vacio titulo="Ya no quedan pedidos en esta bandeja" /> : null}
         </>
       ) : null}
 
@@ -319,6 +307,16 @@ export function Pedidos() {
       <VisorFoto {...visor.props} />
     </div>
   );
+}
+
+interface FilaBandeja {
+  id: string;
+  tarea: TareaPedido;
+  quien: string;
+  tipo: string;
+  saldo: number;
+  plazo: string | null;
+  detalle: () => ReactNode;
 }
 
 /* ------------------------------------------------------------ piezas */

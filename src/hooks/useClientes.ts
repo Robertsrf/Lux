@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, mensajeDeError } from '../lib/supabase';
 import { sumarCifras } from '../lib/dinero';
 import type { Abono, ClienteResumen, CompraCliente } from '../lib/tipos';
@@ -31,7 +31,9 @@ export function useBuscarClientes(limite = 30, soloConTexto = false) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const turno = useRef(0);
   const buscar = useCallback(async () => {
+    const actual = ++turno.current;
     const t = limpiar(texto);
     const digitos = soloDigitos(t);
 
@@ -42,6 +44,7 @@ export function useBuscarClientes(limite = 30, soloConTexto = false) {
       return;
     }
     setCargando(true);
+    setError(null);
 
     let consulta = supabase
       .from('v_clientes')
@@ -56,14 +59,21 @@ export function useBuscarClientes(limite = 30, soloConTexto = false) {
     }
 
     const { data, error: err } = await consulta;
+    if (actual !== turno.current) return;
     setError(err ? mensajeDeError(err) : null);
     setResultados((data as ClienteResumen[] | null) ?? []);
     setCargando(false);
   }, [texto, limite, soloConTexto]);
 
   useEffect(() => {
+    setCargando(true);
+    setResultados([]);
+    setError(null);
     const id = setTimeout(() => void buscar(), texto ? 300 : 0);
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+      turno.current++;
+    };
   }, [buscar, texto]);
 
   return { texto, setTexto, resultados, cargando, error, recargar: buscar };

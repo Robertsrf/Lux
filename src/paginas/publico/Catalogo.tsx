@@ -1,14 +1,14 @@
 import { Navigate } from 'react-router-dom';
 import { rutaDelCatalogo } from '../../lib/direccion';
 import { Aviso, Cargando, Vacio } from '../../componentes/Piezas';
-import { formatearBcv, formatearBs, formatearEntero } from '../../lib/dinero';
+import { formatearBcv, formatearBs } from '../../lib/dinero';
 import { ArmarDije } from '../../componentes/ArmarDije';
 import { nombreConVariante } from '../../lib/familias';
 import { codigoCompleto } from '../../lib/ofertas';
 import type { Familia } from '../../lib/familias';
 import { VisorFoto, useVisorFoto } from '../../componentes/VisorFoto';
 import { ElegirVariante } from '../../componentes/ElegirVariante';
-import { irA } from './caras/ComoPedir';
+import { AyudaParaElegir, PortadaInicial } from './landing/PrimeraVisita';
 import { POR_ESTANTE } from './caras/Estante';
 import { Tarjeta } from './caras/Tarjeta';
 import type { PedidoTarjeta } from './caras/Tarjeta';
@@ -203,45 +203,13 @@ export function Catalogo() {
   const cuantasJoyas = total > modelos.length ? total : familias.length;
   const proximasVisibles = todosProximos ? familiasProximas : familiasProximas.slice(0, POR_ESTANTE);
 
-  // El inicio y la lista comparten el buscador y lo que se dice mientras llega
-  // (el error, "Trayendo el catálogo", "Ninguna pieza"): se arman una vez.
-  // La portada de siempre (sin la landing, o mientras no llega): la frase,
-  // los materiales, cómo se pide en tres pasos y por dónde empezar.
-  const portadaDeHoy = (
-    <section className="pub-contenedor pub-portada-sola">
-      <p className="pub-etiqueta">
-        {textos.ciudad ? `Desde ${textos.ciudad} para toda Venezuela` : 'Para toda Venezuela'}
-      </p>
-      <h1 className="pub-titulo pub-titulo--grande">Joyas para usar <em>todos los días</em></h1>
-      {textos.materiales_corto || textos.materiales_largo ? (
-        <p className="pub-prosa">{textos.materiales_corto ?? textos.materiales_largo}</p>
-      ) : null}
-      <ol className="pub-portada-sola__pasos">
-        {['Elige tus piezas', 'Apártalas con tu cédula', 'Paga por pago móvil'].map((p, n) => (
-          <li key={p}><span aria-hidden="true">{n + 1}</span>{p}</li>
-        ))}
-      </ol>
-      {/* Por dónde empezar, dicho con un botón: quien entra por primera vez no sabe que hay que bajar. */}
-      <div className="pub-portada-sola__botones">
-        <button type="button" className="pub-boton" onClick={irATodas}>Ver todas las joyas</button>
-        <button type="button" className="pub-boton pub-boton--claro" onClick={() => irA('como-pedir')}>Cómo pedir</button>
-      </div>
-      <button type="button" className="pub-enlace" onClick={() => irA('tipos')}>O elige por tipo</button>
-      {/* Quien no se siente cómodo pidiendo solo, que sepa que no hace falta. */}
-      {whatsappTienda ? (
-        <p className="pub-secundario">
-          ¿Prefieres que te ayudemos? <a href={whatsappTienda} target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp</a> y te ayudamos a pedir.
-        </p>
-      ) : null}
-    </section>
-  );
   const aviso = (
     <div className="pub-contenedor pub-aviso">
-      {error ? <Aviso tono="error" titulo="No se pudo cargar el catálogo">{error}</Aviso> : null}
+      {error ? <Aviso tono="error" titulo="No se pudo cargar el catálogo">{error}<button type="button" className="pub-enlace" onClick={() => void c.cargar()}>Reintentar</button></Aviso> : null}
 
       {cargando || cargadoPara !== consultaActual ? (
         <Cargando texto="Trayendo el catálogo" />
-      ) : modelos.length === 0 ? (
+      ) : !error && modelos.length === 0 ? (
         <Vacio titulo={texto ? 'Ninguna pieza coincide' : para ? `Por ahora no hay piezas de ${para} a la venta` : 'Por ahora no hay piezas disponibles'}>
           <p>{texto ? 'Prueba con otra palabra, o mira todo el catálogo.' : para ? 'Mira lo que viene en camino, o ve todas las joyas.' : 'Vuelve pronto: estamos surtiendo la vitrina.'}</p>
           {para && !texto ? (
@@ -280,7 +248,10 @@ export function Catalogo() {
     irATipo: setCategoria,
     irAMundo,
     pasos,
-    pieComoPedir: whatsappTienda ? 'Al apartar te sale un botón para avisarnos por WhatsApp.' : null,
+    pieComoPedir: <>
+      Para atender la garantía verificamos la pieza y la fecha de compra con tu cédula.
+      {whatsappTienda ? <> <a href={whatsappTienda} target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp</a> si tienes dudas sobre la cobertura o tu pedido.</> : null}
+    </>,
     proximas: familiasProximas,
     proximasVisibles,
     totalProximos,
@@ -302,7 +273,17 @@ export function Catalogo() {
           <PaginaPieza c={c} alAmpliar={(ficha, proxima) => (proxima ? visorProximo : visor).abrir(ficha)} />
         ) : null}
         <div hidden={pieza !== null}>
-        {enLista ? (
+        {c.verProximas ? (
+          <div className="pub-contenedor primera-proximas">
+            <button type="button" className="pub-enlace" onClick={irATodas}>Ver disponibles</button>
+            <SeccionProximamente c={catalogoProps} />
+            {c.proximosCargando ? <Cargando texto="Buscando lo que viene" /> : null}
+            {c.errorProximos ? <Aviso tono="error" titulo="No se pudo cargar lo que viene">{c.errorProximos}
+              <button type="button" className="pub-enlace" onClick={c.recargarProximos}>Reintentar</button>
+            </Aviso> : null}
+            {!c.proximosCargando && !c.errorProximos && familiasProximas.length === 0 ? <Vacio titulo="Por ahora no hay productos en camino" /> : null}
+          </div>
+        ) : enLista ? (
           <>
             <Lista c={c} tarjeta={(f) => catalogoProps.tarjeta(f, 'rejilla')} aviso={aviso} listas={piezasListas} />
             <SeccionComoPedir c={catalogoProps} />
@@ -310,23 +291,15 @@ export function Catalogo() {
             {!cargando ? <LaTienda id="la-tienda" textos={textos} /> : null}
           </>
         ) : (
-          landing.cargando ? (
-            <div className="lp-espera" role="status" aria-busy="true"><span className="visualmente-oculto">Cargando</span></div>
-          ) : <Landing
+          <Landing
             secciones={landing.secciones}
             catalogo={catalogoProps}
             ofertas={ofertas}
             acciones={{ tasa, querer: quererOferta, verCodigo: setVentana }}
             textos={textos}
             whatsapp={whatsappTienda}
-            portadaDeHoy={portadaDeHoy}
-            buscador={cuantasJoyas > 0 ? (
-              <div className="pub-bloque pub-ver-todas-arriba">
-                <button type="button" className="pub-boton pub-boton--ancho" onClick={irATodas}>
-                  Ver todo el catálogo · {formatearEntero(cuantasJoyas)}
-                </button>
-              </div>
-            ) : null}
+            portadaDeHoy={<PortadaInicial secciones={landing.secciones} c={c} />}
+            buscador={<AyudaParaElegir catalogo={catalogoProps} c={c} />}
             aviso={aviso}
           />
         )}
@@ -396,7 +369,7 @@ export function Catalogo() {
                 const puestas = seleccion.get(v.id) ?? 0;
                 return {
                   id: v.id,
-                  etiqueta: v.variante ?? v.sku,
+                  etiqueta: v.variante ?? 'Opción ' + (abierta.variantes.indexOf(v) + 1),
                   detalle: v.disponible === 1 ? 'Queda 1' : `Quedan ${v.disponible}`,
                   precios: (
                     <>

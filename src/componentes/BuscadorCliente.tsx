@@ -29,7 +29,7 @@ interface Props {
  * unico que evita dos fichas de la misma persona.
  */
 export function BuscadorCliente({ valor, etiqueta, alElegir, sinCliente, alSaltar }: Props) {
-  const { texto, setTexto, resultados, cargando } = useBuscarClientes(6, true);
+  const { texto, setTexto, resultados, cargando, error, recargar } = useBuscarClientes(6, true);
   const [creando, setCreando] = useState(false);
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
@@ -138,7 +138,14 @@ export function BuscadorCliente({ valor, etiqueta, alElegir, sinCliente, alSalta
 
       {texto.trim() ? (
         <div className="cliente-resultados">
-          {resultados.map((c) => (
+          {cargando ? <p role="status">Buscando clientas…</p> : null}
+          {error ? (
+            <div role="alert">
+              <p className="campo__error">No se pudo buscar: {error}</p>
+              <button type="button" className="boton boton--secundario" onClick={() => void recargar()}>Reintentar búsqueda</button>
+            </div>
+          ) : null}
+          {!cargando && !error ? resultados.map((c) => (
             <button type="button" className="cliente-resultado" key={c.id} onClick={() => elegir(c)}>
               <span className="cliente-resultado__nombre">{c.nombre_completo}</span>
               <span className="cliente-resultado__dato">
@@ -148,13 +155,13 @@ export function BuscadorCliente({ valor, etiqueta, alElegir, sinCliente, alSalta
                   : ' · todavía sin compras'}
               </span>
             </button>
-          ))}
+          )) : null}
 
-          {!cargando && resultados.length === 0 ? (
+          {!cargando && !error && resultados.length === 0 ? (
             <p className="campo__pista">Ninguna clienta con eso. Puedes registrarla ahora.</p>
           ) : null}
 
-          <button type="button" className="boton boton--secundario" onClick={abrirNueva}>
+          <button type="button" className="boton boton--secundario" disabled={cargando || Boolean(error)} onClick={abrirNueva}>
             Registrar clienta nueva
           </button>
         </div>
