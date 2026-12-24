@@ -1505,6 +1505,7 @@ export interface ApartadoRevendedor {
   motivo: string | null;
   cliente: { id: number; nombre: string; apellido: string | null; telefono: string | null; cedula: string | null };
   items: {
+    item_id?: number; devueltas?: number;
     modelo_id: number; sku: string; nombre: string; variante: string | null;
     foto_thumb_path: string | null; cantidad: number;
     /** Lo que le cobra a su clienta. */
@@ -1518,6 +1519,8 @@ export interface ApartadoRevendedor {
   total_usd: number;
   /** Lo que el le paga a Lux al retirar. */
   lux_usd: number;
+  saldo_a_favor_usd?: number;
+  reembolsado_usd?: number;
   abonado_usd: number;
   /** Lo que su clienta todavia le debe, en dolares BCV. */
   falta_usd: number;

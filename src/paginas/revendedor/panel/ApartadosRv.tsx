@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Aviso, Cargando, Vacio } from '../../../componentes/Piezas';
 import { CargarAbono } from '../../../componentes/CargarAbono';
@@ -9,12 +9,14 @@ import {
   bsDeBcv, formatearBcv, formatearBs, formatearFecha, formatearFechaHora, precioEnBs, restarCifras, sumarCifras, tiempoRestante,
 } from '../../../lib/dinero';
 import type { Tasas } from '../../../lib/dinero';
+import { leerCifra } from '../../../lib/dinero';
 import { urlPublicaFoto } from '../../../lib/fotos';
 import { nombreConVariante } from '../../../lib/familias';
 import { enlaceApartado, enlaceWhatsApp, rpcRv } from '../../../lib/revendedor';
 import { useTasa } from '../../../hooks/useTasa';
 import { useTextos } from '../../../hooks/useTextos';
-import type { ApartadoRevendedor, FaseRv } from '../../../lib/tipos';
+import { METODOS_EN_DOLARES, METODOS_PAGO } from '../../../lib/tipos';
+import type { ApartadoRevendedor, FaseRv, MetodoPago } from '../../../lib/tipos';
 import { textoDeError, usePanelRv } from '../contexto';
 
 type Filtro = 'por_hacer' | 'deben' | 'todos';
@@ -229,6 +231,7 @@ function TarjetaPedido({ a, tasa, ahora, horasParaPagar, alTerminar, siSeCerro }
       <div className="lineas-cobro">
         {a.items.map((i) => {
           const foto = urlPublicaFoto(i.foto_thumb_path);
+          const devueltas = i.devueltas ?? 0;
           return (
             <div className="linea-cobro" key={`${i.modelo_id}-${i.de_su_inventario ? 's' : 't'}`}>
               {foto ? <img className="linea-cobro__foto" src={foto} alt="" loading="lazy" /> : <span className="linea-cobro__foto" />}
@@ -241,7 +244,14 @@ function TarjetaPedido({ a, tasa, ahora, horasParaPagar, alTerminar, siSeCerro }
                     : <>{' · '}te sale <span className="rv-precio__cifra">{formatearBcv(Number(i.precio_lux_usd))}</span></>}
                 </div>
               </div>
-              <span className="contador__valor" aria-label={`${i.cantidad} piezas`}>×{i.cantidad}</span>
+              <div>
+                <span className="contador__valor">×{i.cantidad}</span>
+                {devueltas > 0 ? <p className="campo__pista">{devueltas} devueltas</p> : null}
+              </div>
+              {fase === 'entregado' && i.de_su_inventario && i.item_id && devueltas < i.cantidad ? (
+                <DevolverStockPropio pedidoId={a.id} itemId={i.item_id} maximo={i.cantidad - devueltas}
+                  alTerminar={alTerminar} siSeCerro={siSeCerro} />
+              ) : null}
             </div>
           );
         })}
@@ -250,6 +260,16 @@ function TarjetaPedido({ a, tasa, ahora, horasParaPagar, alTerminar, siSeCerro }
       {/* ---------------- lo que su clienta le paga a él */}
       <div className="panel">
         <span className="panel__titulo">Lo que te ha pagado {primer}</span>
+        {Number(a.reembolsado_usd ?? 0) > 0 ? (
+          <p className="campo__pista">Reembolsado · {formatearBcv(Number(a.reembolsado_usd))}</p>
+        ) : null}
+        {Number(a.saldo_a_favor_usd ?? 0) > 0 ? (
+          <p className="campo__pista">Saldo a favor de {primer} · {formatearBcv(Number(a.saldo_a_favor_usd))}</p>
+        ) : null}
+        {fase === 'entregado' && Number(a.saldo_a_favor_usd ?? 0) > 0
+          && a.items.some((i) => i.de_su_inventario && Number(i.devueltas ?? 0) > 0) ? (
+          <AnotarReembolsoPropio pedidoId={a.id} alTerminar={alTerminar} siSeCerro={siSeCerro} />
+        ) : null}
         {a.abonos.length > 0 ? (
           <ul className="abonos" style={{ marginTop: 'var(--e-3)' }}>
             {a.abonos.map((b, n) => (
@@ -443,5 +463,125 @@ function TarjetaPedido({ a, tasa, ahora, horasParaPagar, alTerminar, siSeCerro }
         ) : null}
       </div>
     </div>
+  );
+}
+
+function DevolverStockPropio({ pedidoId, itemId, maximo, alTerminar, siSeCerro }: {
+  pedidoId: number;
+  itemId: number;
+  maximo: number;
+  alTerminar: (mensaje: string) => void;
+  siSeCerro: (e: unknown) => boolean;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [cantidad, setCantidad] = useState('1');
+  const [motivo, setMotivo] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const solicitud = useRef<{ datos: string; id: string } | null>(null);
+  const unidades = Number(cantidad);
+  const valido = Number.isSafeInteger(unidades) && unidades >= 1 && unidades <= maximo && motivo.trim().length >= 2;
+
+  async function guardar() {
+    if (guardando || !valido) return;
+    const datos = { p_apartado_id: pedidoId, p_item_id: itemId, p_cantidad: unidades, p_motivo: motivo.trim() };
+    const clave = JSON.stringify(datos);
+    if (solicitud.current?.datos !== clave) solicitud.current = { datos: clave, id: crypto.randomUUID() };
+    setGuardando(true);
+    setError(null);
+    try {
+      await rpcRv('rv_devolver_de_su_inventario', { ...datos, p_solicitud: solicitud.current.id });
+      solicitud.current = null;
+      setAbierto(false);
+      setCantidad('1');
+      setMotivo('');
+      alTerminar(unidades === 1 ? 'Una pieza volvió a tu inventario.' : 'Las piezas volvieron a tu inventario.');
+    } catch (e) {
+      if (!siSeCerro(e)) setError(textoDeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (!abierto) {
+    return <button type="button" className="boton boton--secundario boton--pequeno" onClick={() => setAbierto(true)}>Devolver</button>;
+  }
+  return (
+    <form className="pila" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
+      <label>Cantidad <input type="number" min={1} max={maximo} value={cantidad} onChange={(e) => setCantidad(e.target.value)} /></label>
+      <label>Motivo <input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} /></label>
+      {error ? <p className="campo__error" role="alert">{error}</p> : null}
+      <div className="acciones">
+        <button type="submit" className="boton boton--confirmar boton--pequeno" disabled={guardando || !valido}>
+          {guardando ? 'Guardando' : 'Registrar devolución'}
+        </button>
+        <button type="button" className="boton boton--secundario boton--pequeno" disabled={guardando}
+          onClick={() => setAbierto(false)}>Cerrar</button>
+      </div>
+    </form>
+  );
+}
+
+function AnotarReembolsoPropio({ pedidoId, alTerminar, siSeCerro }: {
+  pedidoId: number;
+  alTerminar: (mensaje: string) => void;
+  siSeCerro: (e: unknown) => boolean;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [metodo, setMetodo] = useState<MetodoPago>('efectivo_bs');
+  const [monto, setMonto] = useState('');
+  const [referencia, setReferencia] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const solicitud = useRef<{ datos: string; id: string } | null>(null);
+  const importe = leerCifra(monto);
+  const valido = importe !== null && referencia.trim().length >= 2;
+
+  async function guardar() {
+    if (!valido || guardando) return;
+    const datos = { p_apartado_id: pedidoId, p_metodo: metodo, p_monto: importe, p_referencia: referencia.trim() };
+    const clave = JSON.stringify(datos);
+    if (solicitud.current?.datos !== clave) solicitud.current = { datos: clave, id: crypto.randomUUID() };
+    setGuardando(true);
+    setError(null);
+    try {
+      await rpcRv('rv_registrar_reembolso_propio', { ...datos, p_solicitud: solicitud.current.id });
+      solicitud.current = null;
+      setAbierto(false);
+      setMonto('');
+      setReferencia('');
+      alTerminar('Reembolso registrado.');
+    } catch (e) {
+      if (!siSeCerro(e)) setError(textoDeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (!abierto) {
+    return <button type="button" className="boton boton--secundario boton--pequeno" onClick={() => setAbierto(true)}>Anotar reembolso</button>;
+  }
+  return (
+    <form className="pila" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
+      <div className="fila">
+        <label>Forma de pago
+          <select value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoPago)}>
+            {METODOS_PAGO.map((m) => <option key={m.valor} value={m.valor}>{m.texto}</option>)}
+          </select>
+        </label>
+        <label>{METODOS_EN_DOLARES.includes(metodo) ? 'Monto devuelto · $ Binance' : 'Monto devuelto · Bs'}
+          <input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
+        </label>
+        <label>Comprobante <input value={referencia} maxLength={120} onChange={(e) => setReferencia(e.target.value)} /></label>
+      </div>
+      {error ? <p className="campo__error" role="alert">{error}</p> : null}
+      <div className="acciones">
+        <button type="submit" className="boton boton--confirmar boton--pequeno" disabled={guardando || !valido}>
+          {guardando ? 'Guardando' : 'Guardar reembolso'}
+        </button>
+        <button type="button" className="boton boton--secundario boton--pequeno" disabled={guardando}
+          onClick={() => setAbierto(false)}>Cerrar</button>
+      </div>
+    </form>
   );
 }

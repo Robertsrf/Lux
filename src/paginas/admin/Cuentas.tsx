@@ -15,6 +15,7 @@ import { Meses } from './cuentas/Meses';
 import { Piezas } from './cuentas/Piezas';
 import { Reinvertido } from './cuentas/Reinvertido';
 import { Local } from './cuentas/Local';
+import { Conciliacion } from './cuentas/Conciliacion';
 import '../../estilos/cuentas.css';
 
 type Contabilidad = Record<
@@ -22,13 +23,14 @@ type Contabilidad = Record<
   | 'extras_sin_costo_bcv' | 'equivalencias_pendientes', number
 >;
 
-type Parte = 'dia' | 'mes' | 'pieza' | 'reinv' | 'local';
+type Parte = 'dia' | 'mes' | 'pieza' | 'reinv' | 'local' | 'conciliacion';
 const PARTES: { clave: Parte; texto: string }[] = [
   { clave: 'dia', texto: 'Día por día' },
   { clave: 'mes', texto: 'Mes a mes' },
   { clave: 'pieza', texto: 'Cada pieza' },
   { clave: 'reinv', texto: 'Reinvertido' },
   { clave: 'local', texto: 'El local' },
+  { clave: 'conciliacion', texto: 'Conciliaci?n' },
 ];
 const PERIODOS: { clave: Exclude<ClavePeriodo, 'fechas'>; texto: string }[] = [
   { clave: 'mes', texto: 'Este mes' },
@@ -226,6 +228,7 @@ export function Cuentas() {
       {parte === 'pieza' ? <Piezas desde={desde} hasta={hasta} moneda={moneda} meses={meses ?? []} /> : null}
       {parte === 'reinv' ? <Reinvertido flujo={flujo ?? []} moneda={moneda} /> : null}
       {parte === 'local' ? <Local desde={desde} hasta={hasta} moneda={moneda} /> : null}
+      {parte === 'conciliacion' ? <Conciliacion desde={desde} hasta={hasta} alCambiar={recargar} /> : null}
     </div>
   );
 }
