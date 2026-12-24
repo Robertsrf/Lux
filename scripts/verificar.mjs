@@ -536,6 +536,12 @@ async function main() {
     const { error } = await P.rpc(fn, { p_sesion: 'f'.repeat(64), ...args });
     dice(!!error && error.code === '28000', `${fn}() con un testigo inventado`, error ? 'rechazada ' + error.code : 'LO DEJO PASAR');
   }
+  {
+    const { error } = await P.rpc('rv_vender_confirmado', {
+      p_sesion: 'f'.repeat(64), p_solicitud: '00000000-0000-4000-8000-000000000095', p_datos: {},
+    });
+    dice(error?.code === '28000', 'rv_vender_confirmado() exige una sesión de revendedor', error?.code ?? 'RESPONDIÓ');
+  }
   // #74: una sola rv_vender, la que recibe la clienta de su lista (con dos,
   // PostgREST no sabría cuál llamar y respondería PGRST203).
   {

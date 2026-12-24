@@ -155,7 +155,7 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
         <h1 className="pub-titulo pub-titulo--medio" ref={titulo} tabIndex={-1}>
           {estado.estado === 'error' ? 'No pudimos abrir este producto' : 'Este producto ya no está disponible'}
         </h1>
-        <p className="pub-prosa">{estado.estado === 'error' ? 'Revisa tu conexión y vuelve a intentarlo.' : 'Se vendió o ya no está en el catálogo. Mira los demás: seguro hay otro que te encanta.'}</p>
+        <p className="pub-prosa">{estado.estado === 'error' ? 'Revisa tu conexión y vuelve a intentarlo.' : 'Puedes volver al catálogo para ver los productos disponibles.'}</p>
         <div className="pub-pieza__acciones">
           {estado.estado === 'error' ? <button type="button" className="pub-boton" onClick={c.reintentarPieza}>Volver a intentar</button> : null}
           <button type="button" className={estado.estado === 'error' ? 'pub-boton pub-boton--claro' : 'pub-boton'} onClick={c.cerrarPieza}>Ver el catálogo</button>
@@ -174,11 +174,11 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
   const disponible = venta?.disponible ?? 0;
   const llevas = c.seleccion.get(sel.id) ?? 0;
   const agotada = !proxima && llevas >= disponible;
-  const url = urlTienda(direcciones(), rutaDePieza(rutaDelCatalogo(), sel.id, c.para));
+  const url = urlTienda(direcciones(), rutaDePieza(rutaDelCatalogo(), sel.id, null));
   const compartir = (e: MouseEvent<HTMLAnchorElement>) => {
     if (typeof navigator.share !== 'function') return;
     e.preventDefault();
-    void navigator.share({ title: nombre, text: textoParaCompartir(nombre, url) }).catch(() => undefined);
+    void navigator.share({ title: nombre, text: textoParaCompartir(nombre, url, tipo.singular) }).catch(() => undefined);
   };
   const esBase = joya && venta?.armado === 'base';
   // Materiales honestos: los de Textos son exclusivos de las joyas (acero 316L / PVD 18K).
@@ -307,7 +307,7 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
             <p className="pub-secundario pub-pieza__nota-precio">Precio fijo de etiqueta.</p>
           ) : null}
 
-          <a className="pub-boton pub-boton--claro pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
+          <a className="pub-boton pub-boton--claro pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url, tipo.singular)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
             <IcoCompartir /> Compartir por WhatsApp
           </a>
         </div>

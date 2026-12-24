@@ -9,7 +9,7 @@ import type { CatalogoRv } from '../tipos';
 */
 
 /** El texto de Lux, exacto (decisión del dueño del 23/11/2026). Sin contacto de Lux. */
-export const TEXTO_LUX = 'Joyería hipoalergénica Lux by Emory · acero 316L, titanio y baño de oro 18K · certificada SGS';
+export const TEXTO_LUX = 'Joyas de Lux by Emory';
 
 export function PieLux() {
   return <p className="rvc-lux">{TEXTO_LUX}</p>;

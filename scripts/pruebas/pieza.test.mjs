@@ -15,10 +15,12 @@ test('rutaDePieza: en la tienda, en desarrollo y con para quién', () => {
   assert.equal(rutaDePieza('/', 3, 'dama'), '/?pieza=3&para=dama');
 });
 
-test('textoParaCompartir: el nombre y el enlace, sin precio', () => {
+test('textoParaCompartir: tipo, nombre, marca y enlace, sin precio', () => {
   const t = textoParaCompartir('Collar Cubana', 'https://luxbyemory.com/?pieza=1');
-  assert.equal(t, 'Mira esta joya de Lux by Emory: Collar Cubana\nhttps://luxbyemory.com/?pieza=1');
+  assert.equal(t, 'Joya · Collar Cubana | Lux by Emory\nhttps://luxbyemory.com/?pieza=1');
   assert.ok(!t.includes('Bs') && !t.includes('$'));
+  const perfume = textoParaCompartir('Lavanda', 'https://ensayo.luxbyemory.com/?pieza=2', 'Perfume', 'Marca de ensayo');
+  assert.equal(perfume, 'Perfume · Lavanda | Marca de ensayo\nhttps://ensayo.luxbyemory.com/?pieza=2');
 });
 
 test('enlaceCompartirPieza: wa.me con el texto codificado', () => {

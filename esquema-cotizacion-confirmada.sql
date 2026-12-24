@@ -4,7 +4,7 @@
 begin;
 
 
--- Las dos rutas p?blicas validan la selecci?n antes de calcular precios.
+-- Las dos rutas públicas validan la selección antes de calcular precios.
 create or replace function lux_interno.validar_items_cotizacion(p_items jsonb)
 returns void language plpgsql immutable
 set search_path = pg_catalog
@@ -14,7 +14,7 @@ begin
     raise exception 'Elige las piezas de tu pedido.';
   end if;
   if jsonb_array_length(p_items) not between 1 and 300 then
-    raise exception 'Elige entre 1 y 300 l?neas para el pedido.';
+    raise exception 'Elige entre 1 y 300 líneas para el pedido.';
   end if;
   if exists (
     select 1 from jsonb_array_elements(p_items) x
@@ -41,20 +41,20 @@ begin
   v_cot := cotizar_pedido(p_items, p_codigos);
   if jsonb_array_length(v_cot->'sin_precio') > 0
      or jsonb_array_length(v_cot->'lineas') = 0 then
-    raise exception 'Una de las piezas ya no est? disponible con precio.';
+    raise exception 'Una de las piezas ya no está disponible con precio.';
   end if;
   select tasa_bcv into v_tasa from tasas where vigente;
   v_reglas := reglas_pedido();
   if coalesce(v_tasa, 0) <= 0 or (v_reglas->>'apartado_inicial_pct') is null
      or (v_reglas->>'apartado_dias') is null then
-    raise exception 'Las condiciones de pago no est?n disponibles en este momento.';
+    raise exception 'Las condiciones de pago no están disponibles en este momento.';
   end if;
   select jsonb_object_agg(m.id, m.variante) into v_variantes
   from modelos m where m.id in (select (x->>'modelo_id')::bigint from jsonb_array_elements(p_items) x)
     and m.activo and not exists (select 1 from lotes l where l.id=m.lote_id and l.en_camino);
   if (select count(*) from jsonb_object_keys(coalesce(v_variantes, '{}'::jsonb)))
       <> (select count(distinct x->>'modelo_id') from jsonb_array_elements(p_items) x) then
-    raise exception 'Una de las piezas ya no est? disponible.';
+    raise exception 'Una de las piezas ya no está disponible.';
   end if;
   return v_cot || jsonb_build_object(
     'tasa_bcv', v_tasa, 'total_bs', round((v_cot->>'total_usd')::numeric * v_tasa, 2),
@@ -64,8 +64,8 @@ $$;
 revoke all on function public.cotizacion_reserva(jsonb, text[]) from public;
 grant execute on function public.cotizacion_reserva(jsonb, text[]) to anon, authenticated;
 
--- La cotizaci?n se compara con la escritura real dentro de la transacci?n.
--- Cualquier diferencia revierte el pedido, las l?neas, el c?digo y el reintento.
+-- La cotización se compara con la escritura real dentro de la transacción.
+-- Cualquier diferencia revierte el pedido, las líneas, el código y el reintento.
 create or replace function public.confirmar_pedido_cotizado(p_solicitud uuid, p_datos jsonb)
 returns uuid language plpgsql security definer
 set search_path = public, pg_temp
@@ -86,12 +86,12 @@ begin
   if v_previa is not null then return (v_previa#>>'{}')::uuid; end if;
 
   if jsonb_typeof(v_esperada) is distinct from 'object' then
-    raise exception 'Actualiza la cotizaci?n antes de apartar.';
+    raise exception 'Actualiza la cotización antes de apartar.';
   end if;
   v_codigos := array(select jsonb_array_elements_text(coalesce(p_datos->'codigos', '[]'::jsonb)));
   v_actual := cotizacion_reserva(v_items, v_codigos);
   if v_actual is distinct from v_esperada then
-    raise exception using errcode='LUX01', message='Cambi? el precio, el c?digo o una condici?n del pedido. Revisa el nuevo total antes de apartar.';
+    raise exception using errcode='LUX01', message='Cambió el precio, el código o una condición del pedido. Revisa el nuevo total antes de apartar.';
   end if;
 
   v_token := crear_reserva(v_items, p_datos->>'nombre', p_datos->>'apellido',
@@ -119,7 +119,7 @@ begin
      or v_reserva.expira_en is distinct from now()
           + ((v_esperada->'reglas'->>'reserva_minutos') || ' minutes')::interval
      or v_variantes is distinct from v_esperada->'variantes' then
-    raise exception using errcode='LUX01', message='Cambi? el pedido mientras lo apartabas. Revisa la nueva cotizaci?n.';
+    raise exception using errcode='LUX01', message='Cambió el pedido mientras lo apartabas. Revisa la nueva cotización.';
   end if;
 
   update lux_interno.operaciones_de_venta set resultado=to_jsonb(v_token)
@@ -428,7 +428,7 @@ $fn$;
 
 revoke all on function rv_crear_apartado(bigint, jsonb, text, text, text, text, text, bigint) from public, anon, authenticated;
 
--- Solo devuelve a la clienta su precio y las condiciones de su cat?logo.
+-- Solo devuelve a la clienta su precio y las condiciones de su catálogo.
 create or replace function lux_interno.cotizacion_revendedor(p_revendedor public.revendedores, p_lineas jsonb)
 returns jsonb language sql stable
 set search_path = public, pg_temp
@@ -460,9 +460,9 @@ declare
   v_cot jsonb;
 begin
   select * into r from revendedores where usuario=lower(btrim(p_usuario)) and activo;
-  if not found then raise exception 'Este cat?logo no est? disponible.'; end if;
+  if not found then raise exception 'Este catálogo no está disponible.'; end if;
   v_cot := lux_interno.cotizacion_revendedor(r, lux_interno.lineas_apartado(r, p_items));
-  if v_cot is null then raise exception 'La tasa de pago no est? disponible.'; end if;
+  if v_cot is null then raise exception 'La tasa de pago no está disponible.'; end if;
   return v_cot;
 end;
 $$;
@@ -485,7 +485,7 @@ begin
   v_previa := lux_interno.iniciar_operacion(v_ambito, p_solicitud, 'apartar', p_datos);
   if v_previa is not null then return (v_previa#>>'{}')::uuid; end if;
   if jsonb_typeof(v_esperada) is distinct from 'object' then
-    raise exception 'Actualiza la cotizaci?n antes de apartar.';
+    raise exception 'Actualiza la cotización antes de apartar.';
   end if;
 
   v_token := rv_apartar(p_datos->>'usuario', p_datos->'items', p_datos->>'cedula',
@@ -501,7 +501,7 @@ begin
     where a.token=v_token group by a.plazo_pago_en;
   if lux_interno.cotizacion_revendedor(r, v_lineas) is distinct from v_esperada
      or v_horas is distinct from (v_esperada->>'horas_pago')::numeric then
-    raise exception using errcode='LUX01', message='Cambi? el precio, la variante o el plazo. Revisa la nueva cotizaci?n.';
+    raise exception using errcode='LUX01', message='Cambió el precio, la variante o el plazo. Revisa la nueva cotización.';
   end if;
 
   update lux_interno.operaciones_de_venta set resultado=to_jsonb(v_token)

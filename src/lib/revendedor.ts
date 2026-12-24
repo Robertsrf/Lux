@@ -77,7 +77,7 @@ export async function rpcRv<T>(funcion: string, argumentos: Record<string, unkno
       borrarSesionRv();
       throw new SesionRvCerrada(error.message);
     }
-    throw new Error(mensajeDeError(error));
+    throw Object.assign(new Error(mensajeDeError(error)), { code: error.code });
   }
   return data as T;
 }

@@ -140,7 +140,7 @@ export function destinoDeRuta(lugar: Lugar, ruta: string, d: Direcciones): Desti
         // Solo un usuario que puede ser subdominio arma una dirección: nunca
         // "x@otro.com" ni "otro.com", que llevarían fuera del dominio.
         const usuario = rv[1].toLowerCase();
-        return { ir: usuarioValido(usuario) ? urlRevendedor(d, usuario, '/') : '/' };
+        return { ir: usuarioValido(usuario) ? urlRevendedor(d, usuario, `/${busqueda}`) : '/' };
       }
       if (RUTAS_PERSONAL.test(camino)) return { ir: urlEntrar(d, ruta) };
       return { abrir: true };

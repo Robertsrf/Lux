@@ -424,7 +424,7 @@ export function GuiaRevendedor() {
           {/* ------------------------------------------------ 1. Conócelo */}
           <Seccion id="que-es" titulo="Qué es ser revendedor">
             <p className="prosa">
-              Lux by Emory es una joyería de piezas hipoalergénicas{ciudad ? ` en ${ciudad}` : ''}.
+              Lux by Emory es una joyería{ciudad ? ` en ${ciudad}` : ''}.
               {textos.materiales_corto ? ` ${textos.materiales_corto.trim().replace(/.$/, '')}.` : ''}
             </p>
             <p className="prosa">

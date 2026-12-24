@@ -26,6 +26,7 @@ export interface FuenteCatalogoRv {
   perfil: () => Promise<Respuesta<PerfilRevendedor | null>>;
   categorias: () => Promise<Respuesta<string[]>>;
   piezas: (q: ConsultaPiezas, limite: number) => Promise<Respuesta<ModeloRevendedor[]>>;
+  ficha: (id: number) => Promise<Respuesta<ModeloRevendedor[]>>;
   /** Qué es dije y qué es base. Null si no llegó: solo no sale "Agrégale un dije". */
   armados: () => Promise<Map<number, 'dije' | 'base'> | null>;
   dijes: (ids: number[], limite: number) => Promise<Respuesta<ModeloRevendedor[]>>;
@@ -62,6 +63,13 @@ export function fuenteSupabase(usuario: string): FuenteCatalogoRv {
       }
       const { data, error } = await consulta;
       return { data: (data as unknown as ModeloRevendedor[] | null) ?? [], error: error ? mensajeDeError(error) : null };
+    },
+    async ficha(id) {
+      const catalogo = () => supabase.rpc('rv_catalogo_publico', { p_usuario: usuario }).select(COLUMNAS);
+      const { data: elegida, error } = await catalogo().eq('id', id).maybeSingle();
+      if (error || !elegida) return { data: [], error: error ? mensajeDeError(error) : null };
+      const { data, error: fallo } = await catalogo().eq('familia', elegida.familia);
+      return { data: (data as ModeloRevendedor[] | null) ?? [], error: fallo ? mensajeDeError(fallo) : null };
     },
     async armados() {
       const { data, error } = await supabase

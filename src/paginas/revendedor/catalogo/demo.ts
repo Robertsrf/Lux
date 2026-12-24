@@ -77,6 +77,11 @@ export function fuenteDemo(q: URLSearchParams): FuenteCatalogoRv {
         .slice(0, limite);
       return { data, error };
     },
+    async ficha(id) {
+      const { filas, error } = await traer();
+      const elegida = filas.find((f) => f.id === id);
+      return { data: elegida ? filas.filter((f) => f.familia === elegida.familia) : [], error };
+    },
     async armados() {
       const { filas } = await traer();
       return new Map(filas.filter((f) => f.armado).map((f) => [f.id, f.armado as 'dije' | 'base']));

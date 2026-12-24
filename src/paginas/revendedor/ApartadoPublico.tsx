@@ -123,7 +123,8 @@ export function ApartadoPublico() {
   const logo = urlPublicaFoto(apartado.logo_path);
   const falta = Number(apartado.falta_usd);
   const total = Number(apartado.total_usd);
-  const pagado = Math.max(restarCifras(total, falta), 0);
+  const pagado = Number(apartado.pagado_neto_usd ?? Math.max(restarCifras(total, falta), 0));
+  const saldoAFavor = Math.max(0, restarCifras(pagado, total));
   const minimo = apartado.minimo_usd !== null && apartado.minimo_usd !== undefined ? Number(apartado.minimo_usd) : null;
   const fase = apartado.fase ?? (apartado.estado === 'abierto' ? 'esperando_pago' : null);
   const quien = apartado.revendedor;
@@ -156,7 +157,7 @@ export function ApartadoPublico() {
         <div className="encabezado-pagina">
           <div>
             <h1>Tu pedido</h1>
-            <p>A nombre de {apartado.clienta}. Guarda este enlace para volver.</p>
+            <p>A nombre de {apartado.clienta}. Guarda este enlace para consultar el pedido.</p>
           </div>
         </div>
 
@@ -215,7 +216,7 @@ export function ApartadoPublico() {
         ) : null}
 
         <div className="lineas-cobro">
-          {apartado.items.map((i, n) => {
+          {(apartado.items ?? []).filter((i) => i.cantidad > 0).map((i, n) => {
             const foto = urlPublicaFoto(i.foto_thumb_path);
             return (
               <div className="linea-cobro" key={`${i.nombre}-${i.variante ?? ''}-${n}`}>
@@ -252,6 +253,7 @@ export function ApartadoPublico() {
           <p className="campo__pista">La deuda está en dólares BCV: en bolívares es lo de hoy, y cambia con la tasa.</p>
         ) : null}
 
+        {saldoAFavor > 0.005 ? <p className="campo__pista">Saldo a tu favor: {formatearBcv(saldoAFavor)}. Consulta con {quien} por WhatsApp.</p> : null}
         <PagosHechos pagos={apartado.abonos ?? []} quienRevisa={quien} />
 
         {recibePagos && tasa ? (

@@ -4,6 +4,7 @@ import { Aviso, Cargando } from '../../../componentes/Piezas';
 import { leerCifra, precioEnBs } from '../../../lib/dinero';
 import { rpcRv } from '../../../lib/revendedor';
 import { useTasa } from '../../../hooks/useTasa';
+import { uuidAlAzar } from '../../../lib/uuid';
 import { PIDE_REFERENCIA } from '../../../lib/tipos';
 import type { ClienteRevendedor, PiezaRevendedor } from '../../../lib/tipos';
 import { textoDeError, usePanelRv } from '../contexto';
@@ -53,7 +54,7 @@ function guardar(e: EstadoVender | null) {
  */
 export function VenderRv() {
   const { siSeCerro, recargar, resumen } = usePanelRv();
-  const { tasa } = useTasa();
+  const { tasa, recargar: recargarTasa } = useTasa();
   const [params, setParams] = useSearchParams();
   const [piezas, setPiezas] = useState<PiezaRevendedor[]>([]);
   const [clientas, setClientas] = useState<ClienteRevendedor[]>([]);
@@ -62,10 +63,11 @@ export function VenderRv() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [estado, setEstado] = useState<EstadoVender>(leerGuardado);
   const [guardando, setGuardando] = useState(false);
-  const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  const [errorEnvio, setErrorEnvio] = useState<{ texto: string; actualizar: boolean } | null>(null);
   const [hecho, setHecho] = useState<VentaHecha | null>(null);
   const enviando = useRef(false);
   const concilio = useRef(false);
+  const solicitud = useRef<{ clave: string; id: string } | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -99,7 +101,8 @@ export function VenderRv() {
   const pedido = Number(params.get('paso'));
   const paso: 1 | 2 | 3 = cuentas.piezas === 0 ? 1 : pedido === 2 ? 2 : pedido === 3 ? 3 : 1;
   const reglas = { dias_credito: resumen?.dias_credito, inicial_pct: resumen?.inicial_pct };
-  const falta = faltaParaSeguir(paso, estado, reglas, tasa, cuentas.cobras, elegida);
+  const falta = paso === 3 && !tasa ? 'Actualiza las tasas para confirmar la venta.'
+    : faltaParaSeguir(paso, estado, reglas, tasa, cuentas.cobras, elegida);
   // "?paso=2" sin piezas vuelve a la ruta del paso 1 (si no, sumar una pieza saltaría de paso).
   useEffect(() => {
     if (!cargando && cuentas.piezas === 0 && params.get('paso')) setParams({}, { replace: true });
@@ -120,44 +123,60 @@ export function VenderRv() {
   };
   const venderOtra = () => {
     guardar(null);
+    solicitud.current = null;
     setEstado(vacio());
     setHecho(null);
     setParams({}, { replace: true });
   };
 
   async function vender() {
-    if (enviando.current) return;
+    if (enviando.current || !tasa || falta) return;
     enviando.current = true;
     setGuardando(true);
     setErrorEnvio(null);
     const pago = estado.cobro === 'todo' || estado.cobro === 'parte';
     const telefono = elegida ? (estado.nueva.telefono.trim() || elegida.telefono || '') : estado.nueva.telefono.trim();
     try {
-      const r = await rpcRv<{ id: number; token: string; fase: string }>('rv_vender', {
-        p_items: [...estado.carrito].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad })),
-        p_cedula: elegida ? null : estado.nueva.cedula.trim() || null,
-        p_nombre: elegida ? null : estado.nueva.nombre.trim(),
-        p_apellido: elegida ? null : estado.nueva.apellido.trim() || null,
-        p_telefono: elegida ? estado.nueva.telefono.trim() || null : telefono,
-        p_pago: pago ? {
+      const datos = {
+        total_usd: cuentas.cobras, lux_usd: cuentas.lux,
+        tasa_bcv: tasa.tasa_bcv, tasa_venta: tasa.tasa_venta,
+        items: [...estado.carrito].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad })),
+        cedula: elegida ? null : estado.nueva.cedula.trim() || null,
+        nombre: elegida ? null : estado.nueva.nombre.trim(),
+        apellido: elegida ? null : estado.nueva.apellido.trim() || null,
+        telefono: elegida ? estado.nueva.telefono.trim() || null : telefono,
+        pago: pago ? {
           metodo: estado.metodo,
           monto: leerCifra(estado.monto),
           referencia: PIDE_REFERENCIA.includes(estado.metodo) ? estado.referencia.trim() || null : null,
         } : null,
-        p_cliente_id: elegida?.id ?? null,
+        cliente_id: elegida?.id ?? null,
+      };
+      const clave = JSON.stringify(datos);
+      if (solicitud.current?.clave !== clave) solicitud.current = { clave, id: uuidAlAzar() };
+      const r = await rpcRv<{ id: number; token: string; fase: string; lux_usd: number }>('rv_vender_confirmado', {
+        p_solicitud: solicitud.current.id, p_datos: datos,
       });
       guardar(null);
       setHecho({
-        token: r.token, fase: r.fase, telefono, lux: cuentas.lux, cobro: estado.cobro ?? 'no',
+        token: r.token, fase: r.fase, telefono, lux: r.lux_usd, cobro: estado.cobro ?? 'no',
         clienta: elegida?.nombre ?? estado.nueva.nombre.trim(),
       });
       setEstado(vacio());
       void recargar();
       void cargar();
     } catch (e) {
-      if (!siSeCerro(e)) setErrorEnvio(textoDeError(e));
+      if (!siSeCerro(e)) setErrorEnvio({ texto: textoDeError(e), actualizar: e instanceof Error && 'code' in e && e.code === 'LUX01' });
     }
     enviando.current = false;
+    setGuardando(false);
+  }
+
+  async function actualizarVenta() {
+    concilio.current = false;
+    setGuardando(true);
+    await Promise.all([cargar(), recargarTasa(), recargar()]);
+    cambiar({ cobro: null, monto: '', referencia: '' });
     setGuardando(false);
   }
 
@@ -179,9 +198,14 @@ export function VenderRv() {
       {errorCarga ? <Aviso tono="error" titulo="No llegaron tus piezas">{errorCarga}</Aviso> : null}
       {aviso ? <Aviso tono="alerta" titulo="Tu pedido cambió">{aviso}</Aviso> : null}
       {errorEnvio ? (
-        <Aviso tono="error" titulo="No se hizo el pedido">
-          {errorEnvio} Lo que escribiste sigue aquí.
-          <span className="acciones"><button type="button" className="boton boton--secundario boton--pequeno" disabled={guardando} onClick={() => void vender()}>Intentar otra vez</button></span>
+        <Aviso tono="error" titulo="Revisa la confirmación del pedido">
+          {errorEnvio.texto}
+          <span className="acciones">
+            <button type="button" className="boton boton--secundario boton--pequeno" disabled={guardando}
+              onClick={() => void (errorEnvio.actualizar ? actualizarVenta() : vender())}>
+              {errorEnvio.actualizar ? 'Actualizar importes' : 'Intentar otra vez'}
+            </button>
+          </span>
         </Aviso>
       ) : null}
 
@@ -196,7 +220,7 @@ export function VenderRv() {
 
       <BarraVender
         piezas={cuentas.piezas} total={cuentas.cobras} totalBs={precioEnBs(cuentas.cobras, tasa)}
-        boton={boton} falta={falta} guardando={guardando}
+        boton={boton} falta={errorEnvio?.actualizar && paso === 3 ? 'Actualiza los importes para confirmar.' : falta} guardando={guardando}
         alSeguir={() => (paso < 3 ? irA((paso + 1) as 2 | 3) : void vender())}
       />
     </div>

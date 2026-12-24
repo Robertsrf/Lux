@@ -705,7 +705,7 @@ begin
   select * into c from revendedor_clientes where id = a.cliente_id;
   select coalesce(sum(i.precio_clienta_usd * (i.cantidad-lux_interno.unidades_devueltas_rv(i.id))), 0) into v_total
     from apartado_items i where i.apartado_id = a.id;
-  select valor into v_pct from configuracion where clave = 'apartado_inicial_pct';
+  v_pct := case when r.dias_credito is null then 100 else config_requerida('apartado_inicial_pct') end;
 
   return jsonb_build_object(
     'usuario',         r.usuario,
@@ -727,6 +727,9 @@ begin
                          where i.apartado_id = a.id),
     'total_usd',       v_total,
     'falta_usd',       rv_falta_de(a.id),
+    'pagado_neto_usd', greatest(coalesce((select sum(b.monto_bcv) from apartado_abonos b
+       where b.apartado_id=a.id and b.anulado_en is null and b.confirmado_en is not null),0)
+       -lux_interno.reembolsado_stock_rv(a.id),0),
     -- Nuevas.
     'fase',            rv_fase_de(a.id),
     'confirmado_en',   a.confirmado_en,

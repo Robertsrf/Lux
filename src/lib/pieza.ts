@@ -21,11 +21,11 @@ export function rutaDePieza(rutaCatalogo: string, id: number, para: string | nul
  * Lo que se manda al compartir una pieza. Sin precio: la tasa cambia cada
  * día y el enlace se queda; la página dice el de hoy.
  */
-export function textoParaCompartir(nombre: string, url: string): string {
-  return `Mira esta joya de Lux by Emory: ${nombre}\n${url}`;
+export function textoParaCompartir(nombre: string, url: string, rubro = 'Joya', marca = 'Lux by Emory'): string {
+  return `${rubro} · ${nombre} | ${marca}\n${url}`;
 }
 
 /** WhatsApp sin número: la clienta elige a quién se la manda. */
-export function enlaceCompartirPieza(nombre: string, url: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(textoParaCompartir(nombre, url))}`;
+export function enlaceCompartirPieza(nombre: string, url: string, rubro?: string, marca?: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(textoParaCompartir(nombre, url, rubro, marca))}`;
 }

@@ -16,8 +16,7 @@ import { direcciones } from '../lib/direccion';
  */
 
 const MENSAJE_POR_DEFECTO =
-  'Hola, te comparto el catalogo de Lux by Emory. Puedes ver las piezas '
-  + 'disponibles y apartar las que te gusten desde ahi:';
+  'Hola, te comparto el catálogo de Lux by Emory. Puedes comprar por unidad, ver los precios y apartar lo que te guste. Si necesitas ayuda para elegir, escríbenos.';
 
 /**
  * También lo usan el QR de la vitrina y el del catálogo PDF: un enlace, un
@@ -94,8 +93,7 @@ export function CompartirCatalogo({ titulo = 'Enviar el catálogo', enlace: prop
 
       {fallo ? (
         <p className="campo__pista">
-          Este navegador no dejo copiar solo. Toca el enlace de arriba, se
-          selecciona completo, y copialo a mano.
+          Toca el enlace para seleccionarlo y copiarlo.
         </p>
       ) : (
         <p className="campo__pista">

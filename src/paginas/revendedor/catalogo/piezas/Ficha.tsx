@@ -4,6 +4,10 @@ import { fuenteFoto, urlPublicaFoto } from '../../../../lib/fotos';
 import { conFoto, cuadroDe, nombreConVariante, nombreDeTipo } from '../../../../lib/familias';
 import type { ModeloRevendedor } from '../../../../lib/tipos';
 import type { CatalogoRv } from '../tipos';
+import { enlaceCatalogoRv } from '../../../../lib/revendedor';
+import { enlaceCompartirPieza, rutaDePieza } from '../../../../lib/pieza';
+import { useTiposProducto } from '../../../../hooks/useTiposProducto';
+import { tipoDe } from '../../../../lib/tiposProducto';
 import { Dialogo } from './Dialogo';
 import { PieLux } from './Comunes';
 
@@ -15,6 +19,7 @@ import { PieLux } from './Comunes';
  */
 export function Ficha({ c }: { c: CatalogoRv }) {
   const f = c.fichaAbierta;
+  const tipos = useTiposProducto();
   const [elegidaId, setElegidaId] = useState<number | null>(null);
   const [conDijes, setConDijes] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -22,17 +27,29 @@ export function Ficha({ c }: { c: CatalogoRv }) {
   // Al cambiar de pieza: la primera medida que quede, sin dijes ni aviso.
   useEffect(() => {
     if (!f) return;
-    setElegidaId((f.variantes.find((v) => v.disponible > 0) ?? f.variantes[0])?.id ?? null);
+    setElegidaId(c.fichaId);
     setConDijes(false);
     setAviso(null);
-  }, [f]);
+  }, [f, c.fichaId]);
 
-  const grupos = useMemo(() => (f ? cuadroDe(f.variantes.map((v) => v.variante ?? v.sku)) : null), [f]);
+  const grupos = useMemo(() => (f ? cuadroDe(f.variantes.map((v, i) => v.variante ?? `Opción ${i + 1}`)) : null), [f]);
   const indice = f ? c.familias.findIndex((x) => x.clave === f.clave) : -1;
 
-  if (!f) return <Dialogo abierto={false} alCerrar={c.cerrarFicha} titulo="Pieza">{null}</Dialogo>;
+  if (!f) {
+    return (
+      <Dialogo abierto={c.fichaEstado !== null} alCerrar={c.cerrarFicha} titulo="Ficha del producto">
+        <div className="rvc-pedido">
+          <p role="status">{c.fichaEstado === 'cargando' ? 'Abriendo el producto…'
+            : c.fichaEstado === 'error' ? 'No pudimos abrir el producto.' : 'Este producto ya no está disponible.'}</p>
+          {c.fichaEstado === 'error' ? <button type="button" className="rvc-boton" onClick={c.reintentarFicha}>Volver a intentar</button> : null}
+          <button type="button" className="rvc-enlace" onClick={c.cerrarFicha}>Volver al catálogo</button>
+        </div>
+      </Dialogo>
+    );
+  }
 
-  const elegida: ModeloRevendedor = f.variantes.find((v) => v.id === elegidaId) ?? f.cabeza;
+  const elegida: ModeloRevendedor = f.variantes.find((v) => v.id === elegidaId)
+    ?? f.variantes.find((v) => v.id === c.fichaId) ?? f.cabeza;
   const fotoDe = elegida.foto_path || elegida.foto_thumb_path ? elegida : conFoto(f.variantes);
   const foto = fotoDe ? fuenteFoto(fotoDe.foto_path, fotoDe.foto_thumb_path, '(max-width: 640px) 100vw, 560px') : null;
   const llevas = c.llevas(elegida.id);
@@ -88,7 +105,7 @@ export function Ficha({ c }: { c: CatalogoRv }) {
 
           {f.variantes.length > 1 ? (
             <div className="rvc-medidas">
-              <span className="rvc-etiqueta">Elige la medida</span>
+              <span className="rvc-etiqueta">Elige una opción</span>
               {grupos ? grupos.map((g) => (
                 <div key={g.nombre} className="rvc-medidas__grupo">
                   <span className="rvc-medidas__nombre">{g.nombre}</span>
@@ -96,7 +113,7 @@ export function Ficha({ c }: { c: CatalogoRv }) {
                     {g.opciones.map((o) => { const v = f.variantes[o.indice]; return v ? opcion(v, o.corta) : null; })}
                   </div>
                 </div>
-              )) : <div className="rvc-fichas">{f.variantes.map((v) => opcion(v, v.variante ?? v.sku))}</div>}
+              )) : <div className="rvc-fichas">{f.variantes.map((v, i) => opcion(v, v.variante ?? `Opción ${i + 1}`))}</div>}
             </div>
           ) : null}
 
@@ -107,6 +124,11 @@ export function Ficha({ c }: { c: CatalogoRv }) {
             <button type="button" className="rvc-boton rvc-boton--ancho" disabled={llevas >= quedan} onClick={() => c.agregar(elegida.id)}>
               {llevas >= quedan ? 'Ya están todas en tu pedido' : llevas ? 'Agregar otra' : 'Agregar a mi pedido'}
             </button>
+            <a className="rvc-boton rvc-boton--claro rvc-boton--ancho"
+              href={enlaceCompartirPieza(nombreConVariante(elegida.nombre, elegida.variante),
+                rutaDePieza(enlaceCatalogoRv(c.usuario), elegida.id, null),
+                tipoDe(elegida.categoria, tipos).singular, c.perfil?.catalogo_nombre)}
+              target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
             {c.esBase(elegida.id) && !conDijes ? (
               <button type="button" className="rvc-boton rvc-boton--claro rvc-boton--ancho" onClick={() => void abrirDijes()}>Agrégale un dije</button>
             ) : null}

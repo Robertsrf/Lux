@@ -4,29 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1F4045" />
-    <!-- Esta descripcion la lee una clienta, no el dueño: el enlace que se
-         comparte por WhatsApp cae en el catalogo. Decia "sistema de
-         inventario y ventas", que es como se llama esto puertas adentro. -->
-    <meta name="description" content="Joyería hipoalergénica en Sabana de Mendoza. Piezas que no manchan ni irritan la piel." />
+    <meta name="description" content="Joyas, perfumes y accesorios en Sabana de Mendoza. Compra por unidad y consulta las opciones de entrega." />
 
     <!-- Sello L en verde profundo, generado por npm run logos -->
     <link rel="icon" type="image/png" sizes="32x32" href="/marca/favicon-32.png" />
     <link rel="apple-touch-icon" href="/marca/icono-180.png" />
 
-    <!-- Vista previa al compartir por WhatsApp. Como es una sola pagina,
-         los rastreadores solo leen estas etiquetas estaticas, que
-         valen para todo el sitio. En el subdominio de un revendedor el
-         Worker (cloudflare/worker.js) las cambia por las suyas. -->
+    <!-- El Worker reescribe estas etiquetas antes de servir las rutas HTML. -->
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <link rel="canonical" href="https://luxbyemory.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Lux by Emory" />
     <meta property="og:locale" content="es_VE" />
-    <!-- Con tildes. El archivo es UTF-8 y esto es lo primero que ve una
-         clienta cuando le llega el enlace: escrito sin acentos se lee
-         descuidado, y es la portada de la tienda. -->
-    <meta property="og:title" content="Lux by Emory — Catálogo" />
-    <meta property="og:description" content="Joyería hipoalergénica. Mira las piezas disponibles y arma tu pedido al mayor." />
+    <meta property="og:title" content="Lux by Emory | Joyas y regalos" />
+    <meta property="og:description" content="Descubre joyas, perfumes y accesorios. Compra por unidad, aparta o encuentra un regalo. Envíos a toda Venezuela." />
     <meta property="og:url" content="https://luxbyemory.com/" />
-    <meta property="og:image" content="https://luxbyemory.com/marca/og.png" />
+    <meta property="og:image" content="https://luxbyemory.com/marca/og-catalogo-v2.jpg" />
+    <meta property="og:image:alt" content="Joyería de Lux by Emory" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -45,9 +39,9 @@
         "@context": "https://schema.org",
         "@type": "JewelryStore",
         "name": "Lux by Emory",
-        "description": "Joyería hipoalergénica: piezas que no manchan ni irritan la piel.",
+        "description": "Joyas, perfumes y accesorios en Sabana de Mendoza.",
         "url": "https://luxbyemory.com/",
-        "image": "https://luxbyemory.com/marca/og.png",
+        "image": "https://luxbyemory.com/marca/og-catalogo-v2.jpg",
         "address": {
           "@type": "PostalAddress",
           "addressLocality": "Sabana de Mendoza",

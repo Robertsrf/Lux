@@ -110,7 +110,7 @@ jobs:
           mkdir -p publicar/cloudflare publicar/src/lib
           cp wrangler.jsonc publicar/
           cp cloudflare/*.js cloudflare/*.mjs publicar/cloudflare/
-          cp src/lib/dominio.ts publicar/src/lib/
+          cp src/lib/dominio.ts src/lib/pieza.ts publicar/src/lib/
           mv dist publicar/dist
 
       # Fijada a un commit exacto, no a una etiqueta: esta acción recibe el

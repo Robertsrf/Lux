@@ -63,6 +63,9 @@ export interface CatalogoRv {
 
   /* La ficha de una pieza */
   fichaAbierta: Familia<ModeloRevendedor> | null;
+  fichaId: number | null;
+  fichaEstado: 'cargando' | 'lista' | 'vacia' | 'error' | null;
+  reintentarFicha: () => void;
   abrirFicha: (clave: number) => void;
   cerrarFicha: () => void;
   esBase: (id: number) => boolean;

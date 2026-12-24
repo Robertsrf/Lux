@@ -1,38 +1,47 @@
-/*
-  LA TARJETA DEL SUBDOMINIO DE UN REVENDEDOR
-
-  Lo que WhatsApp, Instagram y la pestaña enseñan de jadujoyas.luxbyemory.com.
-  index.html trae la de Lux para todo el sitio; en el subdominio de un
-  revendedor manda SU nombre y SU logo, con "Joyas Lux by Emory" en
-  pequeño (decisión del dueño: "que lo principal sea su marca"). Sin
-  revendedor, una tarjeta neutra que no nombra a Lux.
-
-  Pura: la usa cloudflare/worker.js y la prueba scripts/pruebas/tarjeta.test.mjs.
-*/
-
-const BUCKET = 'fotos';
-
-/** El logo en el bucket público. Una ruta con ".." o que empiece por "/" no sale del bucket: no hay logo. */
+/** URL pública de una foto del catálogo o logo, dentro del bucket fotos. */
 export function urlLogo(supabaseUrl, logoPath) {
-  if (!logoPath || logoPath.startsWith('/') || logoPath.split('/').includes('..')) return null;
-  const ruta = logoPath.split('/').map(encodeURIComponent).join('/');
-  return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${BUCKET}/${ruta}`;
+  if (!supabaseUrl || typeof logoPath !== 'string' || !logoPath || /[\\\x00-\x1f]/.test(logoPath)) return null;
+  const partes = logoPath.split('/');
+  if (partes.some((parte) => !parte || parte === '.' || parte === '..')) return null;
+  return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/fotos/${partes.map(encodeURIComponent).join('/')}`;
 }
 
-/** @param {{catalogo_nombre: string, logo_path: string | null} | null} perfil */
+export const portadaLux = {
+  marca: 'Lux by Emory',
+  titulo: 'Lux by Emory | Joyas y regalos',
+  descripcion: 'Descubre joyas, perfumes y accesorios. Compra por unidad, aparta o encuentra un regalo. Envíos a toda Venezuela.',
+  imagen: 'https://luxbyemory.com/marca/og-catalogo-v2.jpg',
+  alt: 'Joyería de Lux by Emory',
+  ancho: 1200,
+  alto: 630,
+};
+
 export function tarjetaDe(perfil, supabaseUrl) {
-  if (!perfil || !perfil.catalogo_nombre) {
+  if (!perfil?.catalogo_nombre) {
     return { titulo: 'Catálogo de joyas', descripcion: 'Este catálogo no está disponible.', imagen: null };
   }
   return {
+    marca: perfil.catalogo_nombre,
     titulo: perfil.catalogo_nombre,
     descripcion: `Catálogo de ${perfil.catalogo_nombre}. Joyas Lux by Emory.`,
     imagen: urlLogo(supabaseUrl, perfil.logo_path),
+    alt: perfil.catalogo_nombre,
   };
 }
 
-/** Solo se cambia el HTML de las páginas del revendedor: su catálogo y el pedido de su clienta. */
-export function reescribeAqui(lugar, pathname) {
-  if (lugar.tipo !== 'revendedor' && lugar.tipo !== 'ninguno') return false;
-  return pathname === '/' || /^\/apartado\/[^/]+$/.test(pathname);
+export function tarjetaDePieza(portada, pieza, supabaseUrl) {
+  const imagen = urlLogo(supabaseUrl, pieza.foto_path) ?? urlLogo(supabaseUrl, pieza.foto_thumb_path);
+  const nombre = pieza.variante && !pieza.nombre.toLowerCase().includes(pieza.variante.toLowerCase())
+    ? `${pieza.nombre} · ${pieza.variante}`
+    : pieza.nombre;
+  return {
+    ...portada,
+    titulo: `${nombre} | ${portada.marca}`,
+    descripcion: 'Consulta el precio vigente y las opciones disponibles en el catálogo.',
+    ...(imagen ? { imagen, alt: nombre, ancho: null, alto: null } : {}),
+  };
+}
+
+export function tarjetaPrivada(titulo) {
+  return { titulo, descripcion: 'Abre el enlace para continuar.', imagen: null };
 }

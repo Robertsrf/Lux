@@ -243,9 +243,7 @@ noviembre de 2026; la fecha exacta, en Namecheap → Domain List). Si vence se
 cae todo: la tienda, `entrar.` y los catálogos de los revendedores. La
 renovación automática va encendida; si la tarjeta cambia, se actualiza allí.
 
-**Cloudflare** sirve el sitio (plan gratis: el script del Worker corre solo
-en `/` y `/apartado/*`, con 100.000 invocaciones al día; los archivos no las
-gastan). El token de GitHub (`CLOUDFLARE_API_TOKEN`) no caduca salvo que se
+**Cloudflare** sirve el sitio. A partir de la fase 10, el Worker procesa las rutas HTML, `robots.txt` y `sitemap.xml`. Las carpetas `/assets/`, `/landing/` y `/marca/` se sirven directamente. El token de GitHub (`CLOUDFLARE_API_TOKEN`) no caduca salvo que se
 le ponga fecha; si se borra o se cambia, el despliegue falla con un aviso y el
 sitio sigue con la última versión. `wrangler` (4.157.0) y la acción
 `cloudflare/wrangler-action` (commit de la v3.15.0) van fijados en
@@ -294,7 +292,4 @@ botón Recargar en vez de entrar en un bucle.
 
 **Los códigos de oferta.** Vencen solos a los `oferta_dias_validez` días (3); no hace falta limpiarlos y no se borran: son historia de lo que se rebajó. Un pedido vencido con dinero retiene su código hasta que se archive o se cancele (CLAUDE.md, Trampas). Si las ofertas se apagan (`ofertas_encendidas` en 0), los códigos ya dados se siguen respetando hasta que vencen.
 
-**Los apartados de revendedores.** Vencen solos a los 15 días y la pieza vuelve a
-la tienda; no hace falta hacer nada. Lo que sí conviene mirar de vez en cuando en
-Revendedores es "Apartado por revendedores": es inventario de la tienda que no se
-puede vender en el mostrador mientras dure.
+**Los apartados de revendedores.** El catálogo aplica el plazo para reportar el pago, luego el plazo para pagarle a Lux cuando corresponda. Al vencer una reserva abierta, las unidades vuelven a estar disponibles en su inventario de origen. «Apartado por revendedores» muestra las unidades de Lux comprometidas mientras dure la reserva.

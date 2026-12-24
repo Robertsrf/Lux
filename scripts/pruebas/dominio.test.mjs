@@ -77,6 +77,7 @@ test('destinoDeRuta en la tienda', () => {
   assert.deepEqual(destinoDeRuta(TIENDA, '/admin/inventario', D), { ir: 'https://entrar.luxbyemory.com/admin/inventario' });
   assert.deepEqual(destinoDeRuta(TIENDA, '/entrar', D), { ir: 'https://entrar.luxbyemory.com/entrar' });
   assert.deepEqual(destinoDeRuta(TIENDA, '/r/jadujoyas', D), { ir: 'https://jadujoyas.luxbyemory.com/' });
+  assert.deepEqual(destinoDeRuta(TIENDA, '/r/jadujoyas?pieza=12', D), { ir: 'https://jadujoyas.luxbyemory.com/?pieza=12' });
   for (const r of ['/', '/?tipo=Collares', '/rv', '/rv/entrar', '/rv/vender', '/reserva/abc', '/guia-revendedor', '/vitrina', '/apartado/t1']) {
     assert.deepEqual(destinoDeRuta(TIENDA, r, D), { abrir: true }, r);
   }

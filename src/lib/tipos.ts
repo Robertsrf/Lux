@@ -1592,6 +1592,7 @@ export interface ApartadoPublico {
   items: { nombre: string; variante: string | null; foto_thumb_path: string | null; cantidad: number; precio_usd: number }[];
   total_usd: number;
   falta_usd: number;
+  pagado_neto_usd?: number;
   /* Desde esquema-revendedores-plazos.sql. */
   fase?: FaseRv;
   confirmado_en?: string | null;

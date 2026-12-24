@@ -75,6 +75,7 @@ export function HojaPedido({ c }: { c: CatalogoRv }) {
 
         <section className="rvc-pedido__datos" aria-label="Tus datos">
           <h3 className="rvc-etiqueta">Tus datos</h3>
+          <p className="rvc-nota">Usamos tus datos para identificar el pedido y coordinar el pago y la entrega con {c.primerNombre}.</p>
           <TusDatos valor={c.datos} alCambiar={c.setDatos} buscar={c.buscarSuClienta} vendedor={c.primerNombre} />
         </section>
 
@@ -86,11 +87,14 @@ export function HojaPedido({ c }: { c: CatalogoRv }) {
           </button>
           {!listo ? <p className="rvc-nota">{queFalta(c.datos)}</p> : null}
           {precio ? <p className="rvc-nota">
-            Te guardo las piezas {precio.horas_pago} horas para que reportes tu pago móvil.
-            {' '}Si vence el pedido, las piezas vuelven a estar disponibles.
+            Págale a {c.primerNombre || c.perfil?.catalogo_nombre}.
+            {' '}{c.perfil?.pago_movil_banco && c.perfil.pago_movil_cedula && c.perfil.pago_movil_telefono
+              ? 'Verás sus datos de pago al apartar.' : 'Coordina el medio de pago con tu revendedor.'}
+            {' '}Tienes {precio.horas_pago} {precio.horas_pago === 1 ? 'hora' : 'horas'} para reportar el pago.
+            {' '}Si no lo reportas a tiempo, las piezas vuelven a estar disponibles.
             {precio.dias_credito
               ? ' Puedes pagar el total o abonar desde ' + formatearDescuento(precio.inicial_pct)
-                + ' y completar el pago en ' + precio.dias_credito + ' días. Si vence con un abono, contacta al revendedor para saber qué hará con lo abonado.'
+                + ' y completar el pago en ' + precio.dias_credito + ' días. Si el pedido vence con un abono, consulta con tu revendedor cómo se resolverá el monto abonado.'
               : ' Se paga el total.'}
           </p> : null}
           <button type="button" className="rvc-enlace" onClick={() => { c.vaciar(); c.cerrarPedido(); }}>Vaciar mi pedido</button>

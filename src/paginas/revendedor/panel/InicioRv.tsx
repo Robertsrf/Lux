@@ -32,9 +32,8 @@ function fraseNivel(r: ResumenRevendedor): string {
 
 /**
  * Lo que ve al entrar. Arriba, lo que espera algo de él, cada cosa con su
- * botón (fase 7), y Vender. Después, lo que ganó en el mes: lo que cobró a
- * sus clientas por lo que ya retiró, menos lo que le pagó a Lux. Debajo,
- * su tope, su enlace y sus meses.
+ * botón y Vender. Después, las ventas netas y el margen de las piezas que
+ * retiró de Lux para esos pedidos. Debajo, su tope, su enlace y sus meses.
  */
 export function InicioRv() {
   const { resumen } = usePanelRv();
@@ -72,7 +71,7 @@ export function InicioRv() {
   }
   if (credito > 0) {
     urgentes.push({
-      clave: 'deben', a: '/rv/apartados?ver=deben', boton: 'Cargar lo que te pagan',
+      clave: 'deben', a: '/rv/apartados?ver=deben', boton: 'Registrar abonos',
       titulo: `Te deben ${formatearBcv(credito)}`,
       texto: tasa ? `Hoy son ${formatearBs(bsDeBcv(credito, tasa.tasa_bcv))}.` : undefined,
     });
@@ -117,10 +116,10 @@ export function InicioRv() {
         <div className="plan__cifras">
           <div>
             <div className="plan__numero">{formatearBcv(mes.ganancia_usd)}</div>
-            <div className="plan__unidad">ganaste este mes</div>
+            <div className="plan__unidad">Margen en piezas de Lux este mes</div>
             <p className="plan__para">
               {mes.piezas > 0
-                ? `Vendiste ${formatearEntero(mes.piezas)} ${mes.piezas === 1 ? 'pieza' : 'piezas'} por ${formatearBcv(mes.vendido_usd)}.`
+                ? `Entregaste ${formatearEntero(mes.piezas)} ${mes.piezas === 1 ? 'pieza' : 'piezas'} por ${formatearBcv(mes.vendido_usd)}.`
                 : 'Todavía no has retirado piezas este mes.'}
             </p>
             {mes.piezas > 0 ? <p className="plan__dia">A Lux le pagaste {formatearBcv(mes.pagado_usd)}.</p> : null}
@@ -167,8 +166,8 @@ export function InicioRv() {
             <tr>
               <th>Mes</th>
               <th className="num">Piezas</th>
-              <th className="num rv-meses__vendido">Vendiste · $ BCV</th>
-              <th className="num">Ganaste · $ BCV</th>
+              <th className="num rv-meses__vendido">Ventas netas · $ BCV</th>
+              <th className="num">Margen en piezas de Lux · $ BCV</th>
             </tr>
           </thead>
           <tbody>
@@ -192,7 +191,7 @@ export function InicioRv() {
           </li>
           <li>
             Tu precio lo pones tú, siempre al menos {formatearBcv(resumen.sobre_etiqueta_usd)} por encima de la
-            etiqueta: tu clienta nunca lo encuentra más barato en la tienda.
+            etiqueta: el panel muestra el mínimo aplicable.
           </li>
           <li>
             Tu clienta pide desde tu catálogo (o vendes tú desde <Link to="/rv/vender">Vender</Link>) y las piezas

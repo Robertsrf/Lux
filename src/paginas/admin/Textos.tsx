@@ -70,7 +70,7 @@ export function Textos() {
       .update({ valor: borrador[clave] ?? '', actualizado_en: new Date().toISOString() })
       .eq('clave', clave);
     if (err) setError(mensajeDeError(err));
-    else { setExito('Texto guardado. Ya se ve en el catálogo.'); await cargar(); }
+    else { setExito('Texto guardado.'); await cargar(); }
     setGuardando(null);
   }
 
@@ -81,7 +81,7 @@ export function Textos() {
       <div className="encabezado-pagina">
         <div>
           <h1>Textos del catálogo</h1>
-          <p>Lo que hace especial a Lux. Se escribe una vez y sale en todas las piezas.</p>
+          <p>Edita los textos de marca, el mensaje para compartir y los datos de contacto y pago.</p>
         </div>
       </div>
 

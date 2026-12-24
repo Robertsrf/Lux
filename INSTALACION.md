@@ -116,6 +116,7 @@ En **SQL Editor**, uno por uno. Cada archivo dice en su cabecera de qué depende
 | 92 | `esquema-dinero-periodo.sql` | **Dinero y vistas previas.** Lee y exporta los movimientos completos del período. Previsualiza el plan y los grupos antes de aplicar cambios. Aplica después del #91 y antes del navegador. |
 | 93 | `esquema-conteos-reintentables.sql` | **Cierre y conteo.** Una solicitud confirmada se puede recuperar sin duplicar registros. Aplica después del #92 y antes del navegador. |
 | 94 | `esquema-seleccion-publica.sql` | **Selección pública.** Publica IDs de productos disponibles a partir de altas recientes y compras comprobadas, con devoluciones descontadas. Aplica después del #93. |
+| 95 | `esquema-ventas-confirmadas-revendedor.sql` | **Vender desde el panel.** `rv_vender_confirmado` comprueba tasa, total y pago a Lux y recupera la venta al reintentar con la misma solicitud. Conserva `rv_vender` para clientes anteriores. Aplica después del #94 y antes de publicar el navegador. |
 
 ### Los que NO se corren
 
@@ -301,6 +302,8 @@ Cada push a `main` corre `.github/workflows/desplegar.yml`: pruebas, build,
 reenvío** (`reenvio-github/`): `robertsrf.github.io/Lux/#/<ruta>` lleva a
 `luxbyemory.com/<ruta>`. En **Settings → Pages**, source **GitHub Actions**.
 Otra rama solo se publica con "Run workflow" marcando `publicar_rama`, y va a la tienda de verdad (Cloudflare es una sola); github.io nunca cambia desde otra rama. Antes de pasar `github.io` a reenvío, el flujo comprueba que `luxbyemory.com` y `entrar.` respondan.
+
+Antes de desplegar, ejecuta `npx wrangler@4.157.0 deploy --dry-run` con `dist/` de la compilación. Después de publicar, comprueba el HTML de `/`, `/?pieza=<id>`, `/reserva/<token-de-ensayo>` y `/apartado/<token-de-ensayo>`, los tipos MIME de `robots.txt` y `sitemap.xml`, y la respuesta HTTPS de las fotos. Usa un cliente WhatsApp autorizado para confirmar cómo se muestra la tarjeta de ensayo.
 
 Para probar los subdominios en local: `VITE_DOMINIO_BASE=lux.localhost npm run dev`
 y abre `lux.localhost:5173`, `entrar.lux.localhost:5173` o

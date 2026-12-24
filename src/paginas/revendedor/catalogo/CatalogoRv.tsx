@@ -44,7 +44,7 @@ export function CatalogoRv() {
     }
   }, [pideDemo]);
   if (import.meta.env.DEV && pideDemo && !demo) return null;
-  return <Catalogo usuario={usuario} fuente={demo ?? real} />;
+  return <Catalogo key={usuario} usuario={usuario} fuente={demo ?? real} />;
 }
 
 function Catalogo({ usuario, fuente }: { usuario: string; fuente: FuenteCatalogoRv }) {

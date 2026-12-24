@@ -285,8 +285,9 @@ supabase/functions/logo-revendedor   el revendedor sube su logo desde su
                 (INSTALACION.md, 3.2).
 wrangler.jsonc  Cloudflare: sirve dist/ (cualquier ruta → index.html), los
                 dominios y el comodín *.luxbyemory.com
-cloudflare/     worker.js (solo cambia la tarjeta de vista previa en el
-                subdominio de un revendedor) y tarjeta.mjs (qué dice, puro)
+cloudflare/     worker.js sirve canonical, robots, sitemap y tarjetas HTML
+                antes de React. tarjeta.mjs compone las tarjetas de Lux y
+                de cada revendedor. Reservas, apartados y paneles llevan noindex.
 reenvio-github/ lo único que sirve ya GitHub Pages: robertsrf.github.io/Lux/#/x
                 → luxbyemory.com/x (hay imágenes publicadas con la vieja)
 ```

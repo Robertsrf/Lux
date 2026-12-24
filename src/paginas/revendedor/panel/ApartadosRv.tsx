@@ -177,19 +177,20 @@ function TarjetaPedido({ a, tasa, ahora, horasParaPagar, alTerminar, siSeCerro }
   }
 
   function confirmar() {
-    const aviso = porRevisar.length > 0
-      ? `Al confirmar das por buenos los ${porRevisar.length} pago(s) que ${primer} reportó. Desde ahora tienes ${horasParaPagar ?? 24} horas para pagarle ${formatearBcv(lux)} a Lux. ¿Confirmar?`
-      : `Desde ahora tienes ${horasParaPagar ?? 24} horas para pagarle ${formatearBcv(lux)} a Lux. ¿Confirmar?`;
-    if (!window.confirm(aviso)) return;
-    void llamar('rv_confirmar', { p_apartado_id: a.id }, `Pedido de ${primer} confirmado. Págale ${formatearBcv(lux)} a Lux antes de que se venza tu plazo.`);
+    const pago = porRevisar.length > 0 ? `Confirma que recibiste los pagos que reportó ${primer}. ` : '';
+    const entrega = lux > 0
+      ? `Tienes ${horasParaPagar ?? 24} horas para pagarle ${formatearBcv(lux)} a Lux.`
+      : 'Las piezas salen de tu inventario. Coordina la entrega con tu clienta.';
+    if (!window.confirm(`${pago}${entrega} ¿Confirmar pedido?`)) return;
+    void llamar('rv_confirmar', { p_apartado_id: a.id }, `Pedido de ${primer} confirmado. ${entrega}`);
   }
 
   function cancelar() {
     const aviso = abonado > 0
-      ? `${primer} ya te pagó ${formatearBcv(abonado)}. Si cancelas, las piezas vuelven a la tienda y ese dinero lo arreglas con ella. ¿Cancelar?`
+      ? `${primer} ya te pagó ${formatearBcv(abonado)}. Si cancelas, las piezas vuelven a la tienda y acuerda con ella cómo resolver el monto abonado. ¿Cancelar?`
       : '¿Cancelar este pedido? Las piezas vuelven a la tienda.';
     if (!window.confirm(aviso)) return;
-    void llamar('rv_cancelar_apartado', { p_apartado_id: a.id, p_motivo: null }, `Pedido de ${primer} cancelado: las piezas volvieron a la tienda.`);
+    void llamar('rv_cancelar_apartado', { p_apartado_id: a.id, p_motivo: null }, `Pedido de ${primer} cancelado: se liberaron las piezas apartadas.`);
   }
 
   const etiqueta = (() => {

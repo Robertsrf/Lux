@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tarjetaDe, urlLogo, reescribeAqui } from '../../cloudflare/tarjeta.mjs';
+import { portadaLux, tarjetaDe, tarjetaDePieza, tarjetaPrivada, urlLogo } from '../../cloudflare/tarjeta.mjs';
 
 const SB = 'https://abc.supabase.co';
 
@@ -30,12 +30,15 @@ test('urlLogo codifica la ruta y no deja salir del bucket', () => {
   assert.equal(urlLogo(SB, null), null);
 });
 
-test('reescribeAqui: solo el HTML del subdominio de un revendedor', () => {
-  const rv = { tipo: 'revendedor', usuario: 'jadujoyas' };
-  assert.equal(reescribeAqui(rv, '/'), true);
-  assert.equal(reescribeAqui(rv, '/apartado/t1'), true);
-  assert.equal(reescribeAqui({ tipo: 'ninguno' }, '/'), true);
-  assert.equal(reescribeAqui(rv, '/assets/index.js'), false);
-  assert.equal(reescribeAqui({ tipo: 'tienda' }, '/'), false);
-  assert.equal(reescribeAqui({ tipo: 'entrar' }, '/'), false);
+test('la tarjeta de producto conserva la marca, usa su foto y el respaldo mantiene sus dimensiones', () => {
+  const pieza = { nombre: 'Cadena', variante: '45 cm', foto_path: 'joyas/cadena.webp' };
+  const ficha = tarjetaDePieza(portadaLux, pieza, SB);
+  assert.equal(ficha.titulo, 'Cadena · 45 cm | Lux by Emory');
+  assert.equal(ficha.imagen, SB + '/storage/v1/object/public/fotos/joyas/cadena.webp');
+  assert.equal(ficha.ancho, null);
+  assert.equal(tarjetaDePieza(portadaLux, { ...pieza, foto_path: '../privado' }, SB).imagen, portadaLux.imagen);
+  const rv = tarjetaDe({ catalogo_nombre: 'Otra marca', logo_path: 'revendedores/otra/logo.webp' }, SB);
+  assert.match(tarjetaDePieza(rv, pieza, SB).titulo, /Otra marca$/);
+  assert.equal(tarjetaDePieza(rv, { nombre: 'Cadena' }, SB).imagen, rv.imagen);
+  assert.equal(tarjetaPrivada('Tu pedido').imagen, null);
 });

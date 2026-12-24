@@ -7,6 +7,7 @@ import { fuenteFoto, urlPublicaFoto } from '../../../lib/fotos';
 import { agruparPorFamilia, conFoto, porCategoria } from '../../../lib/familias';
 import { armar, paresVigentes } from '../../../lib/armados';
 import type { ParArmado } from '../../../lib/armados';
+import { piezaDeRuta } from '../../../lib/pieza';
 import { enlaceCatalogoRv } from '../../../lib/revendedor';
 import { enlaceWhatsAppA } from '../../../lib/enlaces';
 import { paraDeRuta, type Para } from '../../../componentes/ElegirPara';
@@ -59,7 +60,9 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
   const [visibles, setVisibles] = useState(DE_A);
   const [datos, setDatos] = useState<EstadoTusDatos>(TUS_DATOS_VACIOS);
   const { confirmar, enviando: apartando } = useConfirmarCotizacion();
-  const [fichaClave, setFichaClave] = useState<number | null>(null);
+  const fichaId = piezaDeRuta(parametros.get('pieza'));
+  const [ficha, setFicha] = useState<{ id: number; filas: ModeloRevendedor[]; error: string | null } | null>(null);
+  const [intentoFicha, setIntentoFicha] = useState(0);
   // "Agrégale un dije": qué piezas son dijes o bases (de la vista pública,
   // sin ningún precio), sus dijes con SU precio cuando se piden, y las
   // parejas. Aquí no se guardan con el pedido: lo arma él con su clienta.
@@ -190,7 +193,30 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
       foto: conImagen ? fuenteFoto(conImagen.foto_path, conImagen.foto_thumb_path, '(max-width: 640px) 31vw, 180px') : null,
     };
   }), [estantes]);
-  const fichaAbierta = useMemo(() => (fichaClave === null ? null : familias.find((f) => f.clave === fichaClave) ?? null), [fichaClave, familias]);
+  const fichaActual = ficha && ficha.id === fichaId ? ficha : null;
+  const fichaAbierta = useMemo(() => fichaActual ? agruparPorFamilia(fichaActual.filas)[0] ?? null : null, [fichaActual]);
+
+  useEffect(() => {
+    if (fichaId === null) return;
+    let vigente = true;
+    void fuente.ficha(fichaId).then(({ data: filas, error }) => {
+      if (!vigente) return;
+      setFicha({ id: fichaId, filas, error });
+      setPorId((antes) => {
+        const copia = new Map(antes);
+        for (const fila of filas) copia.set(fila.id, fila);
+        return copia;
+      });
+    });
+    return () => { vigente = false; };
+  }, [fichaId, fuente, intentoFicha]);
+
+  function cambiarFicha(id: number | null, replace = false) {
+    const siguiente = new URLSearchParams(parametros);
+    if (id === null) siguiente.delete('pieza');
+    else siguiente.set('pieza', String(id));
+    setParametros(siguiente, { replace });
+  }
 
   const disponible = useCallback((id: number) => porId.get(id)?.disponible ?? 0, [porId]);
   const llevas = useCallback((id: number) => seleccion.get(id) ?? 0, [seleccion]);
@@ -294,8 +320,15 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
     cambiar,
     vaciar,
     fichaAbierta,
-    abrirFicha: setFichaClave,
-    cerrarFicha: () => setFichaClave(null),
+    fichaId,
+    fichaEstado: fichaId === null ? (parametros.has('pieza') ? 'vacia' : null)
+      : !fichaActual ? 'cargando' : fichaActual.error ? 'error' : fichaAbierta ? 'lista' : 'vacia',
+    reintentarFicha: () => { setFicha(null); setIntentoFicha((n) => n + 1); },
+    abrirFicha: (clave) => {
+      const id = familias.find((f) => f.clave === clave)?.cabeza.id;
+      if (id) cambiarFicha(id);
+    },
+    cerrarFicha: () => cambiarFicha(null, true),
     esBase: (id) => tipos.get(id) === 'base',
     dijes,
     cargarDijes,
