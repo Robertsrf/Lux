@@ -52,12 +52,14 @@ export function Lotes() {
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [documento, setDocumento] = useState({ fecha: '', tasa: '', referencia: '' });
+  const [documentando, setDocumentando] = useState(false);
 
   const recargar = useCallback(async () => {
     setCargando(true);
     const { data, error: err } = await supabase
       .from('v_lotes_admin')
-      .select('id, codigo, fecha_llegada, tasa_binance_compra, costo_mercancia_usd, costo_exhibidores_usd, costo_flete_usd, piezas_mercancia, unidades_exhibidores, notas, flete_mercancia_usd, flete_exhibidores_usd, capex_total_usd, flete_por_unidad_usd, modelos_cargados, en_camino, liberado_en, liberado_por, piezas_esperadas, piezas_recibidas')
+      .select('id, codigo, fecha_llegada, tasa_binance_compra, costo_mercancia_usd, costo_exhibidores_usd, costo_flete_usd, piezas_mercancia, unidades_exhibidores, notas, flete_mercancia_usd, flete_exhibidores_usd, capex_total_usd, flete_por_unidad_usd, modelos_cargados, en_camino, liberado_en, liberado_por, piezas_esperadas, piezas_recibidas, tasa_bcv_compra, fecha_pago_compra, comprobante_compra')
       .order('fecha_llegada', { ascending: false });
     if (err) setError(mensajeDeError(err));
     setLotes((data as LoteAdmin[] | null) ?? []);
@@ -86,6 +88,11 @@ export function Lotes() {
   }
 
   function editar(l: LoteAdmin) {
+    setDocumento({
+      fecha: l.fecha_pago_compra ?? '',
+      tasa: l.tasa_bcv_compra == null ? '' : aCampo(l.tasa_bcv_compra),
+      referencia: l.comprobante_compra ?? '',
+    });
     setForm({
       id: l.id,
       codigo: l.codigo,
@@ -102,6 +109,30 @@ export function Lotes() {
     setExito(null);
     setError(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function documentar() {
+    if (form.id === null || documentando) return;
+    const tasa = leerCifra(documento.tasa);
+    if (!documento.fecha || tasa === null || !documento.referencia.trim()) {
+      setError('Indica la fecha, la tasa BCV y la referencia del pago.');
+      return;
+    }
+    setDocumentando(true);
+    setError(null);
+    setExito(null);
+    const { error: fallo } = await supabase.rpc('admin_documentar_compra_lote', {
+      p_lote_id: form.id,
+      p_fecha: documento.fecha,
+      p_tasa_bcv: tasa,
+      p_comprobante: documento.referencia.trim(),
+    });
+    setDocumentando(false);
+    if (fallo) setError(mensajeDeError(fallo));
+    else {
+      setExito('Compra documentada.');
+      await recargar();
+    }
   }
 
   async function guardar(e: React.FormEvent) {
@@ -196,6 +227,34 @@ export function Lotes() {
       {error ? <Aviso tono="error" titulo="No se pudo guardar el lote">{error}</Aviso> : null}
       {exito ? <Aviso tono="exito">{exito}</Aviso> : null}
 
+      {loteEditado ? (
+        <section className="tarjeta" aria-labelledby="l-documento">
+          <h2 id="l-documento">Pago de compra · {loteEditado.codigo}</h2>
+          {loteEditado.comprobante_compra ? (
+            <p>{loteEditado.fecha_pago_compra} · {loteEditado.comprobante_compra} · tasa BCV {aCampo(loteEditado.tasa_bcv_compra ?? 0)}</p>
+          ) : (
+            <>
+              <div className="fila">
+                <Campo etiqueta="Fecha efectiva" htmlFor="l-fecha-pago">
+                  <input id="l-fecha-pago" type="date" value={documento.fecha} max={HOY()}
+                    onChange={(e) => setDocumento({ ...documento, fecha: e.target.value })} />
+                </Campo>
+                <Campo etiqueta="Tasa BCV del pago" htmlFor="l-tasa-bcv">
+                  <input id="l-tasa-bcv" inputMode="decimal" value={documento.tasa}
+                    onChange={(e) => setDocumento({ ...documento, tasa: e.target.value })} />
+                </Campo>
+                <Campo etiqueta="Referencia del pago" htmlFor="l-comprobante">
+                  <input id="l-comprobante" value={documento.referencia} maxLength={120}
+                    onChange={(e) => setDocumento({ ...documento, referencia: e.target.value })} />
+                </Campo>
+              </div>
+              <button type="button" className="boton boton--secundario" disabled={documentando}
+                onClick={() => void documentar()}>{documentando ? 'Guardando' : 'Documentar compra'}</button>
+            </>
+          )}
+        </section>
+      ) : null}
+
       <form className="tarjeta" onSubmit={(e) => void guardar(e)}>
         <h2>{form.id ? `Editar lote ${form.codigo}` : 'Registrar lote'}</h2>
         <hr className="divisor" />
@@ -245,22 +304,22 @@ export function Lotes() {
 
         <div className="fila">
           <Campo etiqueta="Costo de mercancía $" htmlFor="l-cm">
-            <input id="l-cm" type="text" inputMode="decimal" autoComplete="off" value={form.costo_mercancia_usd} onChange={(e) => cambiar('costo_mercancia_usd', e.target.value)} />
+            <input id="l-cm" disabled={Boolean(loteEditado?.comprobante_compra)} type="text" inputMode="decimal" autoComplete="off" value={form.costo_mercancia_usd} onChange={(e) => cambiar('costo_mercancia_usd', e.target.value)} />
           </Campo>
           <Campo etiqueta="Costo de exhibidores $" htmlFor="l-ce" pista="Inversion de tienda. No entra al costo de las joyas.">
-            <input id="l-ce" type="text" inputMode="decimal" autoComplete="off" value={form.costo_exhibidores_usd} onChange={(e) => cambiar('costo_exhibidores_usd', e.target.value)} />
+            <input id="l-ce" disabled={Boolean(loteEditado?.comprobante_compra)} type="text" inputMode="decimal" autoComplete="off" value={form.costo_exhibidores_usd} onChange={(e) => cambiar('costo_exhibidores_usd', e.target.value)} />
           </Campo>
           <Campo etiqueta="Flete total $" htmlFor="l-fl">
-            <input id="l-fl" type="text" inputMode="decimal" autoComplete="off" value={form.costo_flete_usd} onChange={(e) => cambiar('costo_flete_usd', e.target.value)} />
+            <input id="l-fl" disabled={Boolean(loteEditado?.comprobante_compra)} type="text" inputMode="decimal" autoComplete="off" value={form.costo_flete_usd} onChange={(e) => cambiar('costo_flete_usd', e.target.value)} />
           </Campo>
         </div>
 
         <div className="fila">
           <Campo etiqueta="Piezas que vinieron" htmlFor="l-pm" pista="Todas las del envío (joyas, relojes, carteras, perfumes), aunque todavía no las hayas cargado.">
-            <input id="l-pm" type="number" step="1" min="0" value={form.piezas_mercancia} onChange={(e) => cambiar('piezas_mercancia', e.target.value)} />
+            <input id="l-pm" disabled={Boolean(loteEditado?.comprobante_compra)} type="number" step="1" min="0" value={form.piezas_mercancia} onChange={(e) => cambiar('piezas_mercancia', e.target.value)} />
           </Campo>
           <Campo etiqueta="Exhibidores que vinieron" htmlFor="l-pe" pista="También son bultos: pagan su parte del flete.">
-            <input id="l-pe" type="number" step="1" min="0" value={form.unidades_exhibidores} onChange={(e) => cambiar('unidades_exhibidores', e.target.value)} />
+            <input id="l-pe" disabled={Boolean(loteEditado?.comprobante_compra)} type="number" step="1" min="0" value={form.unidades_exhibidores} onChange={(e) => cambiar('unidades_exhibidores', e.target.value)} />
           </Campo>
         </div>
 

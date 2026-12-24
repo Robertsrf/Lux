@@ -47,7 +47,7 @@ const hace = (dias: number) => {
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 };
 
-interface Totales { ventas: number; piezas: number; bs: number; bcv: number; mercancia: number; deja: number; extra: number }
+interface Totales { ventas: number; piezas: number; bs: number; bcv: number; mercancia: number; deja: number; extra: number; costoPendiente: number; empaquePendiente: number }
 
 function totalizar(filas: VentaPorDia[]): Totales {
   const s = (f: (v: VentaPorDia) => number) => deMonto(sumar(filas.map((v) => aMonto(f(v)))));
@@ -59,6 +59,8 @@ function totalizar(filas: VentaPorDia[]): Totales {
     mercancia: s((v) => v.mercancia_usd),
     deja: s((v) => v.contribucion_usd),
     extra: s((v) => v.extra_bcv ?? 0),
+    costoPendiente: filas.reduce((n, v) => n + Number(v.unidades_sin_costo ?? 0), 0),
+    empaquePendiente: filas.reduce((n, v) => n + Number(v.unidades_sin_empaque ?? 0), 0),
   };
 }
 
@@ -248,22 +250,27 @@ export function Reportes() {
         <div className="tablero__celda">
           <span className="dato__etiqueta">Vendiste</span>
           <div className="tablero__cifra tablero__cifra--dinero">{formatearBcv(actual.bcv, 0)}</div>
-          <div className="tablero__meta">{formatearBs(actual.bs)} cobrados</div>
+          <div className="tablero__meta">{formatearBs(actual.bs)} facturados</div>
           {/* Lo sumado al cobro sin estar en el catalogo (un dije). Entra en
               lo vendido, no en lo que dejo: no se sabe lo que costo. */}
           {actual.extra > 0 ? (
             <div className="tablero__meta">
-              {formatearBcv(actual.extra)} fuera del catálogo, que no cuenta en lo que te dejaron
+              {formatearBcv(actual.extra)} en extras con costo pendiente
             </div>
           ) : null}
           <div className="tablero__meta"><Comparacion ahora={actual.bcv} antes={anterior.bcv} dias={dias} /></div>
         </div>
         <div className="tablero__celda">
-          <span className="dato__etiqueta">Te dejaron</span>
+          <span className="dato__etiqueta">Contribución{actual.costoPendiente || actual.empaquePendiente || actual.extra ? " parcial" : ""}</span>
           <div className="tablero__cifra tablero__cifra--dinero">{formatearBcv(actual.deja, 0)}</div>
           <div className="tablero__meta">
             después de pagar la mercancía y el empaque{dejaPct !== null ? ` · ${formatearPorcentaje(dejaPct, 0)} de lo vendido` : ''}
           </div>
+          {actual.costoPendiente || actual.empaquePendiente ? (
+            <div className="tablero__meta">
+              {actual.costoPendiente} piezas con costo pendiente · {actual.empaquePendiente} con empaque pendiente
+            </div>
+          ) : null}
           <div className="tablero__meta"><Comparacion ahora={actual.deja} antes={anterior.deja} dias={dias} /></div>
         </div>
         <div className="tablero__celda">
@@ -288,10 +295,9 @@ export function Reportes() {
             <p className="prosa" style={{ marginTop: 'var(--e-4)' }}>
               {cobertura.ganancia_usd > 0 ? (
                 <>
-                  <strong style={{ display: 'inline' }}>El mes ya está pagado.</strong>{' '}
+                  <strong style={{ display: 'inline' }}>La contribución superó el presupuesto.</strong>{' '}
                   Las {formatearEntero(cobertura.piezas_vendidas)} piezas vendidas cubrieron los gastos, y van{' '}
-                  <strong style={{ display: 'inline' }}>{formatearBcv(cobertura.ganancia_usd)}</strong> de ganancia.
-                  Todo lo que dejen las ventas de aquí al fin de mes se suma ahí.
+                  <strong style={{ display: 'inline' }}>{formatearBcv(cobertura.ganancia_usd)}</strong> sobre el presupuesto.
                 </>
               ) : (
                 <>
@@ -594,7 +600,7 @@ export function Reportes() {
             <div className="tablero__celda">
               <span className="dato__etiqueta">Te costaron</span>
               <div className="tablero__cifra tablero__cifra--dinero">{formatearBinance(valor.costo_real_usd, 0)}</div>
-              <div className="tablero__meta">reponerlas hoy, con la reserva de merma, son {formatearBcv(valor.costo_bcv, 0)}</div>
+              <div className="tablero__meta">{valor.piezas_sin_costo ?? 0} piezas activas con costo por conciliar</div>
             </div>
             <div className="tablero__celda">
               <span className="dato__etiqueta">Valen en etiqueta</span>
@@ -692,8 +698,7 @@ export function Reportes() {
           los sueldos y todo lo demás del mes.
         </p>
         <p>
-          <strong>El mes.</strong> La ganancia de verdad: lo que dejaron las ventas del mes
-          contra lo que cuesta el mes entero. Cuando la barra se llena, la tienda se pagó sola.
+          <strong>El mes.</strong> Compara la contribución con el presupuesto de Costos. El resultado con gastos registrados está en Las cuentas.
         </p>
         <p>
           <strong>Qué grupo deja más.</strong> Dónde está el dinero. Empujar las piezas del grupo

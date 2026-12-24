@@ -8,7 +8,7 @@ import { useTasa } from '../../hooks/useTasa';
 import { pendientesDeInicio } from '../../lib/inicio';
 import type { ResumenInicio } from '../../lib/inicio';
 import {
-  fechaVenezuelaMas, formatearBcv, formatearEntero, formatearPorcentaje, formatearTasa, sumarCifras,
+  fechaVenezuelaMas, formatearBcv, formatearEntero, formatearPorcentaje, formatearTasa,
 } from '../../lib/dinero';
 
 interface Cobertura {
@@ -46,7 +46,7 @@ export function Inicio() {
     void (async () => {
       const [ini, ventas, cob, flujo] = await Promise.all([
         supabase.rpc('admin_inicio'),
-        supabase.from('v_ventas_por_dia').select('total_usd').gte('dia', desde),
+        supabase.rpc('admin_resumen_cuentas', { p_desde: desde, p_hasta: hoy }),
         supabase.from('v_cobertura_mes').select('cubierto_pct, piezas_vendidas, piezas_faltantes').maybeSingle(),
         supabase.rpc('admin_flujo', {}),
       ]);
@@ -59,7 +59,7 @@ export function Inicio() {
         else mal.push(mensajeDeError(ini.error));
       } else setResumen(ini.data as ResumenInicio);
       if (ventas.error) mal.push(mensajeDeError(ventas.error));
-      else setVendidoMes(sumarCifras(((ventas.data as { total_usd: number }[] | null) ?? []).map((v) => Number(v.total_usd))));
+      else setVendidoMes(Number((ventas.data as { facturado_bcv: number }).facturado_bcv));
       if (cob.error) mal.push(mensajeDeError(cob.error));
       else setCobertura((cob.data as Cobertura | null) ?? null);
       if (flujo.error) mal.push(mensajeDeError(flujo.error));
@@ -71,7 +71,7 @@ export function Inicio() {
       setCargando(false);
     })();
     return () => { vigente = false; };
-  }, [desde]);
+  }, [desde, hoy]);
 
   // Todos los useMemo antes del primer return (React 310).
   const pendientes = useMemo(() => pendientesDeInicio(resumen), [resumen]);
@@ -98,7 +98,7 @@ export function Inicio() {
       <Banda
         etiqueta={`${mes.charAt(0).toUpperCase()}${mes.slice(1)}, hasta hoy`}
         cifra={vendidoMes == null ? '—' : formatearBcv(vendidoMes).replace(/\s*BCV$/, '')}
-        moneda="BCV vendido"
+        moneda="BCV facturado"
         progreso={cubierto == null ? null : {
           texto: 'Gastos del mes cubiertos · con el plan de Costos',
           valor: formatearPorcentaje(cubierto, 0),

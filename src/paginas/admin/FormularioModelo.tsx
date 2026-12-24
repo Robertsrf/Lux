@@ -127,6 +127,7 @@ function Formulario() {
   const { tasa } = useTasa();
 
   const [form, setForm] = useState(() => (esNuevo && loteDeVuelta ? { ...VACIO, lote_id: loteDeVuelta } : VACIO));
+  const cantidadesOriginales = useRef<Map<number, Record<number, string>>>(new Map());
   const [cantidades, setCantidades] = useState<Record<number, string>>({});
   const [lotes, setLotes] = useState<LoteElegible[]>([]);
   const [original, setOriginal] = useState<Original | null>(null);
@@ -270,6 +271,8 @@ function Formulario() {
         mapa[fila.ubicacion_id] = String(fila.cantidad);
         porModelo.set(fila.modelo_id, mapa);
       }
+      cantidadesOriginales.current = fallo ? new Map() : porModelo;
+      if (!fallo) for (const modeloId of ids) if (!porModelo.has(modeloId)) porModelo.set(modeloId, {});
       setCantidades(porModelo.get(m.id) ?? {});
       setFilas(lista.map((h) => ({
         clave: `v${h.id}`,
@@ -536,9 +539,19 @@ function Formulario() {
         rutas = await subirFoto(carpeta, foto);
       }
 
-      const existencias = ubicaciones
-        .map((u) => ({ ubicacion_id: u.id, cantidad: Number(cantidades[u.id] ?? 0) }))
-        .filter((x) => Number.isFinite(x.cantidad) && x.cantidad >= 0);
+      const cantidadesDe = (modeloId: number | null, valores: Record<number, string>) => {
+        const esEntrada = modeloId === null || (lotes.find((l) => String(l.id) === form.lote_id)?.en_camino ?? false);
+        const iniciales = modeloId === null ? undefined : cantidadesOriginales.current.get(modeloId);
+        if (!esEntrada && !iniciales) return [];
+        return ubicaciones.flatMap(({ id: ubicacion_id }) => {
+          const cantidad = Number(valores[ubicacion_id] ?? 0);
+          const cantidad_anterior = Number(iniciales?.[ubicacion_id] ?? 0);
+          if (!Number.isSafeInteger(cantidad) || cantidad < 0) throw new Error('Las existencias se escriben en piezas enteras.');
+          if (esEntrada) return [{ ubicacion_id, cantidad }];
+          return cantidad === cantidad_anterior ? [] : [{ ubicacion_id, cantidad, cantidad_anterior }];
+        });
+      };
+      const existencias = cantidadesDe(esNuevo ? null : Number(id), cantidades);
 
       const { data, error: err } = await supabase.rpc('admin_guardar_modelo', {
         p_id: esNuevo ? null : Number(id),
@@ -564,9 +577,7 @@ function Formulario() {
           variante: f.variante.trim(),
           costo_unitario_usd: f.costo.trim() === '' ? null : Number(f.costo),
           quitar: f.quitar,
-          existencias: Object.entries(f.cantidades)
-            .filter(([, c]) => c !== '' && Number.isFinite(Number(c)))
-            .map(([u, c]) => ({ ubicacion_id: Number(u), cantidad: Math.max(0, Math.trunc(Number(c))) })),
+          existencias: cantidadesDe(f.id, f.cantidades),
         })),
         // Pieza, base o dije: es del producto, y lo llevan todas sus medidas.
         p_armado: form.armado,

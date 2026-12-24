@@ -17,6 +17,11 @@ import { Reinvertido } from './cuentas/Reinvertido';
 import { Local } from './cuentas/Local';
 import '../../estilos/cuentas.css';
 
+type Contabilidad = Record<
+  'pendiente_bs' | 'pendiente_bcv' | 'pendiente_binance' | 'unidades_sin_costo' | 'unidades_sin_empaque'
+  | 'extras_sin_costo_bcv' | 'equivalencias_pendientes', number
+>;
+
 type Parte = 'dia' | 'mes' | 'pieza' | 'reinv' | 'local';
 const PARTES: { clave: Parte; texto: string }[] = [
   { clave: 'dia', texto: 'Día por día' },
@@ -49,6 +54,7 @@ export function Cuentas() {
 
   const [libro, setLibro] = useState<Movimiento[] | null>(null);
   const [meses, setMeses] = useState<FilaMes[] | null>(null);
+  const [contabilidad, setContabilidad] = useState<Contabilidad | null>(null);
   const [flujo, setFlujo] = useState<FilaFlujo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0);
@@ -58,17 +64,24 @@ export function Cuentas() {
   useEffect(() => {
     let vigente = true;
     setError(null);
+    setLibro(null);
+    setMeses(null);
+    setContabilidad(null);
     void (async () => {
-      const [l, m, f] = await Promise.all([
+      const [l, m, f, r] = await Promise.all([
         // El flujo sin lo del local, que va aparte (#82).
         supabase.rpc('admin_libro', { p_desde: desde, p_hasta: hasta, p_local: false }),
         supabase.rpc('admin_cuentas_meses', { p_desde: desde, p_hasta: hasta }),
         supabase.rpc('admin_flujo', {}),
+        supabase.rpc('admin_resumen_cuentas', { p_desde: desde, p_hasta: hasta }),
       ]);
       if (!vigente) return;
-      // Tres consultas, tres errores que mirar.
-      const fallo = l.error ?? m.error ?? f.error;
-      if (fallo) setError(mensajeCuentas(fallo));
+      const fallo = l.error ?? m.error ?? f.error ?? r.error;
+      if (fallo) {
+        setError(mensajeCuentas(fallo));
+        return;
+      }
+      setContabilidad(r.data as Contabilidad);
       setLibro((l.data as Movimiento[] | null) ?? []);
       setMeses((m.data as FilaMes[] | null) ?? []);
       setFlujo((f.data as FilaFlujo[] | null) ?? []);
@@ -108,7 +121,7 @@ export function Cuentas() {
     setBajando(true);
     const [l, r, k] = await Promise.all([
       supabase.rpc('admin_cuentas_lineas', { p_desde: desde, p_hasta: hasta }),
-      supabase.rpc('admin_reinvertido'),
+      supabase.rpc('admin_reinvertido_periodo', { p_desde: desde, p_hasta: hasta }),
       supabase.rpc('admin_libro', { p_desde: desde, p_hasta: hasta, p_local: true }),
     ]);
     const fallo = l.error ?? r.error ?? k.error;
@@ -116,7 +129,7 @@ export function Cuentas() {
     else {
       try {
         const { descargarCuentas } = await import('../../lib/excelCuentas');
-        await descargarCuentas({ desde, hasta, libro: libro ?? [], local: ((k.data as Movimiento[] | null) ?? []).filter((x) => x.tipo !== 'saldo_anterior'), meses: meses ?? [], lineas: l.data ?? [], reinvertido: r.data ?? [] });
+        await descargarCuentas({ desde, hasta, libro: libro ?? [], local: ((k.data as Movimiento[] | null) ?? []).filter((x) => x.tipo !== 'saldo_anterior'), meses: meses ?? [], lineas: l.data ?? [], reinvertido: r.data ?? [], contabilidad: contabilidad ?? undefined });
       } catch (e) {
         setError(`No se pudo armar el Excel: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -172,18 +185,27 @@ export function Cuentas() {
       {resumen ? (
         <>
           <Banda
-            etiqueta={`Quedó de la operación · ${textoPeriodo}`}
+            etiqueta={`Neto registrado de la operación · ${textoPeriodo}`}
             cifra={fmt(resumen.quedo)}
             detalle={resumen.local > 0
               ? `Lo que entró menos los gastos, la mercancía y los retiros. Aparte, invertiste ${fmt(resumen.local)} en el local (ver "El local").`
               : 'Lo que entró menos los gastos, la mercancía y los retiros. Lo del local va aparte, en "El local".'}
             cuadritos={[
-              { etiqueta: 'Entró', valor: fmt(resumen.entro) },
+              { etiqueta: 'Entradas confirmadas', valor: fmt(resumen.entro) },
+              { etiqueta: 'Por verificar en el período', valor: fmt(contabilidad?.[('pendiente_' + moneda) as 'pendiente_bs' | 'pendiente_bcv' | 'pendiente_binance'] ?? 0) },
               { etiqueta: 'Salió', valor: fmt(resumen.salio) },
-              { etiqueta: 'Ganaste', valor: fmt(resumen.ganaste) },
+              { etiqueta: 'Resultado registrado', valor: fmt(resumen.ganaste) },
               { etiqueta: 'Te deben hoy', valor: fmt(teDeben) },
             ]}
           />
+          {contabilidad && (contabilidad.unidades_sin_costo > 0 || contabilidad.unidades_sin_empaque > 0
+            || contabilidad.extras_sin_costo_bcv > 0 || contabilidad.equivalencias_pendientes > 0) ? (
+            <p className="campo__pista">
+              Resultado parcial. Quedan {contabilidad.unidades_sin_costo} unidades con costo pendiente,
+              {' '}{contabilidad.unidades_sin_empaque} con empaque pendiente, {contabilidad.equivalencias_pendientes} conversiones
+              y {formatoDe('bcv')(contabilidad.extras_sin_costo_bcv)} en extras por conciliar.
+            </p>
+          ) : null}
           <section className="tarjeta cuentas__grafico" aria-labelledby="cuentas-grafico">
             <h2 id="cuentas-grafico">{largo ? 'Mes por mes' : 'Día por día'}: lo que entró y lo que salió · {NOMBRE_MONEDA[moneda]}</h2>
             <GraficoEntroSalio datos={grafico} formato={fmt} eje={celdaDe(moneda)} vacio="Nada entró ni salió en este período." />

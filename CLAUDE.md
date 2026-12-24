@@ -2147,3 +2147,10 @@ Y entrega las cifras esperadas junto al archivo: "debería darte margen 44,4 %".
 | Una pantalla o una ruta | El árbol de `src/` de este archivo |
 | Una regla de negocio | La sección de reglas de aquí, y `PRODUCT.md` si cambia a quién sirve |
 | Respaldos, dependencias, mantenimiento | `ESTADO.md` |
+
+## FIFO y cuentas históricas (SQL #87 y #88)
+
+- El saldo físico de Lux vive en capas por modelo y ubicación, bajo `lux_interno`. Las recepciones congelan compra, flete y tasa Binance del lote. Las ventas referencian sus asignaciones y la devolución repone la capa original. `existencias` sigue siendo la proyección compatible. Los saldos de apertura con respaldo insuficiente llevan costo y origen pendientes, junto al valor legado de referencia.
+- El formulario de modelos envía solamente los cambios físicos explícitos con la cantidad que se leyó inicialmente. La base bloquea por modelo y rechaza ajustes con una cantidad inicial desactualizada. Los conteos bloquean la cabecera y comprueban sus reservas antes de aplicar la diferencia o revertirla.
+- `v_stock_fifo_admin` muestra físico, activo, reservado, libre y cantidades pendientes. `v_inventario_conciliacion` resume la valoración conocida por lote y `v_traspasos_fifo_revendedor` enlaza asignaciones de Lux con la compra del revendedor. Costos y equivalencias de compra son de administración.
+- `libro_movimientos` suma centavos por hecho y moneda. El saldo de apertura del libro ya viene firmado por moneda. `admin_resumen_cuentas` separa facturación, cobro confirmado, aportes, devoluciones, pagos por verificar y resultado registrado. Los reportes y el presupuesto comparten la contribución histórica y el empaque de cada venta. Se muestran los importes conocidos y los pendientes de respaldo.

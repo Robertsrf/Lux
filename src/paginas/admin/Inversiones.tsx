@@ -15,27 +15,6 @@ const CATEGORIAS = ['mobiliario', 'exhibidor', 'equipo', 'local', 'otro'];
 const enSuMoneda = (i: Inversion) => (i.moneda === 'real' ? formatearBinance(i.monto_usd) : formatearBcv(i.monto_usd));
 
 
-/**
- * Lo invertido y cuánto ha vuelto.
- *
- * DOS COSAS DISTINTAS, DOS BARRAS DISTINTAS
- *
- * La MERCANCÍA vuelve sola al venderla: cada pieza que sale devuelve lo
- * que costó. Se cuenta en dólares Binance, que es como se compró; así
- * "vendido" y "en vitrina" suman lo invertido sin que ninguna tasa se
- * cuele en la resta. Antes se restaba lo invertido a la tasa de hoy menos
- * lo vendido a la tasa de cada venta, y la barra no cuadraba.
- *
- * Los MUEBLES Y EXHIBIDORES vuelven de lo que sobra: lo que dejaron las
- * ventas menos el alquiler, los sueldos y los servicios de esos meses.
- * Antes se usaba una "ganancia" que ya traía restada la parte de los
- * muebles, y después se medía contra el total de los muebles: se pagaban
- * dos veces y la barra avanzaba a la mitad de lo real.
- *
- * Cuántas piezas vender al mes ya no se calcula aquí: vive en Costos, que
- * es la única cuenta. Antes esta pantalla tenía la suya, con otro
- * resultado.
- */
 export function Inversiones() {
   const [lista, setLista] = useState<Inversion[]>([]);
   const [rec, setRec] = useState<Recuperacion | null>(null);
@@ -43,6 +22,9 @@ export function Inversiones() {
   const [categoria, setCategoria] = useState('mobiliario');
   const [monto, setMonto] = useState('');
   const [moneda, setMoneda] = useState<'bcv' | 'real'>('bcv');
+  const [tasaBcv, setTasaBcv] = useState('');
+  const [tasaBinance, setTasaBinance] = useState('');
+  const [comprobante, setComprobante] = useState('');
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,16 +51,25 @@ export function Inversiones() {
     // en $1,50 y la barra de lo invertido mentía.
     const cifra = leerCifra(monto);
     if (cifra === null) { setError('Escribe cuánto costó, solo el número: por ejemplo 1.500 o 250,50.'); return; }
+    const bcv = leerCifra(tasaBcv);
+    const binance = leerCifra(tasaBinance);
+    if ((tasaBcv || tasaBinance) && (!comprobante.trim() || (tasaBcv && bcv === null) || (tasaBinance && binance === null))) {
+      setError('Revisa las tasas del pago y su referencia.');
+      return;
+    }
     const { error: err } = await supabase.from('inversiones').insert({
       nombre: nombre.trim(),
       categoria,
       monto_usd: cifra,
       moneda,
+      tasa_bcv_pago: bcv,
+      tasa_binance_pago: binance,
+      comprobante_pago: comprobante.trim() || null,
       // Ninguna entra al precio (esquema-precio-esencial.sql): se pagan con la ganancia.
       amortizar_meses: null,
     });
     if (err) setError(mensajeDeError(err));
-    else { setNombre(''); setMonto(''); await cargar(); }
+    else { setNombre(''); setMonto(''); setTasaBcv(''); setTasaBinance(''); setComprobante(''); await cargar(); }
   }
 
   async function borrar(inv: Inversion) {
@@ -102,14 +93,13 @@ export function Inversiones() {
 
       {error ? <Aviso tono="error" titulo="Algo no cuadró">{error}</Aviso> : null}
 
-      {/* La cifra que manda (fase 9), con lo que es: sale del plan de gastos
-          de este mes, no de lo pagado (informe de la fase 8, punto 4). */}
+
       {rec ? (
         <Banda
-          etiqueta="Ha vuelto para pagar lo invertido"
+          etiqueta="Resultado registrado acumulado"
           cifra={formatearBcv(sobra, 0).replace(/\s*BCV$/, '')}
           moneda="BCV"
-          detalle={<>{sobra < 0 ? 'Todavía no alcanza para el día a día. ' : ''}Lo que dejaron las ventas menos el día a día, contado con el plan de gastos de este mes. Lo cobrado y lo pagado de verdad está en <Link to="/admin/cuentas">Las cuentas</Link>.</>}
+          detalle={<>Contribución menos gastos operativos registrados. Los pagos y aportes están en <Link to="/admin/cuentas">Las cuentas</Link>.</>}
           cuadritos={[
             { etiqueta: 'Mercancía vendida', valor: formatearPorcentaje(rec.mercancia_recuperada_pct, 0) },
             { etiqueta: 'Muebles y exhibidores', valor: formatearPorcentaje(rec.activos_recuperado_pct, 0) },
@@ -127,7 +117,7 @@ export function Inversiones() {
               <Progreso
                 titulo="Mercancía vendida, a lo que costó"
                 pct={rec.mercancia_recuperada_pct}
-                pie={`${formatearBinance(rec.mercancia_vendida_real_usd, 0)} vendidos de ${formatearBinance(rec.invertido_mercancia_real_usd, 0)} · quedan ${formatearBinance(rec.mercancia_en_vitrina_real_usd, 0)} en vitrina`}
+                pie={`${formatearBinance(rec.mercancia_vendida_real_usd, 0)} vendidos de ${formatearBinance(rec.invertido_mercancia_real_usd, 0)}`}
               />
               <p className="campo__pista">
                 En dólares Binance, como se compró. Es el costo de lo que salió vendido, cobrado o
@@ -135,6 +125,14 @@ export function Inversiones() {
               </p>
             </div>
 
+            <dl className="panel">
+              <dt>Valor físico con costo registrado</dt>
+              <dd>{formatearBinance(rec.mercancia_en_vitrina_real_usd)} · {rec.piezas_fisicas_sin_costo ?? 0} piezas con costo pendiente</dd>
+              <dt>Valor en camino con costo registrado</dt>
+              <dd>{formatearBinance(rec.mercancia_en_camino_binance ?? 0)} · {rec.piezas_en_camino_sin_costo ?? 0} piezas con costo pendiente</dd>
+              <dt>Saldo de lotes por conciliar</dt>
+              <dd>{formatearBinance(rec.mercancia_por_conciliar_binance ?? 0)}</dd>
+            </dl>
             <div>
               <Progreso
                 titulo="Muebles y exhibidores"
@@ -158,11 +156,10 @@ export function Inversiones() {
                 </div>
               </li>
               <li>
-                <span className="dato__etiqueta">Menos el día a día, con el plan de gastos</span>
+                <span className="dato__etiqueta">Gastos operativos registrados</span>
                 <div className="dato__valor">{formatearBcv(rec.gastos_operativos_acumulados_usd, 0)}</div>
                 <div className="campo__pista">
-                  alquiler, sueldos y servicios de {formatearDecimal(rec.meses_abierta)} meses
-                  {' '}a {formatearBcv(rec.gastos_operativos_mes_usd, 0)} al mes
+                  {formatearDecimal(rec.meses_abierta)} meses de operación
                 </div>
               </li>
               <li className="cadena__final">
@@ -176,8 +173,9 @@ export function Inversiones() {
               </li>
             </ol>
             <p className="campo__pista" style={{ marginTop: 'var(--e-3)' }}>
-              Los meses pasados se cuentan con los gastos de hoy: el sistema no guarda cuánto era el
-              alquiler hace tres meses. Si subió o bajó, la cifra se corre un poco.
+              {rec.equivalencias_pendientes ?? 0} partidas de inversión con equivalencias pendientes.
+              {' '}{rec.piezas_vendidas_sin_costo ?? 0} piezas vendidas con costo pendiente y
+              {' '}{rec.piezas_vendidas_sin_empaque ?? 0} con empaque pendiente.
             </p>
           </div>
 
@@ -233,6 +231,17 @@ export function Inversiones() {
         </p>
 
         <div className="acciones">
+          <div className="fila">
+            <Campo etiqueta="Tasa BCV del pago" htmlFor="inv-tasa-bcv">
+              <input id="inv-tasa-bcv" inputMode="decimal" value={tasaBcv} onChange={(e) => setTasaBcv(e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Tasa Binance del pago" htmlFor="inv-tasa-binance">
+              <input id="inv-tasa-binance" inputMode="decimal" value={tasaBinance} onChange={(e) => setTasaBinance(e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Referencia del pago" htmlFor="inv-comprobante">
+              <input id="inv-comprobante" value={comprobante} onChange={(e) => setComprobante(e.target.value)} maxLength={120} />
+            </Campo>
+          </div>
           <button type="submit" className="boton">Agregar</button>
         </div>
       </form>

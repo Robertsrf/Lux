@@ -66,6 +66,9 @@ export interface Ubicacion {
 
 /** Vista v_lotes_admin: la tabla `lotes` esta revocada para el cliente. */
 export interface LoteAdmin {
+  tasa_bcv_compra?: number | null;
+  fecha_pago_compra?: string | null;
+  comprobante_compra?: string | null;
   id: number;
   codigo: string;
   fecha_llegada: string;
@@ -103,6 +106,8 @@ export interface LoteAdmin {
  * ya tiene ahí).
  */
 export interface LineaPorLlegar {
+  costo_compra_usd: number | null;
+  comprobante_compra: string | null;
   id: number;
   lote_id: number;
   lote_codigo: string;
@@ -479,6 +484,8 @@ export interface CuadreUbicacion {
  * no existe. Las pantallas usan `contribucion_usd`, que es un hecho.
  */
 export interface VentaPorDia {
+  unidades_sin_costo?: number;
+  unidades_sin_empaque?: number;
   dia: string;
   ventas: number;
   piezas: number;
@@ -784,6 +791,13 @@ export interface Inversion {
 
 /** Vista v_recuperacion: cuánto de lo invertido ya volvió. */
 export interface Recuperacion {
+  mercancia_en_camino_binance?: number;
+  mercancia_por_conciliar_binance?: number;
+  piezas_fisicas_sin_costo?: number;
+  piezas_en_camino_sin_costo?: number;
+  equivalencias_pendientes?: number;
+  piezas_vendidas_sin_costo?: number;
+  piezas_vendidas_sin_empaque?: number;
   /** Todas las cifras van en dolares BCV, para que las partes sumen el total. */
   invertido_mercancia_usd: number;
   /** Lo que hace falta juntar en Binance para reponer toda la mercancia. */
@@ -933,6 +947,7 @@ export interface CoberturaMes {
 
 /** Vista v_valor_inventario: cuanto vale lo que hay guardado. */
 export interface ValorInventario {
+  piezas_sin_costo?: number;
   modelos_con_existencia: number;
   modelos_activos: number;
   piezas: number;

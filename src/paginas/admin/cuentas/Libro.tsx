@@ -147,8 +147,8 @@ export function Libro({ movs, moneda, hoy, desde, hasta, alCambiar, vuelta }: {
                         ) : null}
                       </td>
                       <td>{nombreMetodo(m.metodo) || '—'}</td>
-                      <td className="num cuentas__entra">{m.signo > 0 ? `+${celda(montoDe(m, moneda))}` : ''}</td>
-                      <td className="num cuentas__sale">{m.signo < 0 ? `−${celda(montoDe(m, moneda))}` : ''}</td>
+                      <td className="num cuentas__entra">{m.signo > 0 ? (m[moneda] === null ? "Por conciliar" : "+" + celda(montoDe(m, moneda))) : ""}</td>
+                      <td className="num cuentas__sale">{m.signo < 0 ? (m[moneda] === null ? "Por conciliar" : "−" + celda(montoDe(m, moneda))) : ""}</td>
                       {conSaldo ? <td className={(m.saldo ?? 0) < 0 ? 'num cuentas__rojo' : 'num'}>{celda(m.saldo ?? 0)}</td> : null}
                     </tr>
                   ))}

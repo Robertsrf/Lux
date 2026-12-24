@@ -1,5 +1,6 @@
 import type { FilaMes, FilaReinv, Movimiento } from './cuentas.ts';
 import { CONCEPTOS, nombreCategoria, nombreMetodo, nombreTipo } from './cuentas.ts';
+import { sumarCifras } from './dinero.ts';
 
 /**
  * El Excel de Las cuentas (#80). `hojasDeCuentas` arma las hojas, pura y
@@ -38,6 +39,7 @@ export interface DatosCuentas {
   meses: FilaMes[];
   lineas: Linea[];
   reinvertido: FilaReinv[];
+  contabilidad?: Record<string, number>;
 }
 
 export type Celda = string | number | Date | null;
@@ -63,7 +65,7 @@ export function hojasDeCuentas(d: DatosCuentas): Hoja[] {
   // Resumen: el período y la suma de cada concepto de los meses.
   const totales = CONCEPTOS.map((c) => {
     const filas = d.meses.filter((m) => m.concepto === c);
-    return [NOMBRE_CONCEPTO[c], ...MONEDAS.map(([k]) => filas.reduce((s, f) => s + n(f[k]), 0))] as Celda[];
+    return [NOMBRE_CONCEPTO[c], ...MONEDAS.map(([k]) => sumarCifras(filas.map((f) => n(f[k]))))] as Celda[];
   });
   const resumen: Hoja = {
     nombre: 'Resumen',
@@ -72,6 +74,13 @@ export function hojasDeCuentas(d: DatosCuentas): Hoja[] {
       ['Desde', d.desde ? fecha(d.desde) : 'El principio', null, null],
       ['Hasta', fecha(d.hasta), null, null],
       ...(d.meses.length > 0 ? totales : []),
+      ...(d.contabilidad ? [
+        ['Pagos por verificar', ...MONEDAS.map(([k]) => d.contabilidad?.['pendiente_' + k] ?? null)],
+        ['Unidades con costo pendiente', d.contabilidad.unidades_sin_costo ?? null, null, null],
+        ['Unidades con empaque pendiente', d.contabilidad.unidades_sin_empaque ?? null, null, null],
+        ['Conversiones pendientes', d.contabilidad.equivalencias_pendientes ?? null, null, null],
+        ['Extras por conciliar', null, null, d.contabilidad.extras_sin_costo_bcv ?? null],
+      ] : []),
     ],
   };
 
@@ -79,7 +88,11 @@ export function hojasDeCuentas(d: DatosCuentas): Hoja[] {
     ...MONEDAS.flatMap(([, m]) => [num(`Entra · ${m}`), num(`Sale · ${m}`)]), t('Por comprobar', 14)];
   const filaLibro = (m: Movimiento): Celda[] => [
     fecha(m.dia), nombreTipo(m.tipo), m.detalle ?? '', nombreMetodo(m.metodo), nombreCategoria(m.categoria),
-    ...MONEDAS.flatMap(([k]) => (m.signo > 0 ? [n(m[k]), null] : [null, n(m[k])])),
+    ...MONEDAS.flatMap(([k]) => {
+      if (m[k] === null) return [null, null];
+      const firmado = m.signo * n(m[k]);
+      return firmado < 0 ? [null, Math.abs(firmado)] : [firmado, null];
+    }),
     m.por_verificar ? 'Sí' : '',
   ];
   const libro: Hoja = { nombre: 'Libro diario', columnas: columnasLibro, filas: d.libro.map(filaLibro) };
@@ -94,13 +107,13 @@ export function hojasDeCuentas(d: DatosCuentas): Hoja[] {
     nombre: 'Piezas',
     columnas: [dia('Día'), num('Venta', 8), t('Pieza', 28), t('Medida', 12), t('Tipo', 12), t('Clienta', 24),
       num('Cantidad', 9), t('Rebaja', 12), t('Devolución', 11),
-      ...tres('Cobrado'), ...tres('Mercancía y flete'), ...tres('Empaque'), ...tres('Te dejó')],
+      ...tres('Facturado'), ...tres('Mercancía y flete'), ...tres('Empaque'), ...tres('Te dejó')],
     filas: d.lineas.map((l) => [
       fecha(l.dia), l.venta_id, l.nombre, l.variante ?? '', l.categoria ?? '', l.cliente ?? '', l.cantidad,
       l.motivo_rebaja ?? '', l.devolucion ? 'Sí' : '',
       n(l.cobrado_bs), n(l.cobrado_binance), n(l.cobrado_bcv),
       n(l.mercancia_bs), n(l.mercancia_binance), n(l.mercancia_bcv),
-      n(l.empaque_bs), n(l.empaque_binance), n(l.empaque_bcv),
+      l.empaque_bs == null ? null : n(l.empaque_bs), l.empaque_binance == null ? null : n(l.empaque_binance), l.empaque_bcv == null ? null : n(l.empaque_bcv),
       n(l.te_dejo_bs), n(l.te_dejo_binance), n(l.te_dejo_bcv),
     ]),
   };

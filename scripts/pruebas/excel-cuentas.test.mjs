@@ -81,3 +81,14 @@ test('el .xlsx se escribe de verdad, con filtros en cada hoja (y vacío también
     assert.ok(buf.length > 1000);
   }
 });
+
+test('el Excel conserva el signo de apertura por moneda y deja sin cifra una conversión pendiente', () => {
+  const libro = [
+    { ...DATOS.libro[0], bs: -1000, binance: 1, bcv: 5 },
+    { ...DATOS.libro[2], bcv: null },
+  ];
+  const hojas = hojasDeCuentas({ ...DATOS, libro });
+  const hoja = hojas.find((h) => h.nombre === 'Libro diario');
+  assert.deepEqual(hoja.filas[0].slice(5, 11), [null, 1000, 1, null, 5, null]);
+  assert.deepEqual(hoja.filas[1].slice(9, 11), [null, null]);
+});

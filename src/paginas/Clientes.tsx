@@ -509,6 +509,7 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
   const [metodo, setMetodo] = useState<MetodoPago>(pieza.metodo);
   const [monto, setMonto] = useState('');
   const [motivo, setMotivo] = useState('');
+  const [empaqueReutilizable, setEmpaqueReutilizable] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -544,6 +545,7 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
       p_modelo_id: pieza.modelo_id,
       p_cantidad: cantidad,
       p_cantidad_esperada: quedan,
+      p_empaque_reutilizable: empaqueReutilizable,
       p_ubicacion_id: ubicacion,
       p_devolver: devolver,
       p_metodo: devolver ? metodo : null,
@@ -585,6 +587,10 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
         />
       </div>
 
+      <label className="campo__pista">
+        <input type="checkbox" checked={empaqueReutilizable} onChange={(e) => setEmpaqueReutilizable(e.target.checked)} />
+        {' '}El empaque volvió reutilizable o quedó sin usar
+      </label>
       <span className="panel__titulo">
         Máximo a devolver {formatearBcv(valorBcv)}{tasa ? `, hoy ${formatearBs(bsDeBcv(valorBcv, tasa.tasa_bcv))}` : ''}
       </span>

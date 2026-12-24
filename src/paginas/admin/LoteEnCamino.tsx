@@ -4,7 +4,7 @@ import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Ayuda, Campo, Cargando, Vacio } from '../../componentes/Piezas';
 import { MiniaturaTocable } from '../../componentes/MiniaturaTocable';
 import { VisorFoto, useVisorFoto } from '../../componentes/VisorFoto';
-import { formatearEntero, formatearFecha, formatearFechaHora } from '../../lib/dinero';
+import { formatearEntero, formatearFecha, formatearFechaHora, leerCifra } from '../../lib/dinero';
 import { nombreConVariante } from '../../lib/familias';
 import { useUbicaciones } from '../../hooks/useCatalogos';
 import type { LineaPorLlegar, LoteAdmin, LoteLiberado } from '../../lib/tipos';
@@ -26,6 +26,8 @@ interface Reposicion {
   pieza: Pick<PiezaEnVenta, 'id' | 'sku' | 'nombre' | 'variante'>;
   ubicacionId: number | null;
   cantidad: string;
+  costo?: string;
+  comprobante?: string;
 }
 
 /** Una pieza nueva de este lote que se cargó sin decir cuántas vienen. */
@@ -43,7 +45,7 @@ const faltan = (n: number) => (n === 1 ? 'Falta 1' : `Faltan ${formatearEntero(n
 /** Un entero que se escribe aquí: "12". Lo demás no se entiende y no se guarda. */
 const entero = (texto: string): number | null => (/^\d{1,6}$/.test(texto.trim()) ? Number(texto.trim()) : null);
 
-const COLUMNAS_LINEA = 'id, lote_id, lote_codigo, en_camino, modelo_id, sku, nombre, variante, categoria, familia, foto_path, foto_thumb_path, activo, es_nueva, ubicacion_id, ubicacion, cantidad, recibida, hay';
+const COLUMNAS_LINEA = 'id, lote_id, lote_codigo, en_camino, modelo_id, sku, nombre, variante, categoria, familia, foto_path, foto_thumb_path, activo, es_nueva, ubicacion_id, ubicacion, cantidad, recibida, hay, costo_compra_usd, comprobante_compra';
 
 /**
  * LO QUE VIENE EN UN LOTE, Y LIBERARLO.
@@ -215,7 +217,7 @@ export function LoteEnCamino() {
   function elegirParaReponer(p: Pick<PiezaEnVenta, 'id' | 'sku' | 'nombre' | 'variante'>, ubicacionId?: number) {
     const ubic = ubicacionId ?? ubicaciones[0]?.id ?? null;
     const ya = lineas.find((x) => x.modelo_id === p.id && x.ubicacion_id === ubic);
-    setReposicion({ pieza: p, ubicacionId: ubic, cantidad: ya ? String(ya.cantidad) : '' });
+    setReposicion({ pieza: p, ubicacionId: ubic, cantidad: ya ? String(ya.cantidad) : '', costo: ya?.costo_compra_usd == null ? '' : String(ya.costo_compra_usd).replace('.', ','), comprobante: ya?.comprobante_compra ?? '' });
     setErrorRepo(null);
     setTexto('');
     setResultados([]);
@@ -225,7 +227,7 @@ export function LoteEnCamino() {
     setReposicion((r) => {
       if (!r) return r;
       const ya = lineas.find((x) => x.modelo_id === r.pieza.id && x.ubicacion_id === ubicacionId);
-      return { ...r, ubicacionId, cantidad: ya ? String(ya.cantidad) : r.cantidad };
+      return { ...r, ubicacionId, cantidad: ya ? String(ya.cantidad) : '', costo: ya?.costo_compra_usd == null ? '' : String(ya.costo_compra_usd).replace('.', ','), comprobante: ya?.comprobante_compra ?? '' };
     });
   }
 
@@ -236,7 +238,12 @@ export function LoteEnCamino() {
     const { error: err } = await supabase.rpc('admin_guardar_por_llegar', {
       p_lote_id: loteId,
       p_modelo_id: r.pieza.id,
-      p_cantidades: [{ ubicacion_id: r.ubicacionId, cantidad }],
+      p_cantidades: [{
+        ubicacion_id: r.ubicacionId,
+        cantidad,
+        costo_compra_usd: r.costo?.trim() ? leerCifra(r.costo, { cero: true }) : null,
+        comprobante: r.comprobante?.trim() || null,
+      }],
     });
     setGuardandoRepo(false);
     if (err) { setErrorRepo(mensajeDeError(err)); return; }
@@ -252,6 +259,10 @@ export function LoteEnCamino() {
     if (!reposicion) return;
     const n = entero(reposicion.cantidad);
     if (n === null || n === 0) { setErrorRepo('Escribe cuántas vienen: un número entero, como 5.'); return; }
+    if (reposicion.costo?.trim() && (leerCifra(reposicion.costo, { cero: true }) ?? -1) < 0) {
+      setErrorRepo('Escribe el costo unitario en $ Binance con coma para los decimales.');
+      return;
+    }
     void anotarReposicion(n, reposicion);
   }
 
@@ -519,6 +530,14 @@ export function LoteEnCamino() {
                     </Campo>
                   </div>
                   <div className="acciones">
+                    <Campo etiqueta="Costo unitario · $ Binance" htmlFor="repo-costo">
+                      <input id="repo-costo" inputMode="decimal" value={reposicion.costo ?? ''}
+                        onChange={(e) => setReposicion({ ...reposicion, costo: e.target.value })} />
+                    </Campo>
+                    <Campo etiqueta="Referencia de compra" htmlFor="repo-comprobante">
+                      <input id="repo-comprobante" value={reposicion.comprobante ?? ''} maxLength={120}
+                        onChange={(e) => setReposicion({ ...reposicion, comprobante: e.target.value })} />
+                    </Campo>
                     <button type="button" className="boton boton--confirmar" disabled={guardandoRepo} onClick={guardarReposicion}>
                       {guardandoRepo ? 'Anotando' : 'Anotar'}
                     </button>
