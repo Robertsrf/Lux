@@ -1,3 +1,4 @@
+import { useOperacionDeVenta } from '../../hooks/useOperacionDeVenta';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../../lib/supabase';
@@ -71,7 +72,7 @@ export function Credito() {
     const ventas = ((data as VentaACredito[] | null) ?? []).map((f) => ({
       ...f,
       total_bs: Number(f.total_bs), total_bcv: Number(f.total_bcv),
-      pagado_bcv: Number(f.pagado_bcv), falta_bcv: Number(f.falta_bcv),
+      pagado_bcv: Number(f.pagado_bcv), falta_bcv: Number(f.falta_bcv), por_cobrar_bcv: Number(f.por_cobrar_bcv),
       descuento_pct: num(f.descuento_pct), credito_dias: num(f.credito_dias), credito_tope_usd: num(f.credito_tope_usd),
     }));
     const ids = ventas.map((v) => v.venta_id);
@@ -253,6 +254,7 @@ function VentaDeCredito({ venta, piezas, abonos, tasa, verFotos, alTerminar }: {
   verFotos: (piezas: LineaPorVerificar[], i: number) => void;
   alTerminar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const extraBs = Number(piezas[0]?.extra_bs ?? 0);
@@ -261,7 +263,7 @@ function VentaDeCredito({ venta, piezas, abonos, tasa, verFotos, alTerminar }: {
   async function verificar() {
     setTrabajando(true);
     setError(null);
-    const { error: err } = await supabase.rpc('verificar_venta', { p_venta_id: venta.venta_id });
+    const { error: err } = await operar('verificar_venta', { p_venta_id: venta.venta_id });
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     alTerminar(`Venta ${venta.venta_id} pagada y verificada: sale de Crédito.`);
@@ -276,7 +278,7 @@ function VentaDeCredito({ venta, piezas, abonos, tasa, verFotos, alTerminar }: {
           : ' · por partes, sin plazo'}
       </span>
       <p>
-        Total {formatearBs(venta.total_bs)} ({formatearBcv(venta.total_bcv)}) · pagó {formatearBcv(venta.pagado_bcv)} ·
+        Total {formatearBs(venta.total_bs)} ({formatearBcv(venta.total_bcv)}) · pago comprobado neto {formatearBcv(venta.pagado_bcv)} ·
         {' '}<strong>falta {formatearBcv(venta.falta_bcv)}</strong>
         {tasa && venta.falta_bcv > 0 ? <>, hoy {formatearBs(bsDeBcv(venta.falta_bcv, tasa.tasa_bcv))}</> : null}
       </p>
@@ -322,17 +324,18 @@ function VentaDeCredito({ venta, piezas, abonos, tasa, verFotos, alTerminar }: {
       </div>
 
       <ListaAbonos abonos={abonos} abierto esAdmin alCambiar={alTerminar} />
+      {venta.por_cobrar_bcv < venta.falta_bcv ? <p>Hay abonos por verificar.</p> : null}
 
       {error ? <p className="campo__error" role="alert">{error}</p> : null}
-      {venta.falta_bcv > 0 && tasa ? (
+      {venta.por_cobrar_bcv > 0 && tasa ? (
         <CargarAbono
           id={venta.venta_id}
-          falta={venta.falta_bcv}
+          falta={venta.por_cobrar_bcv}
           tasa={tasa}
           titulo={abonos.length > 0 ? 'Cargar otro pago' : 'Cargar un pago'}
           preguntarSiLlego
           registrar={async (metodo, monto, referencia, verificadoYa) => {
-            const { data, error: err } = await supabase.rpc('abonar_venta', {
+            const { data, error: err } = await operar('abonar_venta', {
               p_venta_id: venta.venta_id, p_metodo: metodo, p_monto: monto,
               p_referencia: referencia, p_verificado: verificadoYa,
             });

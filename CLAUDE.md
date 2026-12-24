@@ -1488,6 +1488,19 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
     vendedora no anula un abono en efectivo ni lo pasa a otra forma de pago (el
     efectivo es lo que se puede esconder). Se recalcula con las tasas del día
     del abono. Cada cambio queda en `abono_cambios` y Pedidos lo enseña.
+  - **Pagos netos por operación (#86).** `saldo_padre_bcv` descuenta los abonos
+    vigentes menos las devoluciones enlazadas de Caja. El crédito y su tope
+    usan solo pagos comprobados. Al cargar otro abono, también se descuentan
+    los reportados para evitar cobrar dos veces. Una devolución congela monto,
+    método y tasas en el mismo movimiento y se limita al dinero comprobado
+    disponible. El máximo en la moneda de salida se redondea hacia abajo.
+  - **Bloqueos y reintentos (#86).** Devolver y anular comparten el bloqueo de
+    la venta. `operar_venta` y `reportar_pago_una_vez` repiten la respuesta de
+    una solicitud válida. Una devolución nueva con una cantidad desactualizada
+    pide recargar. Las RPC anteriores mantienen sus firmas.
+  - **Histórico por conciliar.** `v_devoluciones_por_conciliar` lista para el
+    administrador las salidas de devolución sin operación documentada. Para
+    enlazarlas hace falta el comprobante y la identificación del padre.
   - **Cancelar con dinero es del administrador** (`admin_cerrar_pedido`,
     `admin_cerrar_apartado`): se devuelve (sale de la caja como "Devolución",
     el día que se devuelve) o se queda. Un apartado vencido lo archiva

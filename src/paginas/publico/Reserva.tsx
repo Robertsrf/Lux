@@ -1,3 +1,4 @@
+import { useOperacionDeVenta } from '../../hooks/useOperacionDeVenta';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { rutaDelCatalogo } from '../../lib/direccion';
@@ -30,6 +31,7 @@ import type { PagoPublico, ReservaVista } from '../../lib/tipos';
  * siempre: un solo pago, sin monto.
  */
 export function Reserva() {
+  const operar = useOperacionDeVenta(true);
   const { token } = useParams();
   const { tasa } = useTasa();
   const textos = useTextos();
@@ -225,7 +227,7 @@ export function Reserva() {
                   tasa={tasa}
                   boton="Reportar el pago"
                   enviar={async (p) => {
-                    const { error: err } = await supabase.rpc('reportar_abono', {
+                    const { error: err } = await operar('reportar_abono', {
                       p_token: token, p_metodo: p.metodo, p_monto: p.monto, p_referencia: p.referencia,
                       p_fecha: p.fecha, p_cedula: p.cedula, p_telefono: p.telefono,
                     });
@@ -394,6 +396,7 @@ function PagoDeAntes({ token, entrega, textos, escribir, alTerminar }: {
   escribir: string | null;
   alTerminar: () => Promise<void>;
 }) {
+  const operar = useOperacionDeVenta(true);
   const [metodo, setMetodo] = useState<'pago_movil' | 'transferencia' | 'efectivo_bs'>('pago_movil');
   const [referencia, setReferencia] = useState('');
   const [fechaPago, setFechaPago] = useState('');
@@ -406,7 +409,7 @@ function PagoDeAntes({ token, entrega, textos, escribir, alTerminar }: {
     setPagando(true);
     setError(null);
     const conReferencia = metodo !== 'efectivo_bs';
-    const { error: err } = await supabase.rpc('reportar_pago', {
+    const { error: err } = await operar('reportar_pago', {
       p_token: token,
       p_metodo: metodo,
       p_referencia: conReferencia ? referencia : null,

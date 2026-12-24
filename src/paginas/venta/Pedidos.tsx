@@ -1,3 +1,4 @@
+import { useOperacionDeVenta } from '../../hooks/useOperacionDeVenta';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,8 +11,8 @@ import { MiniaturaTocable } from '../../componentes/MiniaturaTocable';
 import { VisorFoto, useVisorFoto } from '../../componentes/VisorFoto';
 import type { FotoAmpliada } from '../../componentes/VisorFoto';
 import {
-  abonoEnBcv, bcvDesdeBs, binanceDesdeBs, bsDeBcv, centavoArriba, cuentaRegresiva, formatearBcv, formatearBinance, formatearBs,
-  fechaVenezuelaMas, formatearFecha, formatearFechaHora, formatearMonto, leerCifra, precioEnBs, restarCifras, sumarCifras, tiempoRestante, totalDeLineas,
+  bcvDesdeBs, binanceDesdeBs, bsDeBcv, cuentaRegresiva, formatearBcv, formatearBinance, formatearBs,
+  fechaVenezuelaMas, formatearFecha, formatearFechaHora, formatearMonto, leerCifra, maximoDevolucion, precioEnBs, restarCifras, tiempoRestante, totalDeLineas,
 } from '../../lib/dinero';
 import type { Tasas } from '../../lib/dinero';
 import { nombreConVariante } from '../../lib/familias';
@@ -362,6 +363,7 @@ function CerrarConDinero({ rpc, argumentoId, id, pagadoBcv, tasa, alTerminar, te
   alTerminar: (mensaje: string) => void;
   texto: string;
 }) {
+  const operar = useOperacionDeVenta();
   const [abierto, setAbierto] = useState(false);
   const [devolver, setDevolver] = useState<boolean | null>(null);
   const [metodo, setMetodo] = useState<MetodoPago>('pago_movil');
@@ -370,7 +372,7 @@ function CerrarConDinero({ rpc, argumentoId, id, pagadoBcv, tasa, alTerminar, te
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enDolares = METODOS_EN_DOLARES.includes(metodo);
-  const pagadoBs = tasa ? bsDeBcv(pagadoBcv, tasa.tasa_bcv) : null;
+  const maximo = tasa ? maximoDevolucion(pagadoBcv, enDolares, tasa) : 0;
   const valor = leerCifra(monto) ?? NaN;
 
   if (!abierto) {
@@ -385,7 +387,7 @@ function CerrarConDinero({ rpc, argumentoId, id, pagadoBcv, tasa, alTerminar, te
     if (devolver === null) return;
     setTrabajando(true);
     setError(null);
-    const { error: err } = await supabase.rpc(rpc, {
+    const { error: err } = await operar(rpc, {
       [argumentoId]: id, p_devolver: devolver,
       p_metodo: devolver ? metodo : null, p_monto: devolver ? valor : null,
       p_motivo: motivo.trim() || null,
@@ -394,14 +396,14 @@ function CerrarConDinero({ rpc, argumentoId, id, pagadoBcv, tasa, alTerminar, te
     if (err) { setError(mensajeDeError(err)); return; }
     alTerminar(devolver
       ? 'Cerrado. La devolución quedó en la caja como salida de hoy.'
-      : 'Cerrado. Lo que pagó se queda en la caja.');
+      : pagadoBcv > 0 ? 'Cerrado. Lo que pagó se queda en la caja.' : 'Cerrado.');
   }
 
   return (
     <div className="cerrar-con-dinero">
-      <span className="panel__titulo">Qué pasa con lo que pagó ({formatearBcv(pagadoBcv)}{pagadoBs !== null ? `, hoy ${formatearBs(pagadoBs)}` : ''})</span>
+      <span className="panel__titulo">Pago comprobado neto · {formatearBcv(pagadoBcv)}</span>
       <div className="metodos-pago" role="group" aria-label="Qué pasa con lo que pagó" style={{ marginTop: 'var(--e-3)' }}>
-        <button type="button" aria-pressed={devolver === true} onClick={() => setDevolver(true)}>Se le devuelve</button>
+        <button type="button" aria-pressed={devolver === true} disabled={maximo <= 0} onClick={() => setDevolver(true)}>Se le devuelve</button>
         <button type="button" aria-pressed={devolver === false} onClick={() => setDevolver(false)}>Se queda</button>
       </div>
       {devolver ? (
@@ -413,8 +415,9 @@ function CerrarConDinero({ rpc, argumentoId, id, pagadoBcv, tasa, alTerminar, te
             </select>
           </div>
           <div className="campo">
-            <label htmlFor={`dev-monto-${rpc}-${id}`}>{enDolares ? 'Cuánto · $' : 'Cuánto · Bs'}</label>
+            <label htmlFor={`dev-monto-${rpc}-${id}`}>{enDolares ? 'Cuánto · $ Binance' : 'Cuánto · Bs'}</label>
             <input id={`dev-monto-${rpc}-${id}`} inputMode="decimal" autoComplete="off" value={monto} onChange={(e) => setMonto(e.target.value)} />
+            <small>Máximo {enDolares ? formatearBinance(maximo) : formatearBs(maximo)}</small>
           </div>
         </div>
       ) : null}
@@ -427,7 +430,7 @@ function CerrarConDinero({ rpc, argumentoId, id, pagadoBcv, tasa, alTerminar, te
         <button
           type="button"
           className="boton boton--peligro"
-          disabled={trabajando || devolver === null || (devolver && !(valor > 0))}
+          disabled={trabajando || devolver === null || (devolver && !(valor > 0 && valor <= maximo))}
           onClick={() => void cerrar()}
         >
           {trabajando ? 'Guardando' : 'Cerrar'}
@@ -552,6 +555,7 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
   alCerrar: () => void;
   alTerminar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [cantidad, setCantidad] = useState(1);
   const [motivo, setMotivo] = useState('');
   const [devolver, setDevolver] = useState<boolean | null>(null);
@@ -584,32 +588,29 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
   const haySobra = !sinRevisarSobra && sobra > 0.005;
   const enDolares = METODOS_EN_DOLARES.includes(metodo);
   const valor = leerCifra(monto) ?? NaN;
-  const devuelve = tasa && valor > 0 ? abonoEnBcv(valor, enDolares, tasa) : null;
-  // Lo que sobra, escrito en la moneda de la forma de pago: un toque lo pone.
-  const sobraEnSuMoneda = tasa
-    ? (enDolares ? centavoArriba(binanceDesdeBs(bsDeBcv(sobra, tasa.tasa_bcv), tasa.tasa_venta) ?? 0) : bsDeBcv(sobra, tasa.tasa_bcv))
-    : null;
+  const sobraEnSuMoneda = tasa ? maximoDevolucion(sobra, enDolares, tasa) : 0;
   // Al cambiar, la nueva entra antes de que salga esta: se puede cambiar hasta la única.
   const quitaTodas = !cambiar && Number(pedido.piezas_total ?? 0) - cantidad <= 0;
   const faltaNueva = cambiar && (nueva === null || nueva.libre < cantidad);
   const listo = motivo.trim() !== '' && !quitaTodas && !sinRevisarSobra && !faltaNueva
-    && (!haySobra || (esAdmin && devolver !== null && (!devolver || (valor > 0 && devuelve !== null && devuelve.bcv <= sobra + 0.01))));
+    && (!haySobra || (esAdmin && devolver !== null && (!devolver || (valor > 0 && valor <= sobraEnSuMoneda))));
 
   async function quitar() {
     setTrabajando(true);
     setError(null);
     const dinero = {
+      p_cantidad_esperada: tieneEnPedido,
       p_motivo: motivo.trim(),
       p_devolver: haySobra ? devolver : null,
       p_metodo: haySobra && devolver ? metodo : null,
       p_monto: haySobra && devolver ? valor : null,
     };
     const { data, error: err } = cambiar && nueva
-      ? await supabase.rpc('cambiar_en_pedido', {
+      ? await operar('cambiar_en_pedido', {
         p_reserva_id: pedido.reserva_id, p_quitar_modelo: item.modelo_id, p_quitar_cantidad: cantidad,
         p_agregar_modelo: nueva.modelo_id, p_agregar_cantidad: cantidad, ...dinero,
       })
-      : await supabase.rpc('quitar_de_pedido', {
+      : await operar('quitar_de_pedido', {
         p_reserva_id: pedido.reserva_id, p_modelo_id: item.modelo_id, p_cantidad: cantidad, ...dinero,
       });
     setTrabajando(false);
@@ -691,17 +692,17 @@ function QuitarPieza({ pedido, lineas, codigo, item, tieneEnPedido, tasa, esAdmi
                   </select>
                 </div>
                 <div className="campo">
-                  <label htmlFor={`qp-monto-${pedido.reserva_id}`}>{enDolares ? 'Cuánto · $' : 'Cuánto · Bs'}</label>
+                  <label htmlFor={`qp-monto-${pedido.reserva_id}`}>{enDolares ? 'Cuánto · $ Binance' : 'Cuánto · Bs'}</label>
                   <input id={`qp-monto-${pedido.reserva_id}`} inputMode="decimal" autoComplete="off" value={monto} onChange={(e) => setMonto(e.target.value)} />
-                  {sobraEnSuMoneda !== null ? (
+                  {sobraEnSuMoneda > 0 ? (
                     <button type="button" className="boton boton--secundario boton--pequeno cargar-abono__todo" onClick={() => setMonto(sobraEnSuMoneda.toFixed(2))}>
-                      Todo lo que sobra
+                      Usar el máximo
                     </button>
                   ) : null}
                 </div>
               </div>
             ) : null}
-            {devolver && devuelve && devuelve.bcv > sobra + 0.01 ? (
+            {devolver && valor > sobraEnSuMoneda ? (
               <p className="campo__error" role="alert">Es más de lo que sobra.</p>
             ) : null}
           </>
@@ -786,7 +787,7 @@ function CambiosDelPedido({ cambios }: { cambios: PedidoCambio[] }) {
  * partes y lo ya pagado pasa del total nuevo, el administrador decide si se
  * le devuelve (sale de la caja como "Devolución", hoy) o se queda.
  */
-function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVenta, abonos, tasa, esAdmin, cambiar = false, alCerrar, alTerminar }: {
+function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVenta, tasa, esAdmin, cambiar = false, alCerrar, alTerminar }: {
   venta: LineaPorVerificar;
   /** Cambiar por otra (#78): entra la nueva (a la tasa de la venta) y sale esta. */
   cambiar?: boolean;
@@ -797,12 +798,12 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
   /** Cuántas de esta pieza lleva la venta, sumando sus líneas. */
   tieneEnVenta: number;
   piezasEnVenta: number;
-  abonos: AbonoDetalle[];
   tasa: Tasas | null;
   esAdmin: boolean;
   alCerrar: () => void;
   alTerminar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [cantidad, setCantidad] = useState(1);
   const [motivo, setMotivo] = useState('');
   const [devolver, setDevolver] = useState<boolean | null>(null);
@@ -825,41 +826,38 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
     + (cambiar && nueva ? totalDeLineas([{ precio: nueva.bs, cantidad }]) : 0));
   // La tasa BCV de la venta, de sus propios totales: la deuda se mide con
   // la de ese día, como la mide la base.
-  const tasaVenta = venta.total_bcv ? totalBs / Number(venta.total_bcv) : null;
+  const tasaVenta = Number(venta.tasa_bcv_usada);
   const totalNuevoBcv = bcvDesdeBs(totalNuevoBs, tasaVenta) ?? 0;
-  const vivos = abonos.filter((a) => !a.anulado_en);
-  const pagado = sumarCifras(vivos.map((a) => Number(a.monto_bcv)));
-  const verificado = sumarCifras(vivos.filter((a) => a.verificado_en).map((a) => Number(a.monto_bcv)));
+  const pagado = Number(venta.pagado_neto_bcv);
+  const verificado = Number(venta.verificado_neto_bcv);
   // La misma cuenta que la base: con pagos sin revisar que sobrarían, primero se revisan.
   const sinRevisarSobra = pagado > totalNuevoBcv + 0.005 && pagado > verificado + 0.005;
   const sobra = restarCifras(verificado, totalNuevoBcv);
   const haySobra = !sinRevisarSobra && sobra > 0.005;
   const enDolares = METODOS_EN_DOLARES.includes(metodo);
   const valor = leerCifra(monto) ?? NaN;
-  const devuelve = tasa && valor > 0 ? abonoEnBcv(valor, enDolares, tasa) : null;
-  const sobraEnSuMoneda = tasa
-    ? (enDolares ? centavoArriba(binanceDesdeBs(bsDeBcv(sobra, tasa.tasa_bcv), tasa.tasa_venta) ?? 0) : bsDeBcv(sobra, tasa.tasa_bcv))
-    : null;
+  const sobraEnSuMoneda = tasa ? maximoDevolucion(sobra, enDolares, tasa) : 0;
   const quitaTodas = !cambiar && piezasEnVenta - cantidad <= 0;
   const faltaNueva = cambiar && (nueva === null || nueva.libre < cantidad);
   const listo = motivo.trim() !== '' && !quitaTodas && !sinRevisarSobra && !faltaNueva
-    && (!haySobra || (esAdmin && devolver !== null && (!devolver || (valor > 0 && devuelve !== null && devuelve.bcv <= sobra + 0.01))));
+    && (!haySobra || (esAdmin && devolver !== null && (!devolver || (valor > 0 && valor <= sobraEnSuMoneda))));
 
   async function quitar() {
     setTrabajando(true);
     setError(null);
     const dinero = {
+      p_cantidad_esperada: tieneEnVenta,
       p_motivo: motivo.trim(),
       p_devolver: haySobra ? devolver : null,
       p_metodo: haySobra && devolver ? metodo : null,
       p_monto: haySobra && devolver ? valor : null,
     };
     const { data, error: err } = cambiar && nueva
-      ? await supabase.rpc('cambiar_en_venta', {
+      ? await operar('cambiar_en_venta', {
         p_venta_id: venta.venta_id, p_quitar_modelo: item.modelo_id, p_quitar_cantidad: cantidad,
         p_agregar_modelo: nueva.modelo_id, p_ubicacion_id: nueva.ubicacion_id, p_agregar_cantidad: cantidad, ...dinero,
       })
-      : await supabase.rpc('quitar_de_venta', {
+      : await operar('quitar_de_venta', {
         p_venta_id: venta.venta_id, p_modelo_id: item.modelo_id, p_cantidad: cantidad, ...dinero,
       });
     setTrabajando(false);
@@ -942,17 +940,17 @@ function QuitarDeVenta({ venta, lineas, codigo, item, tieneEnVenta, piezasEnVent
                   </select>
                 </div>
                 <div className="campo">
-                  <label htmlFor={`qv-monto-${venta.venta_id}`}>{enDolares ? 'Cuánto · $' : 'Cuánto · Bs'}</label>
+                  <label htmlFor={`qv-monto-${venta.venta_id}`}>{enDolares ? 'Cuánto · $ Binance' : 'Cuánto · Bs'}</label>
                   <input id={`qv-monto-${venta.venta_id}`} inputMode="decimal" autoComplete="off" value={monto} onChange={(e) => setMonto(e.target.value)} />
-                  {sobraEnSuMoneda !== null ? (
+                  {sobraEnSuMoneda > 0 ? (
                     <button type="button" className="boton boton--secundario boton--pequeno cargar-abono__todo" onClick={() => setMonto(String(sobraEnSuMoneda).replace('.', ','))}>
-                      Todo lo que sobra
+                      Usar el máximo
                     </button>
                   ) : null}
                 </div>
               </div>
             ) : null}
-            {devolver && devuelve && devuelve.bcv > sobra + 0.01 ? (
+            {devolver && valor > sobraEnSuMoneda ? (
               <p className="campo__error" role="alert">Es más de lo que sobra.</p>
             ) : null}
           </>
@@ -1022,6 +1020,7 @@ function PedidoDeTienda({ cabecera: c, items, codigo, abonos, cambios, armados, 
   alTerminar: (mensaje: string) => void;
   verFotos: VerFotos;
 }) {
+  const operar = useOperacionDeVenta();
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // La pieza que se está quitando (o cambiando) del pedido, si hay una.
@@ -1040,7 +1039,7 @@ function PedidoDeTienda({ cabecera: c, items, codigo, abonos, cambios, armados, 
   async function entregar() {
     setTrabajando(true);
     setError(null);
-    const { data, error: err } = await supabase.rpc('entregar_pedido', { p_reserva_id: c.reserva_id });
+    const { data, error: err } = await operar('entregar_pedido', { p_reserva_id: c.reserva_id });
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     alTerminar(`Entregado: venta ${data as number}, a nombre de ${nombre}.`);
@@ -1280,7 +1279,7 @@ function PedidoDeTienda({ cabecera: c, items, codigo, abonos, cambios, armados, 
           preguntarSiLlego
           inicial={!conDinero && c.pago_reportado_en ? { metodo: c.pago_metodo, referencia: c.pago_referencia } : undefined}
           registrar={async (metodo, monto, referencia, verificadoYa) => {
-            const { data, error: err } = await supabase.rpc('abonar_pedido', {
+            const { data, error: err } = await operar('abonar_pedido', {
               p_reserva_id: c.reserva_id, p_metodo: metodo, p_monto: monto,
               p_referencia: referencia, p_verificado: verificadoYa,
             });
@@ -1349,6 +1348,7 @@ function CerrarPedidoDeAntes({ cabecera, alTerminar }: {
   cabecera: LineaPedido;
   alTerminar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [metodo, setMetodo] = useState<MetodoPago | ''>(cabecera.pago_metodo ?? '');
   const [referencia, setReferencia] = useState(cabecera.pago_referencia ?? '');
   const [trabajando, setTrabajando] = useState(false);
@@ -1359,7 +1359,7 @@ function CerrarPedidoDeAntes({ cabecera, alTerminar }: {
     if (!metodo) return;
     setTrabajando(true);
     setError(null);
-    const { data, error: err } = await supabase.rpc('cobrar_pedido', {
+    const { data, error: err } = await operar('cobrar_pedido', {
       p_reserva_id: id, p_metodo: metodo, p_pago_referencia: referencia.trim() || null,
     });
     setTrabajando(false);
@@ -1430,6 +1430,7 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
   alTerminar: (mensaje: string) => void;
   verFotos: VerFotos;
 }) {
+  const operar = useOperacionDeVenta();
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // La pieza que se está quitando de la venta, si hay una.
@@ -1445,10 +1446,12 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
   const extraBs = Number(cabecera.extra_bs ?? 0);
   const falta = Number(cabecera.falta_bcv ?? 0);
   const total = Number(cabecera.total_bcv ?? 0);
-  const recibidoBs = sumarCifras(abonos.filter((a) => !a.anulado_en).map((a) => Number(a.monto_bs)));
+  const recibidoNeto = Number(cabecera.pagado_neto_bcv);
+  const comprobadoNeto = Number(cabecera.verificado_neto_bcv);
   // #75: con un pago que ya llegó, la venta no se anula a secas (su dinero
   // saldría de la caja de su día). La anula el administrador diciendo si
   // se devuelve o se queda; la vendedora se lo avisa.
+  const conAbonos = abonos.some((a) => !a.anulado_en);
   const conPagoQueLlego = abonos.some((a) => !a.anulado_en && a.verificado_en);
   // Quitar es para cuando se lleva menos de lo que se cobró. La última
   // pieza no se quita: eso es anular la venta, que ya tiene su botón.
@@ -1456,14 +1459,14 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
   // vendedora también la corrige ("por si nos equivocamos"); anularla
   // entera sigue siendo del administrador.
   const aCredito = Boolean(cabecera.credito_vence);
-  const vencida = aCredito && falta > 0 && (cabecera.credito_vence ?? '') < fechaVenezuelaMas(0);
+  const vencida = aCredito && Number(cabecera.falta_comprobada_bcv) > 0 && (cabecera.credito_vence ?? '') < fechaVenezuelaMas(0);
   const sePuedeQuitar = piezas > 1;
-  const tasaDeLaVenta = cabecera.total_bcv ? Number(cabecera.total_bs ?? 0) / Number(cabecera.total_bcv) : null;
+  const tasaDeLaVenta = Number(cabecera.tasa_bcv_usada);
 
   async function verificar() {
     setTrabajando(true);
     setError(null);
-    const { error: err } = await supabase.rpc('verificar_venta', { p_venta_id: cabecera.venta_id });
+    const { error: err } = await operar('verificar_venta', { p_venta_id: cabecera.venta_id });
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     alTerminar(`Venta ${cabecera.venta_id} verificada.`);
@@ -1474,13 +1477,13 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
     // la cuenta de la tienda y hay que devolverlo o acordarlo con ella.
     const aviso = aCredito
       ? 'Es a crédito: las piezas vuelven a su ubicación. Hazlo solo si la clienta las trajo todas. ¿Anular?'
-      : recibidoBs > 0
-      ? `Ya abonó ${formatearBs(recibidoBs)}. Si la anulas, las piezas vuelven a su ubicación y ese dinero hay que devolvérselo o acordarlo con ella. ¿Anular?`
+      : recibidoNeto > 0
+      ? `Ya abonó ${formatearBcv(recibidoNeto)}. Si la anulas, las piezas vuelven a su ubicación y ese dinero hay que devolvérselo o acordarlo con ella. ¿Anular?`
       : '¿El pago no llegó? La venta se anula y las piezas vuelven a su ubicación.';
     if (!window.confirm(aviso)) return;
     setTrabajando(true);
     setError(null);
-    const { error: err } = await supabase.rpc('anular_venta_por_verificar', { p_venta_id: cabecera.venta_id, p_motivo: null });
+    const { error: err } = await operar('anular_venta_por_verificar', { p_venta_id: cabecera.venta_id, p_motivo: null });
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     alTerminar(`Venta ${cabecera.venta_id} anulada: las piezas volvieron a su ubicación.`);
@@ -1516,6 +1519,7 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
       {cabecera.pago_parcial ? (
         <div className="panel" style={{ marginBottom: 'var(--e-4)' }}>
           <span className="panel__titulo">Abonos</span>
+          <p>Pago comprobado neto {formatearBcv(comprobadoNeto)}.</p>
           <ListaAbonos abonos={abonos} abierto esAdmin={esAdmin} alCambiar={alTerminar} />
           <Falta bcv={falta} tasa={tasa} listo="Pagada completa. Falta comprobarla en el banco y verificarla." />
           <div className="campo__pista">
@@ -1624,7 +1628,6 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
           item={quitando}
           tieneEnVenta={items.filter((i) => i.modelo_id === quitando.modelo_id).reduce((n, i) => n + i.cantidad, 0)}
           piezasEnVenta={piezas}
-          abonos={abonos}
           tasa={tasa}
           esAdmin={esAdmin}
           alCerrar={() => setQuitando(null)}
@@ -1640,7 +1643,7 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
           falta={falta}
           tasa={tasa}
           registrar={async (metodo, monto, referencia) => {
-            const { data, error: err } = await supabase.rpc('registrar_abono', {
+            const { data, error: err } = await operar('registrar_abono', {
               p_venta_id: cabecera.venta_id, p_metodo: metodo, p_monto: monto, p_referencia: referencia,
             });
             if (err) throw new Error(mensajeDeError(err));
@@ -1669,7 +1672,7 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
             preguntarSiLlego
             inicial={{ metodo: cabecera.metodo, referencia: cabecera.pago_referencia }}
             registrar={async (metodo, monto, referencia, verificadoYa) => {
-              const { data, error: err } = await supabase.rpc('abonar_venta', {
+              const { data, error: err } = await operar('abonar_venta', {
                 p_venta_id: cabecera.venta_id, p_metodo: metodo, p_monto: monto,
                 p_referencia: referencia, p_verificado: verificadoYa,
               });
@@ -1703,16 +1706,16 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
         : !aCredito ? (
           <CerrarConDinero
             rpc="admin_anular_credito" argumentoId="p_venta_id" id={cabecera.venta_id}
-            pagadoBcv={Math.max(total - falta, 0)} tasa={tasa} alTerminar={alTerminar}
+            pagadoBcv={comprobadoNeto} tasa={tasa} alTerminar={alTerminar}
             texto="Anular con sus pagos"
           />
-        ) : esAdmin && recibidoBs > 0 ? (
+        ) : esAdmin && conAbonos ? (
           /* Con pagos: se dice qué pasa con el dinero, como al cancelar un
              pedido con dinero. Sus pagos siguen en la caja el día que
              llegaron; si se le devuelve, sale hoy como "Devolución". */
           <CerrarConDinero
             rpc="admin_anular_credito" argumentoId="p_venta_id" id={cabecera.venta_id}
-            pagadoBcv={Math.max(total - falta, 0)} tasa={tasa} alTerminar={alTerminar}
+            pagadoBcv={comprobadoNeto} tasa={tasa} alTerminar={alTerminar}
             texto="Las devolvió todas: anular"
           />
         ) : esAdmin ? (
@@ -1757,6 +1760,7 @@ function PedidoDeRevendedor({ apartado: a, abonos, tasa, esAdmin, ahora, alTermi
   alTerminar: (mensaje: string) => void;
   verFotos: VerFotos;
 }) {
+  const operar = useOperacionDeVenta();
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Lo que él paga en la tienda se carga con un botón, como en las ventas
@@ -1771,10 +1775,12 @@ function PedidoDeRevendedor({ apartado: a, abonos, tasa, esAdmin, ahora, alTermi
   // pago tardío que completa lo vuelve a poner en revisión para aprobarlo).
   const recibePagos = falta > 0 && (porCobrar || (a.fase === 'vencido' && esAdmin));
 
-  async function hacer(rpc: string, mensaje: (dato: unknown) => string) {
+  async function hacer(rpc: 'aprobar_apartado' | 'marcar_entregado', mensaje: (dato: unknown) => string) {
     setTrabajando(true);
     setError(null);
-    const { data, error: err } = await supabase.rpc(rpc, { p_apartado_id: a.id });
+    const { data, error: err } = await (rpc === 'aprobar_apartado'
+      ? operar(rpc, { p_apartado_id: a.id })
+      : supabase.rpc(rpc, { p_apartado_id: a.id }));
     setTrabajando(false);
     if (err) { setError(mensajeDeError(err)); return; }
     alTerminar(mensaje(data));
@@ -1864,7 +1870,7 @@ function PedidoDeRevendedor({ apartado: a, abonos, tasa, esAdmin, ahora, alTermi
           titulo={`Cargar lo que pagó ${a.revendedor}`}
           preguntarSiLlego
           registrar={async (metodo, monto, referencia, verificadoYa) => {
-            const { data, error: err } = await supabase.rpc('abonar_apartado', {
+            const { data, error: err } = await operar('abonar_apartado', {
               p_apartado_id: a.id, p_metodo: metodo, p_monto: monto, p_referencia: referencia, p_verificado: verificadoYa,
             });
             if (err) throw new Error(mensajeDeError(err));

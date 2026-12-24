@@ -1,6 +1,7 @@
+import { useOperacionDeVenta } from '../hooks/useOperacionDeVenta';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { supabase, mensajeDeError } from '../lib/supabase';
+import { mensajeDeError } from '../lib/supabase';
 import { Aviso, Campo, Cargando, ResumenErrores, Vacio } from '../componentes/Piezas';
 import { DescuentoClienta } from '../componentes/DescuentoClienta';
 import { CreditoClienta } from '../componentes/CreditoClienta';
@@ -8,8 +9,8 @@ import { MiniaturaTocable } from '../componentes/MiniaturaTocable';
 import { VisorFoto, useVisorFoto } from '../componentes/VisorFoto';
 import type { FotoAmpliada } from '../componentes/VisorFoto';
 import {
-  abonoEnBcv, binanceDesdeBs, bsDeBcv, centavoArriba, formatearBcv, formatearBinance, formatearBs, formatearFecha,
-  leerCifra, totalDeLineas, valorDevueltoBcv,
+  bcvDesdeBs, bsDeBcv, formatearBcv, formatearBinance, formatearBs, formatearFecha,
+  leerCifra, maximoDevolucion, totalDeLineas,
 } from '../lib/dinero';
 import type { Tasas } from '../lib/dinero';
 import { nombreConVariante } from '../lib/familias';
@@ -380,6 +381,7 @@ function Ficha({ id }: { id: number | null }) {
               {cabecera.pago_parcial ? (
                 <div className="panel compra__abonos">
                   <span className="panel__titulo">Abonos</span>
+                  <p>Pago comprobado neto {formatearBcv(cabecera.verificado_neto_bcv)}.</p>
                   <ul className="abonos">
                     {(abonosPorVenta.get(cabecera.venta_id) ?? []).map((a) => (
                       <li className="abono" key={a.id}>
@@ -393,10 +395,10 @@ function Ficha({ id }: { id: number | null }) {
                       </li>
                     ))}
                   </ul>
-                  {!cabecera.anulada_sin_pago && Number(cabecera.falta_bcv) > 0 ? (
+                  {!cabecera.anulada_sin_pago && Number(cabecera.falta_comprobada_bcv) > 0 ? (
                     <p className="abonos__falta">
-                      Faltan <strong>{formatearBcv(cabecera.falta_bcv)}</strong>
-                      {tasa ? <>, hoy <strong>{formatearBs(bsDeBcv(cabecera.falta_bcv, tasa.tasa_bcv))}</strong></> : null}.
+                      Faltan <strong>{formatearBcv(cabecera.falta_comprobada_bcv)}</strong>
+                      {tasa ? <>, hoy <strong>{formatearBs(bsDeBcv(cabecera.falta_comprobada_bcv, tasa.tasa_bcv))}</strong></> : null}.
                     </p>
                   ) : null}
                 </div>
@@ -500,6 +502,7 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
   alCerrar: () => void;
   alTerminar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [cantidad, setCantidad] = useState(1);
   const [ubicacion, setUbicacion] = useState<number | null>(pieza.ubicacion_id ?? null);
   const [devolver, setDevolver] = useState<boolean | null>(null);
@@ -525,24 +528,22 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
   const descuentaBs = efecto ? Math.min(efecto.sube, piezaBs) : 0;
   // Lo que valían las que vuelven, en dólares BCV: el tope de la devolución
   // (menos lo que pierden las otras piezas del codigo).
-  const valorBruto = totalDeLineas([{ precio: Number(pieza.precio_unitario_usd ?? 0), cantidad }]);
-  const valorBcv = efecto ? valorDevueltoBcv(valorBruto, piezaBs, descuentaBs) : valorBruto;
+  const valorBcv = Math.min(Number(pieza.verificado_neto_bcv),
+    bcvDesdeBs(piezaBs - descuentaBs, Number(pieza.tasa_bcv_usada)) ?? 0);
   const enDolares = METODOS_EN_DOLARES.includes(metodo);
   const valor = leerCifra(monto) ?? NaN;
-  const devuelve = tasa && valor > 0 ? abonoEnBcv(valor, enDolares, tasa) : null;
-  const pasa = devuelve !== null && devuelve.bcv > valorBcv + 0.01;
-  const valorEnSuMoneda = tasa
-    ? (enDolares ? centavoArriba(binanceDesdeBs(bsDeBcv(valorBcv, tasa.tasa_bcv), tasa.tasa_venta) ?? 0) : bsDeBcv(valorBcv, tasa.tasa_bcv))
-    : null;
+  const valorEnSuMoneda = tasa ? maximoDevolucion(valorBcv, enDolares, tasa) : 0;
+  const pasa = valor > valorEnSuMoneda;
   const listo = motivo.trim() !== '' && devolver !== null && (!devolver || (valor > 0 && !pasa));
 
   async function devolverAhora() {
     setTrabajando(true);
     setError(null);
-    const { data, error: err } = await supabase.rpc('admin_devolver_pieza', {
+    const { data, error: err } = await operar('admin_devolver_pieza', {
       p_venta_id: pieza.venta_id,
       p_modelo_id: pieza.modelo_id,
       p_cantidad: cantidad,
+      p_cantidad_esperada: quedan,
       p_ubicacion_id: ubicacion,
       p_devolver: devolver,
       p_metodo: devolver ? metodo : null,
@@ -585,7 +586,7 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
       </div>
 
       <span className="panel__titulo">
-        ¿Se le devuelve el dinero? Valía {formatearBcv(valorBcv)}{tasa ? `, hoy ${formatearBs(bsDeBcv(valorBcv, tasa.tasa_bcv))}` : ''}
+        Máximo a devolver {formatearBcv(valorBcv)}{tasa ? `, hoy ${formatearBs(bsDeBcv(valorBcv, tasa.tasa_bcv))}` : ''}
       </span>
       <div className="metodos-pago" role="group" aria-label="Se le devuelve el dinero" style={{ marginTop: 'var(--e-3)' }}>
         <button type="button" aria-pressed={devolver === true} onClick={() => setDevolver(true)}>Sí, se le devuelve</button>
@@ -600,23 +601,22 @@ function DevolverPieza({ pieza, delaVenta, codigo, quedan, ubicaciones, tasa, al
             </select>
           </div>
           <div className="campo">
-            <label htmlFor={`dv-monto-${id}`}>{enDolares ? 'Cuánto · $' : 'Cuánto · Bs'}</label>
+            <label htmlFor={`dv-monto-${id}`}>{enDolares ? 'Cuánto · $ Binance' : 'Cuánto · Bs'}</label>
             <input id={`dv-monto-${id}`} inputMode="decimal" autoComplete="off" value={monto} onChange={(e) => setMonto(e.target.value)} />
-            {valorEnSuMoneda !== null ? (
+            {valorEnSuMoneda > 0 ? (
               <button type="button" className="boton boton--secundario boton--pequeno cargar-abono__todo" onClick={() => setMonto(valorEnSuMoneda.toFixed(2))}>
-                Todo lo que valía
+                Usar el máximo
               </button>
             ) : null}
           </div>
         </div>
       ) : null}
-      {pasa ? <p className="campo__error" role="alert">Es más de lo que valía la pieza.</p> : null}
+      {pasa ? <p className="campo__error" role="alert">El monto supera el máximo disponible.</p> : null}
       {efecto ? (
         <p className="campo__pista" role="status">
           <strong>Es de un código ({efecto.codigo}).</strong>{' '}
           {efecto.piezas === 1 ? 'La otra pieza del código pierde' : `Las otras ${efecto.piezas} piezas del código pierden`} su
-          descuento: la pieza vale {formatearBs(piezaBs)}, se descuentan {formatearBs(descuentaBs)} y se le devuelven
-          como mucho {formatearBs(piezaBs - descuentaBs)}.
+          descuento. Del valor de la pieza ({formatearBs(piezaBs)}) se restan {formatearBs(descuentaBs)} por ese código.
         </p>
       ) : codigo && !codigo.roto ? (
         <p className="campo__pista" role="status">

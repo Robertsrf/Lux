@@ -1,3 +1,4 @@
+import { useOperacionDeVenta } from '../../hooks/useOperacionDeVenta';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, mensajeDeError } from '../../lib/supabase';
 import { formatearBcv, formatearBs, precioParaAgregar } from '../../lib/dinero';
@@ -175,6 +176,7 @@ export function AgregarPieza({ destino, clienteId, totalAntes, alCerrar, alTermi
   alCerrar: () => void;
   alTerminar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [nueva, setNueva] = useState<PiezaNueva | null>(null);
   const [cantidad, setCantidad] = useState(1);
   const [motivo, setMotivo] = useState('');
@@ -191,10 +193,10 @@ export function AgregarPieza({ destino, clienteId, totalAntes, alCerrar, alTermi
     setTrabajando(true);
     setError(null);
     const { error: err } = enPedido
-      ? await supabase.rpc('agregar_a_pedido', {
+      ? await operar('agregar_a_pedido', {
         p_reserva_id: destino.id, p_modelo_id: nueva.modelo_id, p_cantidad: cantidad, p_motivo: motivo.trim(),
       })
-      : await supabase.rpc('agregar_a_venta', {
+      : await operar('agregar_a_venta', {
         p_venta_id: destino.id, p_modelo_id: nueva.modelo_id, p_ubicacion_id: nueva.ubicacion_id,
         p_cantidad: cantidad, p_motivo: motivo.trim(),
       });

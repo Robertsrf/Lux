@@ -1,3 +1,4 @@
+import { useOperacionDeVenta } from './useOperacionDeVenta';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, mensajeDeError } from '../lib/supabase';
 import {
@@ -116,6 +117,7 @@ function lineaDe(m: ModeloEnUbicacion, cantidad: number): LineaCarrito {
   ficha que se le manda (`p_cliente_id`), no con este numero.
 */
 export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | null = null) {
+  const operar = useOperacionDeVenta();
   const tipos = useTiposProducto();
   const [lineas, setLineas] = useState<LineaCarrito[]>([]);
   const [tramos, setTramos] = useState<Tramo[]>([]);
@@ -471,7 +473,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCobrando(true);
     setError(null);
 
-    const { data, error: err } = await supabase.rpc(paraInventario ? 'vender_para_inventario' : 'registrar_venta', {
+    const { data, error: err } = await operar(paraInventario ? 'vender_para_inventario' : 'registrar_venta', {
       p_tipo: tipo,
       p_metodo: metodo,
       p_items: piezasParaLaBase(),
@@ -519,7 +521,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCobrando(true);
     setError(null);
 
-    const { data, error: err } = await supabase.rpc('apartar_en_tienda', {
+    const { data, error: err } = await operar('apartar_en_tienda', {
       p_items: piezasParaLaBase(),
       p_pagos: [{ metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia?.trim() || null }],
       ...quienEs(cliente),
@@ -564,7 +566,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCobrando(true);
     setError(null);
 
-    const { data, error: err } = await supabase.rpc('vender_a_credito', {
+    const { data, error: err } = await operar('vender_a_credito', {
       ...(dias !== null ? { p_dias: dias } : {}),
       p_items: piezasParaLaBase(),
       p_cliente_id: clienteId,

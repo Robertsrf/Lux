@@ -132,7 +132,7 @@ export function useCliente(id: number | null) {
     return {
       ventas: abiertas.length,
       totalBs: sumarCifras(abiertas.map((v) => Number(v.cabecera.total_bs))),
-      faltaBcv: sumarCifras(abiertas.map((v) => Number(v.cabecera.falta_bcv ?? 0))),
+      faltaBcv: sumarCifras(abiertas.map((v) => Number(v.cabecera.falta_comprobada_bcv ?? 0))),
     };
   }, [ventas]);
 

@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { esDeLaTienda } from './direccion';
+import { uuidAlAzar } from './uuid';
 
 /**
  * Las visitas al catálogo en línea (esquema-visitas-catalogo.sql).
@@ -12,28 +13,17 @@ import { esDeLaTienda } from './direccion';
 
 const CLAVE = 'lux-visitante';
 
-function numeroAlAzar(): string {
-  // randomUUID pide HTTPS y un navegador reciente. El teléfono de una
-  // clienta puede ser viejo: se arma a mano con los mismos bytes al azar.
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6]! & 0x0f) | 0x40;
-  b[8] = (b[8]! & 0x3f) | 0x80;
-  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
 export function visitante(): string {
   try {
     const guardado = localStorage.getItem(CLAVE);
     if (guardado) return guardado;
-    const nuevo = numeroAlAzar();
+    const nuevo = uuidAlAzar();
     localStorage.setItem(CLAVE, nuevo);
     return nuevo;
   } catch {
     // Navegación privada o almacenamiento bloqueado: cuenta como alguien
     // nuevo cada vez. Se pierde precisión, no el catálogo.
-    return numeroAlAzar();
+    return uuidAlAzar();
   }
 }
 

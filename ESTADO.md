@@ -163,6 +163,26 @@ El plan gratuito de Supabase no ofrece descarga de respaldos y el puerto 5432
 está filtrado en la red de la tienda, por eso el respaldo va por HTTPS. Si algún
 día se abre ese puerto, `pg_dump` sigue siendo mejor y este script sobra.
 
+### Ventas, abonos y devoluciones (#86)
+
+La fase 2 se preparó sobre el último despliegue de GitHub (`f3524c0`) y la
+migración #85 de la rama de implementación. Se contrastaron en solo lectura
+62 definiciones de funciones y vistas contra Supabase. Las 62 coincidieron
+con la instalación #84. El recuento vigente dio cero salidas activas de
+devolución, notas de crédito y retiros o cierres con devolución en los
+registros examinados. Las salidas antiguas sin padre quedan para revisión en
+`v_devoluciones_por_conciliar` cuando existan.
+
+`npm run pruebas` incluye regresiones de #86 sobre la instalación completa
+en PGlite. PostgreSQL 17.6 con dos conexiones comprobó el bloqueo efectivo
+en doble anulación, anulación contra devolución, doble devolución, edición
+desde una pestaña desactualizada, doble abono y doble confirmación. En el
+ejemplo de tres piezas de $10 BCV con $25 BCV recibidos, las salidas son $5
+y $10 BCV. Quedan una pieza, $10 BCV de pago neto y deuda de cero.
+
+Publicación pendiente. Aplicar #85 y #86 en ese orden antes de publicar la
+interfaz de la rama y correr la verificación con un Supabase de ensayo.
+
 ### Dependencias
 
 ```bash
@@ -197,7 +217,7 @@ que la compresión de fotos bajaba código de cdn.jsdelivr.net en cada subida.
 
 Después de subir cualquier dependencia: `npm run build`, entrar con las dos
 sesiones y abrir el catálogo público sin sesión.
-**Lo que sirve para probar y NO es dependencia del repo.** Las pruebas de SQL corren sobre PGlite (Postgres en memoria) y las de pantalla sobre `playwright-core`; las dos viven fuera del repo, en la carpeta de trabajo de quien construye, y no están en `package.json`. Así el build y la superficie de ataque no cargan con ellas. Quien las necesite las instala allí (la base de pruebas se arma con INSTALACION.md, #1 a #66). Lo que sí está en el repo es `npm run pruebas`, que corre `scripts/pruebas/*.test.mjs` con el ejecutor de Node.
+Las pruebas SQL de `npm run pruebas` usan PGlite como dependencia de desarrollo y aplican los SQL de INSTALACION.md. Las pruebas de pantalla pueden usar `playwright-core` desde un entorno separado.
 
 
 ### Vigilancia

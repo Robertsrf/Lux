@@ -1026,6 +1026,10 @@ export interface CompraCliente {
   pago_parcial: boolean;
   /** Lo que falta en dolares BCV. Cero si se cobro completa o ya se pago. */
   falta_bcv: number;
+  pagado_neto_bcv: number;
+  verificado_neto_bcv: number;
+  falta_comprobada_bcv: number;
+  tasa_bcv_usada: number;
   /** La compro por medio de este revendedor. */
   revendedor?: string | null;
   /** Bolivares sumados fuera del catalogo (un dije). Ya van en `total_bs`. */
@@ -1121,6 +1125,10 @@ export interface LineaPorVerificar {
   pago_parcial: boolean;
   /** Lo que falta en dolares BCV (`falta_bcv_de`). Cero si ya esta pagada. */
   falta_bcv: number;
+  pagado_neto_bcv: number;
+  verificado_neto_bcv: number;
+  falta_comprobada_bcv: number;
+  tasa_bcv_usada: number;
   /** Bolivares sumados fuera del catalogo (un dije). Ya van en `total_bs`. */
   extra_bs?: number;
   /** Que fue lo de fuera del catalogo. */
@@ -1189,6 +1197,7 @@ export interface AbonoDetalle {
   total_bcv: number;
   /** Lo que faltaba despues de este abono. Null si se anulo. */
   falta_despues_bcv: number | null;
+  saldo_sin_abono_bcv: number;
   cliente_id: number | null;
 }
 
@@ -1274,6 +1283,7 @@ export interface VentaACredito {
   total_bcv: number;
   pagado_bcv: number;
   falta_bcv: number;
+  por_cobrar_bcv: number;
   /** Null: una venta por partes de antes, sin plazo. */
   credito_vence: string | null;
   vencida: boolean;

@@ -1,9 +1,10 @@
+import { useOperacionDeVenta } from '../hooks/useOperacionDeVenta';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { supabase, mensajeDeError } from '../lib/supabase';
 import {
   abonoEnBcv, bsDeBcv, faltaTrasAbono, formatearBcv, formatearBinance, formatearBs,
-  formatearFechaHora, leerCifra, margenDeAbono, restarCifras, sumarCifras,
+  formatearFechaHora, leerCifra, margenDeAbono,
 } from '../lib/dinero';
 import { METODOS_EN_DOLARES, METODOS_EN_PERSONA, METODOS_PAGO, PIDE_REFERENCIA } from '../lib/tipos';
 import type { AbonoCambio, AbonoDetalle, EstadoPago, MetodoPago } from '../lib/tipos';
@@ -89,6 +90,7 @@ export function ListaAbonos({ abonos, abierto, esAdmin, alCambiar }: {
   esAdmin: boolean;
   alCambiar: (mensaje: string) => void;
 }) {
+  const operar = useOperacionDeVenta();
   const [editando, setEditando] = useState<number | null>(null);
   const [trabajando, setTrabajando] = useState<number | null>(null);
   const [error, setError] = useState<{ id: number; texto: string } | null>(null);
@@ -98,7 +100,7 @@ export function ListaAbonos({ abonos, abierto, esAdmin, alCambiar }: {
   async function hacer(id: number, rpc: string, args: Record<string, unknown>, mensaje: string) {
     setTrabajando(id);
     setError(null);
-    const { error: err } = await supabase.rpc(rpc, args);
+    const { error: err } = await operar(rpc, args);
     setTrabajando(null);
     if (err) { setError({ id, texto: mensajeDeError(err) }); return; }
     setEditando(null);
@@ -136,7 +138,6 @@ export function ListaAbonos({ abonos, abierto, esAdmin, alCambiar }: {
             {editando === a.id ? (
               <CorregirAbono
                 abono={a}
-                abonos={abonos}
                 esAdmin={esAdmin}
                 guardando={trabajando === a.id}
                 alGuardar={(metodo, monto, referencia, motivo) => void hacer(a.id, 'editar_abono', {
@@ -190,9 +191,8 @@ export function ListaAbonos({ abonos, abierto, esAdmin, alCambiar }: {
  * referencia. Se recalcula con las tasas DEL DIA DEL ABONO, como en la base:
  * corregir un error no es cambiarle el dia.
  */
-function CorregirAbono({ abono: a, abonos, esAdmin, guardando, alGuardar, alCancelar }: {
+function CorregirAbono({ abono: a, esAdmin, guardando, alGuardar, alCancelar }: {
   abono: AbonoDetalle;
-  abonos: AbonoDetalle[];
   esAdmin: boolean;
   guardando: boolean;
   alGuardar: (metodo: MetodoPago, monto: number, referencia: string | null, motivo: string | null) => void;
@@ -207,11 +207,10 @@ function CorregirAbono({ abono: a, abonos, esAdmin, guardando, alGuardar, alCanc
   const tasas = { tasa_venta: Number(a.tasa_venta), tasa_bcv: Number(a.tasa_bcv) };
   const valor = leerCifra(monto) ?? NaN;
   const hayMonto = Number.isFinite(valor) && valor > 0;
-  // Lo que puede valer este abono: el total menos los demas que cuentan.
-  const otros = sumarCifras(abonos.filter((x) => x.id !== a.id && !x.anulado_en).map((x) => Number(x.monto_bcv)));
-  const cabe = restarCifras(Number(a.total_bcv), otros);
+  const cabe = Number(a.saldo_sin_abono_bcv);
   const nuevo = hayMonto ? abonoEnBcv(valor, enDolares, tasas) : null;
   const tras = nuevo ? faltaTrasAbono(cabe, nuevo.bcv, margenDeAbono(enDolares, tasas)) : null;
+  const pasa = Boolean(nuevo && tras?.pasa && nuevo.bcv > Number(a.monto_bcv));
   // La vendedora no cruza entre efectivo y lo demas: el efectivo es lo
   // que se puede esconder.
   const efectivo = (m: MetodoPago) => m === 'efectivo_bs' || m === 'efectivo_usd';
@@ -249,7 +248,7 @@ function CorregirAbono({ abono: a, abonos, esAdmin, guardando, alGuardar, alCanc
       <p className="campo__pista" id={`${id}-pista`} aria-live="polite">
         {!nuevo || !tras
           ? `A la tasa del día del abono. Puede ser hasta ${formatearBcv(cabe)}.`
-          : tras.pasa
+          : pasa
             ? `Es más de lo que cabe: como mucho ${formatearBcv(cabe)}, que ese día eran ${formatearBs(bsDeBcv(cabe, tasas.tasa_bcv))}.`
             : tras.falta > 0
               ? `Con esta corrección faltarían ${formatearBcv(tras.falta)}.`
@@ -259,7 +258,7 @@ function CorregirAbono({ abono: a, abonos, esAdmin, guardando, alGuardar, alCanc
         <button
           type="button"
           className="boton boton--confirmar boton--pequeno"
-          disabled={guardando || !hayMonto || Boolean(tras?.pasa)}
+          disabled={guardando || !hayMonto || pasa}
           onClick={() => alGuardar(metodo, valor, PIDE_REFERENCIA.includes(metodo) ? referencia.trim() || null : null, motivo.trim() || null)}
         >
           {guardando ? 'Guardando' : 'Guardar corrección'}

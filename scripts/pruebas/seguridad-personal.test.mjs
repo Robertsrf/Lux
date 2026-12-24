@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { esquemaEnsayo } from './ensayo-sql.mjs';
 
 const raiz = new URL('../../', import.meta.url);
 const leer = (archivo) => readFile(new URL(archivo, raiz), 'utf8');
@@ -14,28 +15,6 @@ const roles = {
   admin: '10000000-0000-4000-8000-000000000004',
 };
 
-const esquemaEnsayo = `
-  create role anon;
-  create role authenticated;
-  create role service_role bypassrls;
-  create schema auth;
-  create schema storage;
-  create schema extensions;
-  create extension pgcrypto with schema extensions;
-  set search_path = public, extensions;
-  create table auth.users (id uuid primary key);
-  create function auth.uid() returns uuid language sql stable as $$
-    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-  $$;
-  create table storage.buckets (id text primary key, name text not null, public boolean not null);
-  create table storage.objects (id uuid default gen_random_uuid() primary key, bucket_id text, name text);
-  alter table storage.objects enable row level security;
-  grant usage on schema auth, storage, extensions to anon, authenticated, service_role;
-  grant all on storage.objects to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-`;
 
 async function como(db, uid, probar) {
   await db.exec(`set role ${uid ? 'authenticated' : 'anon'}`);

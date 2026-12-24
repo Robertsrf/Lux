@@ -178,6 +178,14 @@ export function abonoEnBcv(monto: number, enDolares: boolean, tasa: Tasas): { bs
   return { bs, bcv: bs / tasa.tasa_bcv };
 }
 
+/** Máximo que se puede devolver en la moneda de pago, redondeado hacia abajo. */
+export function maximoDevolucion(topeBcv: number, enDolares: boolean, tasa: Tasas): number {
+  const tasaPago = enDolares ? aMonto(tasa.tasa_venta) : FACTOR;
+  if (topeBcv <= 0 || tasaPago <= 0n) return 0;
+  const centimosBs = (aMonto(topeBcv) * aMonto(tasa.tasa_bcv) * 100n) / (FACTOR * FACTOR);
+  return Number(centimosBs * FACTOR / tasaPago) / 100;
+}
+
 /**
  * Cuanto se puede pasar un abono de lo que falta sin que sea un error, en
  * dolares BCV. La misma regla que `anotar_abono`: medio centavo, o un
