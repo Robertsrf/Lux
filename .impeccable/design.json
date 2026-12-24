@@ -3,6 +3,11 @@
   "generatedAt": "2026-10-20T00:00:00Z",
   "title": "Design System: Lux by Emory",
   "extensions": {
+    "administracion": {
+      "navegacionMovil": ["Inicio", "Dinero", "Ventas", "Stock", "Más"],
+      "navegacionAncha": ["Inicio", "Dinero", "Ventas y pedidos", "Mercancía", "Clientes y cobros", "Plan y precios", "Configuración"],
+      "enlaceEnBanda": { "texto": "crema", "foco": "oro-arena" }
+    },
     "colorMeta": {
       "verde-profundo": {
         "role": "primary",

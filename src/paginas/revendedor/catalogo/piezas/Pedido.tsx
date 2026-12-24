@@ -1,7 +1,6 @@
-import { formatearBcv, formatearBs, formatearDescuento, precioEnBs } from '../../../../lib/dinero';
+import { formatearBcv, formatearBs, formatearDescuento, bsDeBcv } from '../../../../lib/dinero';
 import { urlPublicaFoto } from '../../../../lib/fotos';
 import { nombreConVariante } from '../../../../lib/familias';
-import { useTasa } from '../../../../hooks/useTasa';
 import { TusDatos, datosParaReservar, queFalta } from '../../../../componentes/TusDatos';
 import type { CatalogoRv } from '../tipos';
 import { Dialogo } from './Dialogo';
@@ -10,13 +9,13 @@ const piezas = (n: number) => `${n} pieza${n === 1 ? '' : 's'}`;
 
 /** La barra de abajo, siempre a la vista con algo elegido: cuántas y cuánto. */
 export function BarraPedido({ c }: { c: CatalogoRv }) {
-  const { tasa } = useTasa();
+  const { datos: precio, calculando } = c.cotizacion;
   if (c.resumen.piezas === 0) return null;
   return (
     <div className="rvc-barra">
       <div className="rvc-barra__resumen">
         <span className="rvc-barra__piezas">{piezas(c.resumen.piezas)}</span>
-        <span className="rvc-barra__total">{formatearBs(precioEnBs(c.resumen.totalUsd, tasa))}</span>
+        <span className="rvc-barra__total">{precio ? formatearBs(precio.total_bs) : calculando ? 'Cotizando…' : 'Revisar total'}</span>
       </div>
       <button type="button" className="rvc-boton" onClick={c.abrirPedido}>Ver mi pedido</button>
     </div>
@@ -28,10 +27,8 @@ export function BarraPedido({ c }: { c: CatalogoRv }) {
  * era otra pantalla; ahora se aparta sin salir del catálogo.
  */
 export function HojaPedido({ c }: { c: CatalogoRv }) {
-  const { tasa } = useTasa();
+  const { datos: precio, calculando, error, actualizar } = c.cotizacion;
   const abierto = c.pedidoAbierto && c.elegidos.length > 0;
-  const p = c.perfil;
-  const horas = p?.horas_pago ? `${p.horas_pago} horas` : 'unas horas';
   const listo = datosParaReservar(c.datos);
 
   return (
@@ -45,31 +42,36 @@ export function HojaPedido({ c }: { c: CatalogoRv }) {
         <ul className="rvc-pedido__lineas">
           {c.elegidos.map(({ m, cantidad }) => {
             const mini = urlPublicaFoto(m.foto_thumb_path);
-            const nombre = nombreConVariante(m.nombre, m.variante);
+            const linea = precio?.lineas.find((l) => l.modelo_id === m.id);
+            const nombre = nombreConVariante(m.nombre, linea ? linea.variante : m.variante);
             return (
               <li key={m.id} className="rvc-linea">
                 {mini ? <img className="rvc-linea__foto" src={mini} alt="" /> : <span className="rvc-linea__foto" aria-hidden="true" />}
                 <span className="rvc-linea__datos">
                   <span className="rvc-linea__nombre">{nombre}</span>
-                  <span className="rvc-nota">{formatearBs(m.precio_bs)} · {formatearBcv(m.precio_usd)}</span>
+                  {linea && precio ? <span className="rvc-nota">{formatearBs(bsDeBcv(linea.precio, precio.tasa_bcv))} · {formatearBcv(linea.precio)} c/u</span> : null}
                 </span>
                 <span className="rvc-contador" role="group" aria-label={`${nombre}: ${cantidad}`}>
-                  <button type="button" aria-label={`Quitar una de ${nombre}`} onClick={() => c.cambiar(m.id, cantidad - 1)}>−</button>
+                  <button type="button" aria-label={`Quitar una de ${nombre}`} disabled={c.apartando} onClick={() => c.cambiar(m.id, cantidad - 1)}>−</button>
                   <span>{cantidad}</span>
-                  <button type="button" aria-label={`Agregar otra de ${nombre}`} disabled={cantidad >= m.disponible} onClick={() => c.cambiar(m.id, cantidad + 1)}>+</button>
+                  <button type="button" aria-label={`Agregar otra de ${nombre}`} disabled={c.apartando || cantidad >= m.disponible} onClick={() => c.cambiar(m.id, cantidad + 1)}>+</button>
                 </span>
               </li>
             );
           })}
         </ul>
 
-        <div className="rvc-total">
+        <div className="rvc-total" aria-live="polite" aria-busy={calculando}>
           <span>Total · {piezas(c.resumen.piezas)}</span>
-          <span className="rvc-total__cifras">
-            <span className="rvc-total__cifra">{formatearBs(precioEnBs(c.resumen.totalUsd, tasa))}</span>
-            <span className="rvc-total__cifra">{formatearBcv(c.resumen.totalUsd)}</span>
-          </span>
+          {precio ? <span className="rvc-total__cifras">
+            <span className="rvc-total__cifra">{formatearBs(precio.total_bs)}</span>
+            <span className="rvc-total__cifra">{formatearBcv(precio.total_usd)}</span>
+          </span> : calculando ? <span>Verificando precios y disponibilidad…</span> : null}
         </div>
+        {error ? <>
+          <p className="rvc-error" role="alert">{error}</p>
+          <button type="button" className="rvc-enlace" onClick={actualizar}>Volver a cotizar</button>
+        </> : null}
 
         <section className="rvc-pedido__datos" aria-label="Tus datos">
           <h3 className="rvc-etiqueta">Tus datos</h3>
@@ -79,16 +81,18 @@ export function HojaPedido({ c }: { c: CatalogoRv }) {
         {c.error ? <p className="rvc-error" role="alert">{c.error}</p> : null}
 
         <div className="rvc-pedido__acciones">
-          <button type="button" className="rvc-boton rvc-boton--ancho" disabled={c.apartando || !listo} onClick={() => void c.apartar()}>
+          <button type="button" className="rvc-boton rvc-boton--ancho" disabled={c.apartando || !listo || !precio} onClick={() => void c.apartar()}>
             {c.apartando ? 'Apartando…' : 'Apartar mis piezas'}
           </button>
           {!listo ? <p className="rvc-nota">{queFalta(c.datos)}</p> : null}
-          <p className="rvc-nota">
-            Te las guardo {horas} mientras me pagas por pago móvil. Mis datos salen en la pantalla siguiente, y ahí me avisas que pagaste.
-            {p?.dias_credito
-              ? ` Puedes pagar el total, o al menos el ${p.inicial_pct ? formatearDescuento(p.inicial_pct) : 'mínimo'} y tienes ${p.dias_credito} días para pagar lo demás.`
+          {precio ? <p className="rvc-nota">
+            Te guardo las piezas {precio.horas_pago} horas para que reportes tu pago móvil.
+            {' '}Si vence el pedido, las piezas vuelven a estar disponibles.
+            {precio.dias_credito
+              ? ' Puedes pagar el total o abonar desde ' + formatearDescuento(precio.inicial_pct)
+                + ' y completar el pago en ' + precio.dias_credito + ' días. Si vence con un abono, contacta al revendedor para saber qué hará con lo abonado.'
               : ' Se paga el total.'}
-          </p>
+          </p> : null}
           <button type="button" className="rvc-enlace" onClick={() => { c.vaciar(); c.cerrarPedido(); }}>Vaciar mi pedido</button>
         </div>
       </div>

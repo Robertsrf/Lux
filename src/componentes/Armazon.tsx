@@ -11,6 +11,7 @@ export interface EnlaceNav {
   aviso?: string | null;
   /** El grupo del menú ("Dinero", "Mercancía"); sin grupo, va arriba sin título. */
   grupo?: string;
+  movil?: string;
 }
 
 /**
@@ -31,8 +32,10 @@ export interface EnlaceNav {
  * más lejos del pulgar en un teléfono que se sostiene con una mano, y este
  * es un punto de venta, no una web que se lee.
  */
-export function Armazon({ enlaces, principales, marca, quien, alSalir, children }: {
+export function Armazon({ enlaces, destinos, activo, principales, marca, quien, alSalir, children }: {
   enlaces: EnlaceNav[];
+  destinos?: EnlaceNav[];
+  activo?: string;
   /** Las tres que van en la barra de abajo del teléfono: las de todos los días. */
   principales: string[];
   /** Lo que va arriba de la barra lateral. */
@@ -48,7 +51,7 @@ export function Armazon({ enlaces, principales, marca, quien, alSalir, children 
 
   // Cambiar de sección cierra la hoja. Hace falta incluso tocando la
   // sección en la que ya estás: si no, la hoja se queda abierta encima.
-  useEffect(() => { setHoja(false); }, [donde.pathname]);
+  useEffect(() => { setHoja(false); }, [donde.pathname, donde.search]);
 
   // Escape cierra, y el foco vuelve al botón que la abrió. Sin esto el foco
   // se queda en el vacío y quien navega con teclado se pierde.
@@ -67,10 +70,11 @@ export function Armazon({ enlaces, principales, marca, quien, alSalir, children 
     };
   }, [hoja]);
 
-  const enlaceNav = (e: EnlaceNav) => (
-    <NavLink key={e.a} to={e.a} end className={({ isActive }) => (isActive ? 'activo' : undefined)}>
+  const enlaceNav = (e: EnlaceNav, compacto = false) => (
+    <NavLink key={e.a} to={e.a} end onClick={() => setHoja(false)} aria-label={compacto && e.movil ? e.texto : undefined}
+      className={({ isActive }) => (isActive || activo === e.a ? 'activo' : undefined)}>
       <Icono nombre={e.icono} />
-      <span className="texto-nav">{e.texto}</span>
+      <span className="texto-nav">{compacto ? e.movil ?? e.texto : e.texto}</span>
       {e.aviso ? <span className="aviso-nav">{e.aviso}</span> : null}
     </NavLink>
   );
@@ -83,10 +87,10 @@ export function Armazon({ enlaces, principales, marca, quien, alSalir, children 
       ? (
         <div key={g.titulo} className="nav-grupo" role="group" aria-label={g.titulo}>
           <span className="nav-grupo__titulo" aria-hidden="true">{g.titulo}</span>
-          {g.enlaces.map(enlaceNav)}
+          {g.enlaces.map((e) => enlaceNav(e))}
         </div>
       )
-      : <div key="(sin grupo)" className="nav-grupo">{g.enlaces.map(enlaceNav)}</div>
+      : <div key="(sin grupo)" className="nav-grupo">{g.enlaces.map((e) => enlaceNav(e))}</div>
   ));
 
   // El rol solo si aporta algo. La vendedora se llama "Vendedora" y su rol
@@ -94,13 +98,13 @@ export function Armazon({ enlaces, principales, marca, quien, alSalir, children 
   const rolDistinto = quien.rol && quien.rol.toLowerCase() !== quien.nombre.toLowerCase() ? quien.rol : null;
 
   return (
-    <div className="armazon">
+    <div className={destinos ? "armazon armazon--admin" : "armazon"}>
       {/* Escritorio. En el teléfono esta barra no se dibuja. */}
       <aside className="lateral">
         <div className="lateral__marca">{marca}</div>
 
         <nav className="navegacion" aria-label="Secciones">
-          {navAgrupada}
+          {destinos ? destinos.map((e) => enlaceNav(e)) : navAgrupada}
         </nav>
 
         <div className="sesion">
@@ -124,7 +128,7 @@ export function Armazon({ enlaces, principales, marca, quien, alSalir, children 
 
       {/* Teléfono. En escritorio esta barra no se dibuja. */}
       <nav className="barra-nav" aria-label="Secciones">
-        {enlaces.filter((e) => principales.includes(e.a)).map(enlaceNav)}
+        {(destinos ?? enlaces).filter((e) => principales.includes(e.a)).map((e) => enlaceNav(e, true))}
         <button
           type="button"
           ref={botonMas}
@@ -161,7 +165,7 @@ export function Armazon({ enlaces, principales, marca, quien, alSalir, children 
                 están abajo ahorra cuatro renglones y a cambio obliga a
                 recordar dónde quedó cada cosa. */}
             <nav className="hoja__secciones" aria-label="Todas las secciones">
-              {navAgrupada}
+              {destinos ? destinos.map((e) => enlaceNav(e)) : navAgrupada}
             </nav>
 
             <button type="button" className="boton boton--secundario hoja__salir" onClick={alSalir}>

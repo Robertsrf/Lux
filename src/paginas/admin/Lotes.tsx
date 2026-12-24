@@ -48,6 +48,7 @@ export function Lotes() {
   const navegar = useNavigate();
   const [lotes, setLotes] = useState<LoteAdmin[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [formAbierto, setFormAbierto] = useState(false);
   const [form, setForm] = useState(FORM_VACIO);
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
@@ -88,6 +89,7 @@ export function Lotes() {
   }
 
   function editar(l: LoteAdmin) {
+    setFormAbierto(true);
     setDocumento({
       fecha: l.fecha_pago_compra ?? '',
       tasa: l.tasa_bcv_compra == null ? '' : aCampo(l.tasa_bcv_compra),
@@ -187,6 +189,10 @@ export function Lotes() {
           <h1>Lotes</h1>
           <p>Cada lote sella la tasa Binance del día de compra. Ese costo queda congelado en dolares para siempre.</p>
         </div>
+        <button type="button" className="boton" aria-expanded={formAbierto} aria-controls="form-lote"
+          onClick={() => { setForm({ ...FORM_VACIO, fecha_llegada: HOY() }); setFormAbierto((v) => !v); }}>
+          {formAbierto ? 'Cerrar formulario' : 'Registrar lote'}
+        </button>
       </div>
 
       <Ayuda titulo="Qué es un lote y por qué importa tanto">
@@ -227,6 +233,7 @@ export function Lotes() {
       {error ? <Aviso tono="error" titulo="No se pudo guardar el lote">{error}</Aviso> : null}
       {exito ? <Aviso tono="exito">{exito}</Aviso> : null}
 
+      <div id="form-lote" hidden={!formAbierto}>
       {loteEditado ? (
         <section className="tarjeta" aria-labelledby="l-documento">
           <h2 id="l-documento">Pago de compra · {loteEditado.codigo}</h2>
@@ -358,16 +365,17 @@ export function Lotes() {
             {guardando ? 'Guardando' : form.id ? 'Guardar cambios' : form.en_camino ? 'Registrar y cargar lo que viene' : 'Registrar lote'}
           </button>
           {form.id ? (
-            <button type="button" className="boton boton--secundario" onClick={() => setForm({ ...FORM_VACIO, fecha_llegada: HOY() })}>
+            <button type="button" className="boton boton--secundario" onClick={() => { setForm({ ...FORM_VACIO, fecha_llegada: HOY() }); setFormAbierto(false); }}>
               Cancelar edicion
             </button>
           ) : null}
         </div>
       </form>
+      </div>
 
       <h2 className="seccion-titulo">Lotes registrados</h2>
 
-      {cargando ? <Cargando /> : lotes.length === 0 ? (
+      {cargando ? <Cargando /> : lotes.length === 0 && !error ? (
         <Vacio titulo="Aún no hay lotes">
           <p>Registra el primero arriba. Sin lote, un modelo no puede repartir flete.</p>
         </Vacio>
@@ -376,7 +384,7 @@ export function Lotes() {
           <table className="tabla">
             <thead>
               <tr>
-                <th>Código</th>
+                <th>Código y acciones</th>
                 <th>Llegada</th>
                 <th className="num">Tasa sellada</th>
                 <th className="num">Mercancía · $ Binance</th>
@@ -384,14 +392,15 @@ export function Lotes() {
                 <th className="num">Por bulto · $ Binance</th>
                 <th className="num">Para la tienda · $ Binance</th>
                 <th className="num">Modelos</th>
-                <th></th>
               </tr>
             </thead>
             <tbody>
               {lotes.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    <span className="util">{l.codigo}</span>
+                    <div className="lote-estado"><span className="util">{l.codigo}</span>
+                      <button type="button" className="boton boton--secundario boton--pequeno" onClick={() => editar(l)}>Editar lote</button>
+                    </div>
                     {/* El estado y el camino a lo que trae, junto al código: la
                         última columna queda fuera de la pantalla hasta que se
                         desliza la tabla. */}
@@ -418,15 +427,12 @@ export function Lotes() {
                   <td className="num">{l.flete_por_unidad_usd === null ? '—' : formatearMonto(l.flete_por_unidad_usd, 4)}</td>
                   <td className="num">{formatearMonto(l.capex_total_usd)}</td>
                   <td className="num">{l.modelos_cargados}</td>
-                  <td>
-                    <button type="button" className="boton boton--secundario" onClick={() => editar(l)}>Editar</button>
-                  </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={9}>
+                <td colSpan={8}>
                   Bultos del ultimo lote: {formatearEntero((lotes[0]?.piezas_mercancia ?? 0) + (lotes[0]?.unidades_exhibidores ?? 0))} ·
                   el CAPEX no se carga al costo de las joyas
                 </td>

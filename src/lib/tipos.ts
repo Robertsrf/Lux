@@ -289,6 +289,23 @@ export interface Cotizacion {
   sin_precio: number[];
 }
 
+export interface CotizacionReserva extends Cotizacion {
+  tasa_bcv: number;
+  total_bs: number;
+  reglas: { apartado_inicial_pct: number; apartado_dias: number; reserva_minutos: number };
+  variantes: Record<string, string | null>;
+}
+
+export interface CotizacionRv {
+  total_usd: number;
+  total_bs: number;
+  tasa_bcv: number;
+  lineas: { modelo_id: number; cantidad: number; precio: number; variante: string | null }[];
+  horas_pago: number;
+  dias_credito: number | null;
+  inicial_pct: number;
+}
+
 /** Un conteo anterior, de `v_conteos`. */
 export interface ConteoAnterior {
   id: number;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../../lib/supabase';
-import { aMonto, aplicarDescuento, deMonto, descuentosDeCarrito, formatearDescuento, porCantidad, sumar } from '../../lib/dinero';
+import { descuentosDeCarrito, formatearDescuento } from '../../lib/dinero';
 import { armadosParaLaBase, armar, paresVigentes } from '../../lib/armados';
 import type { ParArmado } from '../../lib/armados';
 import { fuenteFoto } from '../../lib/fotos';
@@ -28,9 +28,10 @@ import { TUS_DATOS_VACIOS, datosParaReservar } from '../../componentes/TusDatos'
 import type { EstadoTusDatos } from '../../componentes/TusDatos';
 import { useTextos } from '../../hooks/useTextos';
 import { registrarVisita } from '../../lib/visitas';
-import type { Cotizacion, ModeloProximo, ModeloPublico, Tramo } from '../../lib/tipos';
+import type { CotizacionReserva, ModeloProximo, ModeloPublico, Tramo } from '../../lib/tipos';
 import { paraDeRuta, paraQueVe, type Para } from '../../componentes/ElegirPara';
 import { piezaDeRuta } from '../../lib/pieza';
+import { useConfirmarCotizacion, useCotizacionPedido } from '../../hooks/useCotizacionPedido';
 
 /** Lo que enseña la página de una pieza (`?pieza=`, fase 10). */
 export type EstadoPieza =
@@ -67,10 +68,6 @@ export type Orden = 'nombre' | 'menor' | 'mayor';
 
 /** Lo que dura el aviso de la primera pieza agregada: lo bastante para leerlo con calma. */
 export const AVISO_AGREGADA_MS = 7000;
-
-/** La misma selección, siempre escrita igual: para saber si una cotización es de esta. */
-export const claveDe = (items: { modelo_id: number; cantidad: number }[]) =>
-  items.map((i) => `${i.modelo_id}x${i.cantidad}`).sort().join(',');
 
 /**
  * El cerebro del catálogo público de Lux (fase 10): toda la lógica que
@@ -114,7 +111,6 @@ export function useCatalogoLux() {
   const [conocidos, setConocidos] = useState<Map<number, ModeloPublico>>(new Map());
   const [tramos, setTramos] = useState<Tramo[]>([]);
   const [seleccion, setSeleccion] = useState<Map<number, number>>(new Map());
-  const [cotizacion, setCotizacion] = useState<(Cotizacion & { clave: string }) | null>(null);
   const [texto, setTexto] = useState('');
   const [categorias, setCategorias] = useState<string[]>([]);
   const [orden, setOrden] = useState<Orden>('nombre');
@@ -164,7 +160,7 @@ export function useCatalogoLux() {
   const [empresa, setEmpresa] = useState<'domesa' | 'mrw'>('domesa');
   const [agencia, setAgencia] = useState('');
   const [direccion, setDireccion] = useState('');
-  const [reservando, setReservando] = useState(false);
+  const { confirmar, enviando: reservando } = useConfirmarCotizacion();
   const [familiaAbierta, setFamiliaAbierta] = useState<number | null>(null);
   // Las piezas armadas: qué dije va en qué cadena o pulsera. Los dijes se
   // traen aparte, la primera vez que se pide uno: la clienta puede estar
@@ -330,26 +326,10 @@ export function useCatalogoLux() {
     })();
   }, []);
 
-  // El total de verdad, de la base, cada vez que cambia el pedido. Mientras
-  // llega se enseña la cuenta de aquí, que coincide salvo cuando el piso de
-  // una pieza manda; si la base de antes no tiene la función, se queda esa.
-  useEffect(() => {
-    if (seleccion.size === 0) { setCotizacion(null); return; }
-    const items = [...seleccion.entries()].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad }));
-    const clave = claveDe(items) + '#' + claveCodigos;
-    let vivo = true;
-    const reloj = window.setTimeout(() => {
-      void (async () => {
-        const { data, error: err } = await supabase.rpc('cotizar_pedido', {
-          p_items: items,
-          ...(claveCodigos ? { p_codigos: claveCodigos.split(',') } : {}),
-        });
-        if (!vivo) return;
-        setCotizacion(err || !data ? null : { ...(data as Cotizacion), clave });
-      })();
-    }, 250);
-    return () => { vivo = false; window.clearTimeout(reloj); };
-  }, [seleccion, claveCodigos]);
+  const items = [...seleccion.entries()].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad }));
+  const codigos = claveCodigos ? claveCodigos.split(',') : [];
+  const cotizacion = useCotizacionPedido<CotizacionReserva>('cotizacion_reserva',
+    items.length > 0 ? { p_items: items, p_codigos: codigos } : null, paso === 'pedido');
 
   const resumen = useMemo(() => {
     let piezas = 0;
@@ -370,18 +350,6 @@ export function useCatalogoLux() {
       };
     });
     const tramo = descuentosDeCarrito(tramos, lineasConCat);
-    const partes = [];
-    const conDescuento = [];
-    for (const i of items) {
-      const m = conocidos.get(i.modelo_id);
-      if (m?.precio_usd == null) continue;
-      const monto = porCantidad(aMonto(m.precio_usd), i.cantidad);
-      partes.push(monto);
-      // Mientras responde la base: el porcentaje de su línea, sin el piso.
-      conDescuento.push(aMonto(aplicarDescuento(deMonto(monto), tramo.porModelo.get(i.modelo_id) ?? null) ?? deMonto(monto)));
-    }
-    const subtotal = deMonto(sumar(partes));
-    const descuento = tramo.descuento;
     // El tramo que viene solo se sugiere si en el carrito va al menos una joya.
     const hayJoyaEnPedido = lineasConCat.some((l) => l.conDescuento);
     const siguiente = hayJoyaEnPedido ? faltanParaTramo(
@@ -389,7 +357,7 @@ export function useCatalogoLux() {
       tramos.filter((t) => t.activo).map((t) => ({ piezas_min: t.min_piezas, descuento_pct: t.descuento_pct })),
     ) : null;
     const textoCantidad = contarProductos(lineasConCat.map((l) => ({ categoria: l.categoria, cantidad: l.cantidad })), tiposProducto);
-    const deLaBase = cotizacion !== null && cotizacion.clave === claveDe(items) + '#' + claveCodigos ? cotizacion : null;
+    const deLaBase = cotizacion.datos;
     // Cuántas unidades de cada pieza cubre un código, según la base.
     const ofertaDe = new Map<number, number>();
     for (const l of deLaBase?.lineas ?? []) {
@@ -399,20 +367,15 @@ export function useCatalogoLux() {
       piezas,
       textoCantidad,
       hayJoyaEnPedido,
-      subtotal: deLaBase ? Number(deLaBase.subtotal_usd) : subtotal,
-      descuento: deLaBase ? (Number(deLaBase.descuento_pct) || null) : descuento,
-      totalUsd: deLaBase ? Number(deLaBase.total_usd) : deMonto(sumar(conDescuento)),
-      /** El precio de cada pieza en este pedido, si ya respondió la base (la primera línea: la de oferta, si la hay). */
-      precioDe: (deLaBase?.lineas ?? []).reduce((mapa, l) => (mapa.has(l.modelo_id) ? mapa : mapa.set(l.modelo_id, Number(l.precio_usd))), new Map<number, number>()),
+      descuento: Number(deLaBase?.descuento_pct) || null,
       /** Cuántas unidades de cada pieza llevan un código. */
       ofertaDe,
       conOferta: ofertaDe.size > 0,
       /** Lo que la base dijo de cada código que se le mandó. */
       codigos: (deLaBase?.codigos as EstadoCodigo[] | undefined) ?? null,
-      calculando: seleccion.size > 0 && !deLaBase,
       siguiente,
     };
-  }, [seleccion, tramos, conocidos, cotizacion, claveCodigos]);
+  }, [seleccion, tramos, conocidos, cotizacion.datos, tiposProducto]);
 
   // Las parejas que caben en lo que lleva el pedido: si quita una cadena,
   // la pareja de esa cadena se cae sola (como en `guardar_armados`).
@@ -718,34 +681,28 @@ export function useCatalogoLux() {
 
   async function reservar() {
     const quien = datosParaReservar(datos);
-    if (!quien) return;
-    setReservando(true);
+    if (!quien || !cotizacion.datos || (entrega === 'envio' && (!agencia.trim() || !direccion.trim()))) return;
     setError(null);
-    const items = [...seleccion.entries()].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad }));
-
-    const { data, error: err } = await supabase.rpc('crear_reserva', {
-      p_items: items,
-      // Si confirmo que es clienta, nombre, apellido o telefono van vacios
-      // y la base los pone desde su ficha: aqui nunca estuvieron completos.
-      p_cliente_nombre: quien.nombre,
-      p_cliente_apellido: quien.apellido,
-      p_cliente_cedula: quien.cedula,
-      p_cliente_telefono: quien.telefono,
-      p_entrega: entrega,
-      p_envio_empresa: entrega === 'envio' ? empresa : null,
-      p_envio_agencia: entrega === 'envio' ? agencia : null,
-      p_envio_direccion: entrega === 'envio' ? direccion : null,
-      // Qué dije va en qué base, solo si armó alguna: así un pedido sin
-      // dijes encaja también en la base de antes de esquema-dijes.sql.
-      ...(armados.length > 0 ? { p_armados: armadosParaLaBase(armados) } : {}),
-      // Los códigos vigentes; la base usa los que valen y calla los demás.
-      ...(codigosVigentes.length > 0 ? { p_codigos: codigosVigentes.map((c) => c.codigo) } : {}),
+    const resultado = await confirmar('confirmar_pedido_cotizado', {
+      ...quien, items, codigos, entrega,
+      empresa: entrega === 'envio' ? empresa : null,
+      agencia: entrega === 'envio' ? agencia : null,
+      direccion: entrega === 'envio' ? direccion : null,
+      ...(armados.length > 0 ? { armados: armadosParaLaBase(armados) } : {}),
+      cotizacion: cotizacion.datos,
     });
-
-    if (err) { setError(mensajeDeError(err)); setReservando(false); return; }
-    // Los códigos que el pedido tomó ya no son de ella: que no vuelvan a salir en otro.
+    if (!resultado) return;
+    if (resultado.error) {
+      setError(mensajeDeError(resultado.error));
+      if (resultado.error.code === 'LUX01' || resultado.error.code === 'P0001') cotizacion.actualizar();
+      return;
+    }
+    if (typeof resultado.data !== 'string') {
+      setError('No recibimos la referencia del pedido. Intenta de nuevo para recuperarla.');
+      return;
+    }
     for (const e of resumen.codigos ?? []) if (e.aplica) ofertas.quitar(e.codigo);
-    navegar(`/reserva/${data as string}`);
+    navegar('/reserva/' + resultado.data);
   }
 
   return {
@@ -784,7 +741,6 @@ export function useCatalogoLux() {
     seleccion,
     setSeleccion,
     cotizacion,
-    setCotizacion,
     texto,
     setTexto,
     categorias,
@@ -829,7 +785,6 @@ export function useCatalogoLux() {
     direccion,
     setDireccion,
     reservando,
-    setReservando,
     familiaAbierta,
     setFamiliaAbierta,
     pares,

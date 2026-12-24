@@ -93,6 +93,11 @@ export function Inventario() {
   const [objetivo, setObjetivo] = useState<number | null>(null);
   const [reasignando, setReasignando] = useState(false);
   const [reasignado, setReasignado] = useState<string | null>(null);
+  const [propuesta, setPropuesta] = useState<{
+    id: number; sku: string; nombre: string;
+    anterior: { grupo: string | null; precio: number | null };
+    nuevo: { grupo: string; precio: number };
+  }[] | null>(null);
   const categorias = useCategorias();
   const [filtros, setFiltros] = useState<FiltrosInventario>(FILTROS_VACIOS);
   const [pagina, setPagina] = useState(0);
@@ -140,11 +145,18 @@ export function Inventario() {
    * Nada avisaba despues, asi que las piezas se quedaban baratas -o
    * infladas- sin que nadie lo notara.
    */
-  async function reasignar() {
+  async function reasignar(aplicar: boolean) {
     setReasignando(true);
     setReasignado(null);
-    const { data, error: err } = await supabase.rpc('admin_reasignar_grupos');
+    setError(null);
+    const { data, error: err } = await supabase.rpc('admin_revisar_grupos', aplicar ? { p_esperado: propuesta } : {});
     if (err) { setError(mensajeDeError(err)); setReasignando(false); return; }
+    if (!aplicar) {
+      setPropuesta((data as { cambios: NonNullable<typeof propuesta> }).cambios);
+      setReasignando(false);
+      return;
+    }
+    setPropuesta(null);
     // `dijes_sin_escalera` llega desde esquema-dijes.sql; antes no existía.
     const r = data as { piezas_movidas: number; sin_grupo_que_alcance: number; dijes_sin_escalera?: number };
     const dijes = r.dijes_sin_escalera ?? 0;
@@ -456,12 +468,13 @@ export function Inventario() {
           </div>
           {tieneMinimo(m) ? <div className="ficha-inv__minimo">Mínimo {formatearBs(m.precio_minimo_bs)}</div> : null}
           <div className="ficha-inv__datos">
+            <span>Costo puesto {formatearBinance(m.costo_puesto_usd)}</span>
             <span className={m.margen_pct !== null && m.margen_pct < 0 ? 'negativo' : undefined}>
               Margen con lo de tienda {formatearPorcentaje(m.margen_pct)}
             </span>
             {m.proximamente ? null : (
               <span>
-                {cifraExistencia(m.existencia_total, false)} en tienda
+                {cifraExistencia(m.existencia_total, false)} físicas · {Math.max(0, m.existencia_total - deUnPedido)} disponibles
                 {deUnPedido ? ` · ${deUnPedido} apartada${deUnPedido === 1 ? '' : 's'}` : ''}
               </span>
             )}
@@ -629,31 +642,65 @@ export function Inventario() {
       <div className="encabezado-pagina">
         <div>
           <h1>Inventario</h1>
-          <p>{total} productos activos · los precios en Bs salen de la tasa vigente, no están guardados.</p>
+          <p>{cargando ? "Consultando el inventario…" : errorCarga ? "Inventario sin actualizar" : total + " productos según tus filtros"}</p>
         </div>
         <Link className="boton" to="/admin/modelos/nuevo">Agregar producto</Link>
       </div>
 
-      {bajas.length > 0 && objetivo !== null ? (
-        <Aviso tono="alerta" titulo={`${bajas.length} piezas por debajo del ${objetivo} % objetivo`}>
-          <p>
-            Están en un grupo más barato del que les toca por su costo, así que
-            se venden dejando menos de lo que deberían. Pasa cuando el grupo se
-            elige antes de teclear el costo final.
-          </p>
-          <p className="campo__pista">
-            Las más flojas: {bajas.slice(0, 3).map((m) => `${m.sku} (${formatearPorcentaje(m.margen_pct)})`).join(' · ')}
-          </p>
-          <div className="acciones acciones--sueltas" style={{ marginTop: 'var(--e-3)' }}>
-            <button type="button" className="boton boton--confirmar" disabled={reasignando} onClick={() => void reasignar()}>
-              {reasignando ? 'Reasignando' : 'Ponerlas en su grupo'}
-            </button>
-          </div>
+      {reasignado ? <Aviso tono="exito">{reasignado}</Aviso> : null}
+      {movido ? <Aviso tono="exito">{movido}</Aviso> : null}
+
+
+      <VisorFoto {...visor.props} descargable />
+
+      {moviendo ? (
+        <MoverUbicacion
+          piezas={moviendo.map((m) => ({ modelo_id: m.id, nombre: m.nombre, variante: m.variante }))}
+          alCerrar={() => setMoviendo(null)}
+          alMover={(mensaje) => { setMoviendo(null); setMovido(mensaje); void recargar(); }}
+        />
+      ) : null}
+
+      {error ? <Aviso tono="error">{error}</Aviso> : null}
+      {errorCarga ? <Aviso tono="error" titulo="No se pudo leer el inventario">{errorCarga}</Aviso> : null}
+      {!tasa ? (
+        <Aviso tono="alerta" titulo="Sin tasa vigente">
+          Fija la tasa en la pantalla de Tasas para ver los precios en bolivares.
         </Aviso>
       ) : null}
 
-      {reasignado ? <Aviso tono="exito">{reasignado}</Aviso> : null}
-      {movido ? <Aviso tono="exito">{movido}</Aviso> : null}
+      <Campo etiqueta="Buscar producto" htmlFor="f-texto">
+        <input id="f-texto" type="search" value={filtros.texto} onChange={(e) => cambiarFiltro('texto', e.target.value)} placeholder="Nombre o SKU" />
+      </Campo>
+
+      <Filtros activos={[filtros.categoria, filtros.grupoId, filtros.ubicacionId, filtros.loteId].filter(Boolean).length}>
+        <div className="fila">
+          <Campo etiqueta="Categoría" htmlFor="f-cat">
+            <select id="f-cat" value={filtros.categoria} onChange={(e) => cambiarFiltro('categoria', e.target.value)}>
+              <option value="">Todas</option>
+              {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Campo>
+          <Campo etiqueta="Grupo" htmlFor="f-grupo">
+            <select id="f-grupo" value={filtros.grupoId} onChange={(e) => cambiarFiltro('grupoId', e.target.value)}>
+              <option value="">Todos</option>
+              {grupos.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+            </select>
+          </Campo>
+          <Campo etiqueta="Ubicación" htmlFor="f-ubi">
+            <select id="f-ubi" value={filtros.ubicacionId} onChange={(e) => cambiarFiltro('ubicacionId', e.target.value)}>
+              <option value="">Todas</option>
+              {ubicaciones.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+            </select>
+          </Campo>
+          <Campo etiqueta="Lote" htmlFor="f-lote">
+            <select id="f-lote" value={filtros.loteId} onChange={(e) => cambiarFiltro('loteId', e.target.value)}>
+              <option value="">Todos</option>
+              {lotes.map((l) => <option key={l.id} value={l.id}>{l.codigo}{l.en_camino ? ' · en camino' : ''}</option>)}
+            </select>
+          </Campo>
+        </div>
+      </Filtros>
 
       <Ayuda titulo="Qué dice cada columna">
         <p>
@@ -703,55 +750,45 @@ export function Inventario() {
         </p>
       </Ayuda>
 
-      <VisorFoto {...visor.props} descargable />
 
-      {moviendo ? (
-        <MoverUbicacion
-          piezas={moviendo.map((m) => ({ modelo_id: m.id, nombre: m.nombre, variante: m.variante }))}
-          alCerrar={() => setMoviendo(null)}
-          alMover={(mensaje) => { setMoviendo(null); setMovido(mensaje); void recargar(); }}
-        />
+      {propuesta ? (
+        <section className="tarjeta cuentas__parte" aria-label="Vista previa de grupos">
+          <h2>{propuesta.length ? propuesta.length + ' cambios propuestos' : 'No hay cambios de grupo'}</h2>
+          {propuesta.length ? (
+            <details className="cuentas__gaveta">
+              <summary>Ver productos y precios</summary>
+              <ul>{propuesta.map((p) => (
+                <li key={p.id}>{p.sku} · {p.nombre} · {p.anterior.grupo ?? 'Sin grupo'} ({formatearBcv(p.anterior.precio)})
+                  {' → '}{p.nuevo.grupo} ({formatearBcv(p.nuevo.precio)})</li>
+              ))}</ul>
+            </details>
+          ) : null}
+          <div className="acciones acciones--sueltas">
+            {propuesta.length ? <button type="button" className="boton" disabled={reasignando} onClick={() => void reasignar(true)}>Confirmar cambios de grupo</button> : null}
+            <button type="button" className="boton boton--secundario" disabled={reasignando} onClick={() => setPropuesta(null)}>Cerrar vista previa</button>
+          </div>
+        </section>
       ) : null}
 
-      {error ? <Aviso tono="error">{error}</Aviso> : null}
-      {errorCarga ? <Aviso tono="error" titulo="No se pudo leer el inventario">{errorCarga}</Aviso> : null}
-      {!tasa ? (
-        <Aviso tono="alerta" titulo="Sin tasa vigente">
-          Fija la tasa en la pantalla de Tasas para ver los precios en bolivares.
-        </Aviso>
+      {bajas.length > 0 && objetivo !== null ? (
+        <details className="tarjeta cuentas__gaveta"><summary>{`${bajas.length} piezas por debajo del ${objetivo} % objetivo`}</summary>
+          <p>
+            Están en un grupo más barato del que les toca por su costo, así que
+            se venden dejando menos de lo que deberían. Pasa cuando el grupo se
+            elige antes de teclear el costo final.
+          </p>
+          <p className="campo__pista">
+            Las más flojas: {bajas.slice(0, 3).map((m) => `${m.sku} (${formatearPorcentaje(m.margen_pct)})`).join(' · ')}
+          </p>
+          <div className="acciones acciones--sueltas" style={{ marginTop: 'var(--e-3)' }}>
+            <button type="button" className="boton boton--confirmar" disabled={reasignando} onClick={() => void reasignar(false)}>
+              {reasignando ? 'Reasignando' : 'Revisar cambios de grupo'}
+            </button>
+          </div>
+        </details>
       ) : null}
 
-      <Filtros activos={[filtros.texto, filtros.categoria, filtros.grupoId, filtros.ubicacionId, filtros.loteId].filter(Boolean).length}>
-        <div className="fila">
-          <Campo etiqueta="Buscar" htmlFor="f-texto">
-            <input id="f-texto" value={filtros.texto} onChange={(e) => cambiarFiltro('texto', e.target.value)} placeholder="Nombre o SKU" />
-          </Campo>
-          <Campo etiqueta="Categoría" htmlFor="f-cat">
-            <select id="f-cat" value={filtros.categoria} onChange={(e) => cambiarFiltro('categoria', e.target.value)}>
-              <option value="">Todas</option>
-              {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </Campo>
-          <Campo etiqueta="Grupo" htmlFor="f-grupo">
-            <select id="f-grupo" value={filtros.grupoId} onChange={(e) => cambiarFiltro('grupoId', e.target.value)}>
-              <option value="">Todos</option>
-              {grupos.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}
-            </select>
-          </Campo>
-          <Campo etiqueta="Ubicación" htmlFor="f-ubi">
-            <select id="f-ubi" value={filtros.ubicacionId} onChange={(e) => cambiarFiltro('ubicacionId', e.target.value)}>
-              <option value="">Todas</option>
-              {ubicaciones.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-            </select>
-          </Campo>
-          <Campo etiqueta="Lote" htmlFor="f-lote">
-            <select id="f-lote" value={filtros.loteId} onChange={(e) => cambiarFiltro('loteId', e.target.value)}>
-              <option value="">Todos</option>
-              {lotes.map((l) => <option key={l.id} value={l.id}>{l.codigo}{l.en_camino ? ' · en camino' : ''}</option>)}
-            </select>
-          </Campo>
-        </div>
-      </Filtros>
+
 
       {cargando ? <Cargando /> : modelos.length === 0 ? (
         <Vacio titulo="No hay productos con esos filtros">

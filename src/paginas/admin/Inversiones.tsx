@@ -87,7 +87,7 @@ export function Inversiones() {
       <div className="encabezado-pagina">
         <div>
           <h1>Inversiones</h1>
-          <p>Lo que pusiste en el negocio y cuánto ha vuelto.</p>
+          <p>Capital del local, mercancía y cuánto se ha recuperado.</p>
         </div>
       </div>
 
@@ -99,7 +99,7 @@ export function Inversiones() {
           etiqueta="Resultado registrado acumulado"
           cifra={formatearBcv(sobra, 0).replace(/\s*BCV$/, '')}
           moneda="BCV"
-          detalle={<>Contribución menos gastos operativos registrados. Los pagos y aportes están en <Link to="/admin/cuentas">Las cuentas</Link>.</>}
+          detalle={<>Contribución menos gastos operativos registrados. Consulta los pagos y aportes en <Link to="/admin/cuentas?parte=local">Dinero</Link>.</>}
           cuadritos={[
             { etiqueta: 'Mercancía vendida', valor: formatearPorcentaje(rec.mercancia_recuperada_pct, 0) },
             { etiqueta: 'Muebles y exhibidores', valor: formatearPorcentaje(rec.activos_recuperado_pct, 0) },
@@ -109,7 +109,7 @@ export function Inversiones() {
 
       {rec ? (
         <div className="tarjeta">
-          <h2>Cuánto ha vuelto</h2>
+          <h2>Recuperación de capital</h2>
           <hr className="divisor" />
 
           <div className="pila">
@@ -121,7 +121,7 @@ export function Inversiones() {
               />
               <p className="campo__pista">
                 En dólares Binance, como se compró. Es el costo de lo que salió vendido, cobrado o
-                no: una venta a crédito o por verificar ya cuenta. Lo cobrado está en Las cuentas.
+                no: una venta a crédito o por verificar ya cuenta. Los cobros verificados están en Dinero.
               </p>
             </div>
 

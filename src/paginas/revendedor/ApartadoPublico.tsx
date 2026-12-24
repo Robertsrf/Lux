@@ -206,7 +206,8 @@ export function ApartadoPublico() {
         ) : null}
         {fase === 'vencido' ? (
           <Aviso tono="error" titulo="El pedido venció">
-            Las piezas volvieron a estar disponibles. Si todavía las quieres, escríbele a {quien}.
+            Las piezas volvieron a estar disponibles.{' '}
+            {pagado > 0 ? <>Escríbele a {quien} para saber qué hará con lo abonado.</> : <>Si aún las quieres, escríbele a {quien}.</>}
           </Aviso>
         ) : null}
         {fase === 'cancelado' ? (

@@ -55,7 +55,7 @@ export function pendientesDeInicio(r: ResumenInicio | null): Pendiente[] {
   poner('apartados_por_aprobar', (k) => contar(k, 'pedido de revendedor por aprobar', 'pedidos de revendedores por aprobar'), '/venta/pedidos',
     'Ya le pagaron a Lux');
   poner('pedidos_vencidos', (k) => contar(k, 'pedido vencido con dinero', 'pedidos vencidos con dinero'), '/venta/pedidos',
-    'Para archivar');
+    'Revisar el pago y cerrar el pedido', true);
   poner('conteos_por_revisar', (k) => contar(k, 'conteo por revisar', 'conteos por revisar'), '/venta/conteo',
     'Hay piezas que no cuadran');
   return lista;

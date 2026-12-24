@@ -1,0 +1,71 @@
+.admin-subnav {
+  display: flex;
+  gap: var(--e-2);
+  overflow-x: auto;
+  padding: var(--e-2) var(--e-5);
+  border-bottom: 1px solid var(--linea);
+  background: var(--panel);
+}
+.admin-subnav a {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 42px;
+  padding: 0 var(--e-3);
+  border-radius: var(--radio);
+  color: var(--texto-fuerte);
+  text-decoration: none;
+  font-weight: 500;
+}
+.admin-subnav a[aria-current="page"], .admin-subnav a:hover {
+  background: var(--verde-suave);
+  color: var(--verde-profundo);
+}
+.admin-indicadores, .admin-modulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--e-3);
+}
+.admin-indicador {
+  display: grid;
+  align-content: start;
+  gap: var(--e-2);
+  padding: var(--e-4);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--panel);
+  color: var(--texto-fuerte);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.admin-indicador:hover { border-color: var(--verde-profundo); }
+.admin-indicador strong { font-size: var(--t-20); font-variant-numeric: tabular-nums; }
+.admin-indicador span { color: var(--texto-secundario); }
+@media (max-width: 899px) {
+  .armazon--admin .barra-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .admin-subnav { padding-inline: var(--e-3); }
+}
+@media (max-width: 420px) {
+  .admin-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-indicador { padding: var(--e-3); }
+  .admin-indicador strong { font-size: var(--t-16); }
+}
+
+.armazon--admin .banda a { color: var(--crema); }
+.armazon--admin .banda a:focus-visible { outline-color: var(--oro-arena); }
+@media (max-width: 420px) {
+  .admin-subnav { flex-wrap: wrap; gap: var(--e-1); }
+  .admin-subnav a { min-height: 44px; padding-inline: var(--e-2); font-size: var(--t-12); }
+  .cuentas .cuentas__grupos {
+    justify-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: var(--radio);
+  }
+  .cuentas .cuentas__grupos button {
+    min-height: 44px;
+    white-space: normal;
+    padding-inline: var(--e-1);
+    border-radius: var(--radio);
+  }
+}

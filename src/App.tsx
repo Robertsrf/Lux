@@ -44,6 +44,7 @@ import { Guia } from './paginas/venta/Guia';
 import { Pedidos } from './paginas/venta/Pedidos';
 import { Codigo } from './paginas/venta/Codigo';
 
+const Configuracion = lazy(() => import('./paginas/admin/Configuracion').then((m) => ({ default: m.Configuracion })));
 const Inventario = lazy(() => import('./paginas/admin/Inventario').then((m) => ({ default: m.Inventario })));
 // El Inicio y el Flujo del administrador (fase 9). "InicioAdmin": `Inicio` es la raíz que reparte.
 const InicioAdmin = lazy(() => import('./paginas/admin/Inicio').then((m) => ({ default: m.Inicio })));
@@ -205,6 +206,7 @@ export function App() {
 
             {/* Administracion */}
             <Route path="/admin" element={soloAdmin(<InicioAdmin />)} />
+            <Route path="/admin/configuracion" element={soloAdmin(<Configuracion />)} />
             {/* Flujo y Caja viven en Las cuentas (#80): sus direcciones llevan allí. */}
             <Route path="/admin/flujo" element={<Navigate to="/admin/cuentas?parte=mes" replace />} />
             <Route path="/admin/inventario" element={soloAdmin(<Inventario />)} />

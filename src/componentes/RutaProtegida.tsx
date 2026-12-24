@@ -13,7 +13,7 @@ export function RutaProtegida({ soloAdmin = false, children }: { soloAdmin?: boo
   const ubicacion = useLocation();
 
   if (cargando) return <Cargando texto="Verificando sesión" />;
-  if (!sesion) return <Navigate to="/entrar" replace state={{ desde: ubicacion.pathname }} />;
+  if (!sesion) return <Navigate to="/entrar" replace state={{ desde: ubicacion.pathname + ubicacion.search }} />;
 
   if (!perfil || !perfil.activo || errorPerfil) {
     return <Navigate to="/entrar" replace />;

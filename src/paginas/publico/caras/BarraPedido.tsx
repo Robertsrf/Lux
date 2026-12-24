@@ -1,4 +1,4 @@
-import { formatearBs, formatearDescuento, precioEnBs } from '../../../lib/dinero';
+import { formatearBs, formatearDescuento } from '../../../lib/dinero';
 import type { CatalogoLux } from '../useCatalogoLux';
 
 /**
@@ -9,11 +9,12 @@ import type { CatalogoLux } from '../useCatalogoLux';
  */
 export function BarraPedido({ c }: { c: CatalogoLux }) {
   const r = c.resumen;
+  const { datos, calculando } = c.cotizacion;
   if (r.piezas === 0) return null;
   const extra = [
     r.descuento ? `${formatearDescuento(r.descuento)} menos` : null,
     r.conOferta ? 'con tu oferta' : null,
-    r.siguiente ? `Te faltan ${r.siguiente.faltan} para ${formatearDescuento(r.siguiente.pct)} en todo` : null,
+    r.siguiente ? `Te faltan ${r.siguiente.faltan} para ${formatearDescuento(r.siguiente.pct)} en joyería` : null,
   ].filter(Boolean).join(' · ');
   return (
     <>
@@ -24,8 +25,9 @@ export function BarraPedido({ c }: { c: CatalogoLux }) {
       ) : null}
       <div className="pub-barra">
         <div className="pub-barra__resumen">
-          <span className="pub-barra__total" aria-live="polite" aria-busy={r.calculando}>
-            {r.textoCantidad} · <span className="pub-precio">{formatearBs(precioEnBs(r.totalUsd, c.tasa))}</span>
+          <span className="pub-barra__total" aria-live="polite" aria-busy={calculando}>
+            {r.textoCantidad}{' · '}
+            <span className="pub-precio">{datos ? formatearBs(datos.total_bs) : calculando ? 'Cotizando…' : 'Revisar total'}</span>
           </span>
           {extra ? <span className="pub-barra__extra">{extra}</span> : null}
         </div>

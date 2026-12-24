@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Monograma, Wordmark } from './Marca';
 import { Armazon } from './Armazon';
 import type { EnlaceNav } from './Armazon';
@@ -7,7 +7,8 @@ import { Cargando, LimiteDeError } from './Piezas';
 import { useSesion } from '../hooks/useSesion';
 import { cerrarSesion } from '../lib/auth';
 import { supabase } from '../lib/supabase';
-import { ENLACES_ADMIN, PRINCIPALES_ADMIN } from '../lib/menu';
+import '../estilos/administracion.css';
+import { DESTINOS_ADMIN, ENLACES_ADMIN, PRINCIPALES_ADMIN, grupoAdmin } from '../lib/menu';
 
 /* El menú del administrador, por grupos, vive en lib/menu.ts (fase 9). */
 
@@ -67,9 +68,15 @@ export function Disposicion() {
         : e))
     : ENLACES_VENTA;
 
+  const grupo = esAdmin ? grupoAdmin(donde.pathname) : undefined;
+  const destino = DESTINOS_ADMIN.find((e) => e.texto === grupo);
+  const subsecciones = grupo && grupo !== 'Configuración' ? todos.filter((e) => e.grupo === grupo) : [];
+
   return (
     <Armazon
       enlaces={todos}
+      destinos={esAdmin ? DESTINOS_ADMIN : undefined}
+      activo={destino?.a}
       principales={esAdmin ? PRINCIPALES_ADMIN : PRINCIPALES_VENTA}
       marca={<><Wordmark alto={52} /><Monograma tamano={36} /></>}
       quien={{ nombre: perfil?.nombre ?? 'Sin perfil', rol: perfil?.rol ?? null }}
@@ -84,6 +91,17 @@ export function Disposicion() {
         El Suspense va aqui dentro y no arriba del todo: asi el menu no
         parpadea mientras viaja la pantalla, solo cambia el contenido.
       */}
+      {subsecciones.length ? (
+        <nav className="admin-subnav" aria-label={grupo}>
+          {subsecciones.map((e) => (
+            <NavLink key={e.a} to={e.a} end={e.a === '/venta'}>{e.texto}{e.aviso ? ' · ' + e.aviso : ''}</NavLink>
+          ))}
+        </nav>
+      ) : grupo === 'Configuración' && donde.pathname !== '/admin/configuracion' ? (
+        <nav className="admin-subnav" aria-label="Configuración">
+          <NavLink to="/admin/configuracion">Volver a Configuración</NavLink>
+        </nav>
+      ) : null}
       <LimiteDeError key={donde.pathname}>
         <Suspense fallback={<Cargando texto="Abriendo la pantalla" />}>
           <Outlet />

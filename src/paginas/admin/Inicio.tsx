@@ -32,17 +32,28 @@ export function Inicio() {
   const { tasa } = useTasa();
   const [resumen, setResumen] = useState<ResumenInicio | null>(null);
   const [falta76, setFalta76] = useState(false);
-  const [vendidoMes, setVendidoMes] = useState<number | null>(null);
+  const [cuentas, setCuentas] = useState<{
+    facturado_bcv: number; cobrado_bcv: number; pendiente_bcv: number; resultado_registrado_bcv: number;
+    unidades_sin_costo: number; unidades_sin_empaque: number; extras_sin_costo_bcv: number;
+    equivalencias_pendientes: number;
+  } | null>(null);
   const [cobertura, setCobertura] = useState<Cobertura | null>(null);
-  const [siSeVende, setSiSeVende] = useState<number | null>(null);
+  const [deuda, setDeuda] = useState<number | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [intento, setIntento] = useState(0);
 
   const hoy = fechaVenezuelaMas(0);
   const desde = `${hoy.slice(0, 8)}01`;
 
   useEffect(() => {
     let vigente = true;
+    setCargando(true);
+    setFalta76(false);
+    setResumen(null);
+    setCuentas(null);
+    setCobertura(null);
+    setDeuda(null);
     void (async () => {
       const [ini, ventas, cob, flujo] = await Promise.all([
         supabase.rpc('admin_inicio'),
@@ -59,26 +70,28 @@ export function Inicio() {
         else mal.push(mensajeDeError(ini.error));
       } else setResumen(ini.data as ResumenInicio);
       if (ventas.error) mal.push(mensajeDeError(ventas.error));
-      else setVendidoMes(Number((ventas.data as { facturado_bcv: number }).facturado_bcv));
+      else setCuentas(ventas.data as typeof cuentas);
       if (cob.error) mal.push(mensajeDeError(cob.error));
       else setCobertura((cob.data as Cobertura | null) ?? null);
       if (flujo.error) mal.push(mensajeDeError(flujo.error));
       else {
-        const fila = ((flujo.data as { concepto: string; bcv: number }[] | null) ?? []).find((f) => f.concepto === 'si_se_vende');
-        setSiSeVende(fila ? Number(fila.bcv) : null);
+        const fila = ((flujo.data as { concepto: string; bcv: number }[] | null) ?? []).find((f) => f.concepto === 'te_deben');
+        setDeuda(fila ? Number(fila.bcv) : null);
       }
       setErrores(mal);
       setCargando(false);
     })();
     return () => { vigente = false; };
-  }, [desde, hoy]);
+  }, [desde, hoy, intento]);
 
   // Todos los useMemo antes del primer return (React 310).
   const pendientes = useMemo(() => pendientesDeInicio(resumen), [resumen]);
+  const ordenados = [...pendientes].sort((a, b) => Number(b.urgente) - Number(a.urgente));
   const mes = MESES[Number(hoy.slice(5, 7)) - 1] ?? '';
 
   if (cargando) return <div className="pagina"><Cargando texto="Abriendo el Inicio" /></div>;
 
+  const parcial = Boolean(cuentas && (cuentas.unidades_sin_costo || cuentas.unidades_sin_empaque || cuentas.extras_sin_costo_bcv || cuentas.equivalencias_pendientes));
   const cubierto = cobertura?.cubierto_pct == null ? null : Number(cobertura.cubierto_pct);
 
   return (
@@ -93,38 +106,38 @@ export function Inicio() {
         ) : null}
       </header>
 
-      {errores.map((e) => <Aviso key={e} tono="error">{e}</Aviso>)}
+      {errores.length ? (
+        <Aviso tono="error" titulo="Algunas cifras no están disponibles">
+          {errores.map((e, i) => <p key={i}>{e}</p>)}
+          <button type="button" className="boton boton--secundario" onClick={() => setIntento((i) => i + 1)}>Volver a consultar</button>
+        </Aviso>
+      ) : null}
 
-      <Banda
-        etiqueta={`${mes.charAt(0).toUpperCase()}${mes.slice(1)}, hasta hoy`}
-        cifra={vendidoMes == null ? '—' : formatearBcv(vendidoMes).replace(/\s*BCV$/, '')}
-        moneda="BCV facturado"
-        progreso={cubierto == null ? null : {
-          texto: 'Gastos del mes cubiertos · con el plan de Costos',
-          valor: formatearPorcentaje(cubierto, 0),
-          pct: cubierto,
-        }}
-        detalle={cobertura?.piezas_faltantes
-          ? `Faltan ${formatearEntero(Number(cobertura.piezas_faltantes))} piezas para cubrir el mes.`
-          : null}
-        cuadritos={[
-          ...(cobertura?.piezas_vendidas == null ? [] : [{ etiqueta: 'Piezas vendidas', valor: formatearEntero(Number(cobertura.piezas_vendidas)) }]),
-          ...(siSeVende == null ? [] : [{
-            etiqueta: 'Si se vende todo',
-            valor: <Link to="/admin/cuentas?parte=reinv" className="inicio__enlace-banda">{formatearBcv(siSeVende)} ›</Link>,
-          }]),
-        ]}
-      />
+      <section aria-label={'Cifras de ' + mes} className="admin-indicadores">
+        {[
+          { texto: 'Facturado este mes', valor: cuentas?.facturado_bcv, a: '/admin/cuentas?periodo=mes&moneda=bcv&parte=mes' },
+          { texto: 'Cobrado verificado este mes', valor: cuentas?.cobrado_bcv, a: '/admin/cuentas?periodo=mes&moneda=bcv&parte=dia' },
+          { texto: 'Por verificar este mes', valor: cuentas?.pendiente_bcv, a: '/venta/pedidos' },
+          { texto: 'Por cobrar hoy', valor: deuda, a: '/admin/credito' },
+          { texto: parcial ? 'Resultado registrado parcial' : 'Resultado registrado este mes', valor: cuentas?.resultado_registrado_bcv, a: '/admin/cuentas?periodo=mes&moneda=bcv&parte=mes' },
+        ].map((d) => (
+          <Link className="admin-indicador" to={d.a} key={d.texto}>
+            <span>{d.texto}</span><strong>{d.valor == null ? 'No disponible' : formatearBcv(d.valor)}</strong>
+          </Link>
+        ))}
+      </section>
 
       <section className="para-hoy" aria-labelledby="para-hoy-titulo">
         <h2 id="para-hoy-titulo">Para hoy</h2>
         {falta76 ? (
           <Aviso tono="alerta">Falta instalar el SQL #76 (esquema-inicio-y-rastro.sql): sin él, aquí no sale lo pendiente.</Aviso>
-        ) : pendientes.length === 0 ? (
+        ) : !resumen ? (
+          <p role="status">No se pudieron consultar las tareas pendientes.</p>
+        ) : ordenados.length === 0 ? (
           <p className="para-hoy__nada">Nada pendiente por ahora.</p>
         ) : (
           <ul className="para-hoy__lista">
-            {pendientes.map((p) => (
+            {ordenados.map((p) => (
               <li key={p.clave}>
                 <Link to={p.a} className={p.urgente ? 'para-hoy__fila para-hoy__fila--urgente' : 'para-hoy__fila'}>
                   <span className="para-hoy__cuantos cifra" aria-hidden="true">{p.cuantos}</span>
@@ -139,6 +152,20 @@ export function Inicio() {
           </ul>
         )}
       </section>
+
+      {cobertura ? <Banda
+        etiqueta="Avance de la meta mensual"
+        cifra={cobertura.piezas_vendidas == null ? '—' : formatearEntero(cobertura.piezas_vendidas)}
+        moneda="piezas vendidas"
+        progreso={cubierto == null ? null : {
+          texto: 'Cobertura del presupuesto de Costos',
+          valor: formatearPorcentaje(cubierto, 0),
+          pct: cubierto,
+        }}
+        detalle={<Link to="/admin/costos">{cobertura.piezas_faltantes
+          ? 'Faltan ' + formatearEntero(cobertura.piezas_faltantes) + ' para cubrir el presupuesto. Ver plan'
+          : 'Ver el plan de ventas'}</Link>}
+      /> : null}
     </div>
   );
 }

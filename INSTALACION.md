@@ -112,6 +112,8 @@ En **SQL Editor**, uno por uno. Cada archivo dice en su cabecera de qué depende
 | 88 | `esquema-cuentas-historicas.sql` | **Cuentas históricas.** Aplica después del #87. Congela empaque y conversiones documentadas, suma centavos por hecho, distingue pagos confirmados de pendientes y muestra valoración FIFO con cobertura. Aplica los SQL antes de desplegar el navegador. |
 | 89 | `esquema-devoluciones-stock-revendedor.sql` | **FIFO propio y devoluciones del revendedor.** Conserva el saldo de apertura y las capas de compra nuevas, registra la salida propia del pedido y repone su asignación con control de reintentos. Aplica después del #88. |
 | 90 | `esquema-conciliacion-tesoreria.sql` | **Conciliación y pagos de capital.** Enlaza cada salida respaldada de Caja con su obligación de capital, abre cuentas en su moneda, asigna movimientos efectivos y compara saldos contra cortes verificados. Aplica después del #89 y antes del navegador. |
+| 91 | `esquema-cotizacion-confirmada.sql` | **Cotización al reservar.** Alinea tramos y bases elegibles. Comparte el cálculo del catálogo de revendedor y comprueba precios, variantes y reglas al confirmar. Reintentos idempotentes. Aplica después del #90 y antes del navegador. |
+| 92 | `esquema-dinero-periodo.sql` | **Dinero y vistas previas.** Lee y exporta los movimientos completos del período. Previsualiza el plan y los grupos antes de aplicar cambios. Aplica después del #91 y antes del navegador. |
 
 ### Los que NO se corren
 

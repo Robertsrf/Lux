@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, mensajeDeError } from '../../../lib/supabase';
 import type { FuenteCatalogoRv } from './fuente';
-import { totalDeLineas } from '../../../lib/dinero';
+import { useConfirmarCotizacion, useCotizacionPedido } from '../../../hooks/useCotizacionPedido';
 import { fuenteFoto, urlPublicaFoto } from '../../../lib/fotos';
 import { agruparPorFamilia, conFoto, porCategoria } from '../../../lib/familias';
 import { armar, paresVigentes } from '../../../lib/armados';
@@ -13,7 +13,7 @@ import { paraDeRuta, type Para } from '../../../componentes/ElegirPara';
 import { TUS_DATOS_VACIOS, datosParaReservar } from '../../../componentes/TusDatos';
 import type { EstadoTusDatos } from '../../../componentes/TusDatos';
 import { useLetraGrande } from '../../../hooks/useLetraGrande';
-import type { ModeloRevendedor, PerfilRevendedor } from '../../../lib/tipos';
+import type { CotizacionRv, ModeloRevendedor, PerfilRevendedor } from '../../../lib/tipos';
 import { elegirPortada, normalizarTema, temaResuelto } from './tema';
 import { cargarLetras } from './letras';
 import type { CatalogoRv } from './tipos';
@@ -58,7 +58,7 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
   const turno = useRef(0);
   const [visibles, setVisibles] = useState(DE_A);
   const [datos, setDatos] = useState<EstadoTusDatos>(TUS_DATOS_VACIOS);
-  const [apartando, setApartando] = useState(false);
+  const { confirmar, enviando: apartando } = useConfirmarCotizacion();
   const [fichaClave, setFichaClave] = useState<number | null>(null);
   // "Agrégale un dije": qué piezas son dijes o bases (de la vista pública,
   // sin ningún precio), sus dijes con SU precio cuando se piden, y las
@@ -171,15 +171,10 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
   // Al cambiar de tipo, arriba.
   useEffect(() => { window.scrollTo(0, 0); }, [categoria]);
 
-  const resumen = useMemo(() => {
-    let piezas = 0;
-    const lineas: { precio: number | null; cantidad: number }[] = [];
-    for (const [id, n] of seleccion) {
-      piezas += n;
-      lineas.push({ precio: porId.get(id)?.precio_usd ?? null, cantidad: n });
-    }
-    return { piezas, totalUsd: totalDeLineas(lineas) };
-  }, [seleccion, porId]);
+  const items = [...seleccion.entries()].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad }));
+  const resumen = { piezas: items.reduce((n, i) => n + i.cantidad, 0) };
+  const cotizacion = useCotizacionPedido<CotizacionRv>('rv_cotizar_apartado',
+    items.length > 0 ? { p_usuario: usuario, p_items: items } : null, pedidoAbierto);
 
   const elegidos = useMemo(() => [...seleccion.entries()]
     .map(([id, cantidad]) => ({ m: porId.get(id), cantidad }))
@@ -239,24 +234,25 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
     [usuario],
   );
 
-  const apartar = useCallback(async () => {
+  async function apartar() {
     const quien = datosParaReservar(datos);
-    if (!quien) return;
-    setApartando(true);
+    if (!quien || !cotizacion.datos) return;
     setError(null);
-    const { data, error: err } = await supabase.rpc('rv_apartar', {
-      p_usuario: usuario,
-      p_items: [...seleccion.entries()].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad })),
-      p_cedula: quien.cedula,
-      // Si confirmó que es su clienta, van vacíos y la base los pone de la ficha.
-      p_nombre: quien.nombre,
-      p_apellido: quien.apellido,
-      p_telefono: quien.telefono,
+    const resultado = await confirmar('rv_confirmar_apartado_cotizado', {
+      ...quien, usuario, items, cotizacion: cotizacion.datos,
     });
-    setApartando(false);
-    if (err) { setError(mensajeDeError(err)); return; }
-    navegar(`/apartado/${data as string}`);
-  }, [datos, navegar, seleccion, usuario]);
+    if (!resultado) return;
+    if (resultado.error) {
+      setError(mensajeDeError(resultado.error));
+      if (resultado.error.code === 'LUX01' || resultado.error.code === 'P0001') cotizacion.actualizar();
+      return;
+    }
+    if (typeof resultado.data !== 'string') {
+      setError('No recibimos la referencia del pedido. Intenta de nuevo para recuperarla.');
+      return;
+    }
+    navegar('/apartado/' + resultado.data);
+  }
 
   const alInicio = useCallback(() => { setTexto(''); setCategoria(null); }, [setCategoria]);
 
@@ -290,6 +286,7 @@ export function useCatalogoRv(usuario: string, fuente: FuenteCatalogoRv): Catalo
     setTexto,
     alInicio,
     resumen,
+    cotizacion,
     elegidos,
     llevas,
     disponible,

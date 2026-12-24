@@ -13,7 +13,7 @@ export function useOperacionDeVenta(publica = false) {
     if (!llamada) {
       const solicitud = intentos.current.get(firma) ?? uuidAlAzar();
       intentos.current.set(firma, solicitud);
-      llamada = supabase.rpc(publica ? 'reportar_pago_una_vez' : 'operar_venta', {
+      llamada = supabase.rpc(publica ? 'reportar_pago_una_vez' : 'total_esperado' in datos ? 'operar_venta_cotizada' : 'operar_venta', {
         p_operacion: operacion, p_solicitud: solicitud, p_datos: datos,
       }).then((respuesta) => respuesta);
       enCurso.current.set(firma, llamada);

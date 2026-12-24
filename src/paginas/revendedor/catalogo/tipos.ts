@@ -4,6 +4,8 @@ import type { fuenteFoto } from '../../../lib/fotos';
 import type { ModeloRevendedor, PerfilRevendedor } from '../../../lib/tipos';
 import type { Para } from '../../../componentes/ElegirPara';
 import type { EstadoTusDatos } from '../../../componentes/TusDatos';
+import type { CotizacionRv } from '../../../lib/tipos';
+import type { useCotizacionPedido } from '../../../hooks/useCotizacionPedido';
 import type { TemaResuelto } from './tema';
 
 /**
@@ -50,7 +52,8 @@ export interface CatalogoRv {
   alInicio: () => void;
 
   /* Lo elegido */
-  resumen: { piezas: number; totalUsd: number };
+  resumen: { piezas: number };
+  cotizacion: ReturnType<typeof useCotizacionPedido<CotizacionRv>>;
   elegidos: { m: ModeloRevendedor; cantidad: number }[];
   llevas: (id: number) => number;
   disponible: (id: number) => number;

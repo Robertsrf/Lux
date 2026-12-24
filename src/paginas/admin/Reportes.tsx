@@ -116,12 +116,12 @@ export function Reportes() {
   const [rebajas, setRebajas] = useState<Rebaja[]>([]);
   // Las ventas con codigo de oferta del mes. Sin el #65 la vista no existe: la tarjeta no sale.
   const [ofertasMes, setOfertasMes] = useState<OfertaDelMes[] | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const [diasCargados, setDiasCargados] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let vigente = true;
     void (async () => {
-      setCargando(true);
       setError(null);
       // El doble del período: la mitad de atrás es contra lo que se compara.
       const [v, m, r, g, c, iv, ic, rb] = await Promise.all([
@@ -135,6 +135,7 @@ export function Reportes() {
         // Lo que se vendio por debajo de la etiqueta en el periodo.
         supabase.from('v_rebajas').select('*').gte('fecha', hace(dias)).order('fecha', { ascending: false }).limit(1000),
       ]);
+      if (!vigente) return;
       // Ocho consultas, ocho errores mirados.
       const fallo = v.error ?? m.error ?? r.error ?? g.error ?? c.error ?? iv.error ?? ic.error ?? rb.error;
       if (fallo) setError(mensajeDeError(fallo));
@@ -146,8 +147,9 @@ export function Reportes() {
       setValor((iv.data as ValorInventario | null) ?? null);
       setValorCat((ic.data as ValorCategoriaFila[] | null) ?? []);
       setRebajas((rb.data as Rebaja[] | null) ?? []);
-      setCargando(false);
+      setDiasCargados(dias);
     })();
+    return () => { vigente = false; };
   }, [dias]);
 
   useEffect(() => {
@@ -224,7 +226,6 @@ export function Reportes() {
     });
   }, [gastos, cobertura]);
 
-  if (cargando) return <Cargando texto="Calculando reportes" />;
 
   const dejaPct = actual.bcv > 0 ? (actual.deja / actual.bcv) * 100 : null;
 
@@ -244,6 +245,7 @@ export function Reportes() {
 
       {error ? <Aviso tono="error" titulo="No se pudieron leer los reportes">{error}</Aviso> : null}
 
+      {diasCargados !== dias ? <Cargando texto="Consultando el período" /> : error ? null : <>
       {/* ------------------------------------------------ el período */}
 
       <div className="tablero">
@@ -264,7 +266,7 @@ export function Reportes() {
           <span className="dato__etiqueta">Contribución{actual.costoPendiente || actual.empaquePendiente || actual.extra ? " parcial" : ""}</span>
           <div className="tablero__cifra tablero__cifra--dinero">{formatearBcv(actual.deja, 0)}</div>
           <div className="tablero__meta">
-            después de pagar la mercancía y el empaque{dejaPct !== null ? ` · ${formatearPorcentaje(dejaPct, 0)} de lo vendido` : ''}
+            facturado menos mercancía y empaque al costo histórico{dejaPct !== null ? ` · ${formatearPorcentaje(dejaPct, 0)} de lo vendido` : ''}
           </div>
           {actual.costoPendiente || actual.empaquePendiente ? (
             <div className="tablero__meta">
@@ -713,6 +715,7 @@ export function Reportes() {
           cambiara porque hoy movió la tasa, estaría mintiendo.
         </p>
       </Ayuda>
+      </>}
     </div>
   );
 }

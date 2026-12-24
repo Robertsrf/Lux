@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENLACES_ADMIN, PRINCIPALES_ADMIN, agruparEnlaces } from '../../src/lib/menu.ts';
+import { DESTINOS_ADMIN, ENLACES_ADMIN, PRINCIPALES_ADMIN, agruparEnlaces, destinoTrasEntrar, grupoAdmin } from '../../src/lib/menu.ts';
 
 // El menú del administrador, por grupos (fase 9, decisión del dueño del
 // 24/11/2026). Una ruta en un solo sitio, y ninguna de las de antes se pierde.
@@ -22,23 +22,26 @@ test('están todas las de antes, más Inicio, Las cuentas, Notas y Tipos de prod
   const rutas = new Set(ENLACES_ADMIN.map((e) => e.a));
   for (const r of [...DE_ANTES, '/admin', '/admin/cuentas', '/admin/notas', '/admin/tipos']) assert.ok(rutas.has(r), `falta ${r}`);
   for (const r of ['/admin/flujo', '/admin/caja']) assert.ok(!rutas.has(r), `sobra ${r}`);
-  assert.equal(rutas.size, DE_ANTES.length + 4);
+  assert.ok(rutas.has('/venta/tablero'));
 });
 
-test('los grupos, en el orden que eligió el dueño', () => {
-  const g = agruparEnlaces(ENLACES_ADMIN);
-  assert.deepEqual(g.map((x) => x.titulo), ['', 'Vender', 'Dinero', 'Mercancía', 'Gente', 'En línea', 'Sistema']);
-  assert.deepEqual(g[0].enlaces.map((e) => e.a), ['/admin']);
-  assert.deepEqual(g[2].enlaces.map((e) => e.a),
-    ['/admin/cuentas', '/admin/credito', '/admin/reportes', '/admin/costos', '/admin/inversiones']);
-  assert.deepEqual(g[3].enlaces.map((e) => e.a),
-    ['/admin/inventario', '/admin/lotes', '/admin/grupos', '/admin/tramos', '/tasas', '/admin/tipos', '/admin/notas']);
+test('siete destinos en escritorio y cuatro accesos en la barra móvil', () => {
+  assert.deepEqual(DESTINOS_ADMIN.map((d) => d.texto), [
+    'Inicio', 'Dinero', 'Ventas y pedidos', 'Mercancía', 'Clientes y cobros', 'Plan y precios', 'Configuración',
+  ]);
+  assert.deepEqual(PRINCIPALES_ADMIN, ['/admin', '/admin/cuentas', '/venta/pedidos', '/admin/inventario']);
+  assert.equal(grupoAdmin('/admin/modelos/1'), 'Mercancía');
+  assert.equal(grupoAdmin('/clientes/2'), 'Clientes y cobros');
+  assert.equal(grupoAdmin('/admin/grupos'), 'Plan y precios');
+  assert.equal(grupoAdmin('/venta/conteo'), 'Mercancía');
 });
 
-test('las tres de abajo del administrador: Inicio, Mostrador y Pedidos', () => {
-  assert.deepEqual(PRINCIPALES_ADMIN, ['/admin', '/venta', '/venta/pedidos']);
-  const rutas = new Set(ENLACES_ADMIN.map((e) => e.a));
-  for (const r of PRINCIPALES_ADMIN) assert.ok(rutas.has(r));
+test('al entrar, el destino respeta la ruta solicitada y el rol', () => {
+  assert.equal(destinoTrasEntrar(null, true), '/admin');
+  assert.equal(destinoTrasEntrar('/admin/cuentas?parte=conciliacion', true), '/admin/cuentas?parte=conciliacion');
+  assert.equal(destinoTrasEntrar('/admin/cuentas?parte=conciliacion', false), '/venta');
+  assert.equal(destinoTrasEntrar('/venta/pedidos', false), '/venta/pedidos');
+  assert.equal(destinoTrasEntrar('//otro.example/admin', true), '/admin');
 });
 
 test('sin grupos (el panel del revendedor, la vendedora): un solo grupo con todo', () => {

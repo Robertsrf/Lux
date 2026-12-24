@@ -292,15 +292,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
         porCubrir.set(l.modelo_id, quedan - cubiertas);
       }
       if (cubiertas > 0) {
-        const pieza = codigos.find((c) => c.codigo === aplica!.codigo)?.piezas.find((p) => p.modelo_id === l.modelo_id);
-        if (descuentoLinea && descuentoLinea > aplica!.pct) {
-          ofertaUsd = precioConTramo(l.precio_lista_usd, descuentoLinea, l.piso_tramo_usd);
-          ofertaBs = tasaBcv ? bsDeBcv(ofertaUsd, tasaBcv) : l.precio_lista_bs;
-        } else {
-          ofertaUsd = pieza?.precio_oferta_usd ?? l.precio_lista_usd;
-          // En bolívares a la tasa vigente, no a la de la consulta de `ver_oferta`.
-          ofertaBs = pieza ? (tasaBcv ? bsDeBcv(pieza.precio_oferta_usd, tasaBcv) : pieza.precio_oferta_bs) : l.precio_lista_bs;
-        }
+        ofertaUsd = precioConTramo(l.precio_lista_usd, Math.max(descuentoLinea ?? 0, aplica!.pct), l.piso_tramo_usd);
+        ofertaBs = tasaBcv ? bsDeBcv(ofertaUsd, tasaBcv) : l.precio_lista_bs;
       }
 
       if (descuentoLinea) {
@@ -312,7 +305,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       }
       // A etiqueta, los bolivares de la vista tal cual; rebajada, la misma
       // cuenta de la base: round(dolares x tasa BCV, 2).
-      const bs = motivo !== null && tasaBcv ? bsDeBcv(usd, tasaBcv) : l.precio_lista_bs;
+      const bs = tasaBcv ? bsDeBcv(usd, tasaBcv) : l.precio_lista_bs;
       return {
         ...l, precio_final_usd: usd, precio_final_bs: bs, motivo, en_tramo: descuentoLinea !== null,
         cubiertas, precio_oferta_usd: ofertaUsd, precio_oferta_bs: ofertaBs, codigo: cubiertas > 0 ? aplica!.codigo : null,
@@ -324,6 +317,10 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       porCantidad(aMonto(l.precio_oferta_bs), l.cubiertas),
       porCantidad(aMonto(l.precio_final_bs), l.cantidad - l.cubiertas),
     ]);
+    const piezasUsd = deMonto(sumar(calculadas.flatMap((l) => [
+      porCantidad(aMonto(l.precio_oferta_usd), l.cubiertas),
+      porCantidad(aMonto(l.precio_final_usd), l.cantidad - l.cubiertas),
+    ])));
     const piezasBs = deMonto(sumar(calculadas.map(subtotalDe)));
     const lista = deMonto(sumar(lineas.map((l) => porCantidad(aMonto(l.precio_lista_bs), l.cantidad))));
     const regateadas = calculadas.filter((l) => l.motivo === 'regateo');
@@ -350,7 +347,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       /** En dolares Binance: lo que cobra si le pagan en dolares o por Binance. */
       totalBinance: binanceDesdeBs(bs, tasa?.tasa_venta ?? null),
       /** Solo las piezas del catalogo, en dolares BCV: lo que se puede apartar. */
-      piezasBcv: bcvDesdeBs(piezasBs, tasaBcv),
+      piezasBcv: tasaBcv ? piezasUsd : null,
       /** Lo de fuera del catalogo, en bolivares. Cero si no hay. */
       extraBs: extraBs ?? 0,
       /** Lo mismo en dolares BCV, a la tasa de hoy. */
@@ -462,7 +459,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     // sale en su catálogo. La base comprueba que la ficha sea la suya.
     paraInventario = false,
   ) => {
-    if (lineas.length === 0) return { ok: false as const, error: 'El carrito esta vacio.' };
+    if (lineas.length === 0) return { ok: false as const, error: 'El carrito está vacío.' };
+    if (!tasa?.tasa_bcv) return { ok: false as const, error: 'Falta la tasa para revisar el cobro.' };
     if (totales.extraIlegible || totales.extraSinNota) {
       const texto = totales.extraIlegible
         ? 'Lo que sumas fuera del catálogo no es una cifra: escribe solo el número, por ejemplo 150 o 150,50.'
@@ -477,6 +475,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       p_tipo: tipo,
       p_metodo: metodo,
       p_items: piezasParaLaBase(),
+      tasa_esperada: tasa.tasa_bcv,
+      total_esperado: totales.totalBs,
       ...quienEs(cliente),
       p_notas: null,
       p_por_verificar: pago?.porVerificar ?? false,
@@ -499,7 +499,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setExtra(SIN_EXTRA);
     setCodigos([]);
     return { ok: true as const, ventaId: data as number };
-  }, [lineas, lineasTramo, tramos, totales, extra.nota, codigos]);
+  }, [lineas, lineasTramo, tramos, totales, tasa?.tasa_bcv, extra.nota, codigos]);
 
   /**
    * Apartar: la clienta paga una parte (al menos el mínimo) y las piezas se
@@ -511,7 +511,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     cliente: ClienteDeVenta,
     pago: { metodo: MetodoPago; monto: number; referencia?: string | null; verificado: boolean },
   ) => {
-    if (lineas.length === 0) return { ok: false as const, error: 'El carrito esta vacio.' };
+    if (lineas.length === 0) return { ok: false as const, error: 'El carrito está vacío.' };
+    if (!tasa?.tasa_bcv) return { ok: false as const, error: 'Falta la tasa para revisar el cobro.' };
     // El apartado congela el precio pieza por pieza, y esto no es una pieza.
     if (totales.extraBs > 0 || totales.extraIlegible) {
       const texto = 'Lo de fuera del catálogo no se aparta. Quítalo para apartar las piezas.';
@@ -523,6 +524,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
 
     const { data, error: err } = await operar('apartar_en_tienda', {
       p_items: piezasParaLaBase(),
+      tasa_esperada: tasa.tasa_bcv,
+      total_esperado: totales.piezasBcv,
       p_pagos: [{ metodo: pago.metodo, monto: pago.monto, referencia: pago.referencia?.trim() || null }],
       ...quienEs(cliente),
       p_verificado: pago.verificado,
@@ -539,7 +542,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCodigos([]);
     const r = data as { id: number; token: string; falta_bcv: number; vence_apartado_en: string };
     return { ok: true as const, ...r };
-  }, [lineas, lineasTramo, tramos, totales, codigos]);
+  }, [lineas, lineasTramo, tramos, totales, tasa?.tasa_bcv, codigos]);
 
   /**
    * A crédito (esquema-credito.sql, #71): la clienta se lleva las piezas hoy
@@ -555,7 +558,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     // Los días de ESTA venta, decididos en el cobro (#77). La ficha no cambia.
     dias: number | null = null,
   ) => {
-    if (lineas.length === 0) return { ok: false as const, error: 'El carrito esta vacio.' };
+    if (lineas.length === 0) return { ok: false as const, error: 'El carrito está vacío.' };
+    if (!tasa?.tasa_bcv) return { ok: false as const, error: 'Falta la tasa para revisar el cobro.' };
     if (totales.extraIlegible || totales.extraSinNota) {
       const texto = totales.extraIlegible
         ? 'Lo que sumas fuera del catálogo no es una cifra: escribe solo el número, por ejemplo 150 o 150,50.'
@@ -569,6 +573,8 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     const { data, error: err } = await operar('vender_a_credito', {
       ...(dias !== null ? { p_dias: dias } : {}),
       p_items: piezasParaLaBase(),
+      tasa_esperada: tasa.tasa_bcv,
+      total_esperado: totales.totalBs,
       p_cliente_id: clienteId,
       p_metodo: pago.metodo,
       p_pago_monto: pago.monto,
@@ -592,7 +598,7 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     setCodigos([]);
     const r = data as RespuestaCredito;
     return { ok: true as const, ...r, falta_bcv: Number(r.falta_bcv) };
-  }, [lineas, lineasTramo, tramos, totales, extra.nota, codigos]);
+  }, [lineas, lineasTramo, tramos, totales, tasa?.tasa_bcv, extra.nota, codigos]);
 
   /**
    * Las piezas como las pide la base. Solo se manda lo que ELLA negoció, y

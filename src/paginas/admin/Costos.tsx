@@ -125,6 +125,7 @@ export function Costos() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
+  const [vista, setVista] = useState<{ clave: string; plan: PlanVentas; diagnostico: Diagnostico } | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -164,25 +165,38 @@ export function Costos() {
     [num, guardado],
   );
 
-  async function guardar() {
+  const cambios = Object.fromEntries(TODOS
+    .filter((c) => c.clave in guardado && num(c.clave) !== guardado[c.clave])
+    .map((c) => [c.clave, { anterior: guardado[c.clave], nuevo: num(c.clave) }]));
+  const claveVista = JSON.stringify(cambios);
+  const propuesta = vista?.clave === claveVista ? vista : null;
+
+  async function guardar(aplicar: boolean) {
+    if (guardando || (aplicar && !propuesta)) return;
     setExito(null);
+    setError(null);
     if (ilegibles.length > 0) {
-      setError(`No guardé nada: revisa ${ilegibles.map((c) => c.etiqueta).join(', ')}. Escribe solo el número, por ejemplo 150 o 12,5.`);
+      setError('Revisa estas cifras antes de continuar: ' + ilegibles.map((c) => c.etiqueta).join(', ') + '.');
       return;
     }
     setGuardando(true);
-    setError(null);
-    for (const c of TODOS) {
-      // Una clave que la base no tiene no se "guarda": el update no tocaría
-      // ninguna fila y diría que salió bien (la meta, antes del #63).
-      if (!(c.clave in guardado)) continue;
-      if (num(c.clave) === (guardado[c.clave] ?? 0)) continue;
-      const { error: err } = await supabase.from('configuracion').update({ valor: num(c.clave) }).eq('clave', c.clave);
-      if (err) { setError(mensajeDeError(err)); setGuardando(false); return; }
+    try {
+      const { data, error: err } = await supabase.rpc('admin_ajustar_plan', { p_cambios: cambios, p_aplicar: aplicar });
+      if (err || !data) {
+        setError(mensajeDeError(err));
+        setVista(null);
+        return;
+      }
+      if (!aplicar) {
+        setVista({ ...(data as { plan: PlanVentas; diagnostico: Diagnostico }), clave: claveVista });
+        return;
+      }
+      setVista(null);
+      setExito('Plan guardado.');
+      await cargar();
+    } finally {
+      setGuardando(false);
     }
-    setExito('Guardado. Las cifras de arriba ya están recalculadas.');
-    await cargar();
-    setGuardando(false);
   }
 
   if (cargando) return <Cargando texto="Haciendo la cuenta" />;
@@ -211,7 +225,7 @@ export function Costos() {
     <div className={cambiado ? 'pagina pagina--angosta pagina--con-barra' : 'pagina pagina--angosta'}>
       <div className="encabezado-pagina">
         <div>
-          <h1>Costos</h1>
+          <h1>Plan y precios</h1>
           <p>
             Cuántas piezas tienes que vender, y de dónde sale ese número. Es el plan con que se ponen
             los precios: lo pagado de verdad está en <Link to="/admin/cuentas">Las cuentas</Link>.
@@ -510,13 +524,18 @@ export function Costos() {
         <div className="barra-carrito" role="region" aria-label="Cambios sin guardar">
           <div className="barra-carrito__resumen">
             <div className="barra-carrito__piezas">Cambios sin guardar</div>
-            <div className="barra-carrito__falta">Las cifras de arriba se recalculan al guardar</div>
+            <div className="barra-carrito__falta" role="status">
+              {propuesta?.plan && propuesta.diagnostico
+                ? 'Plan propuesto · ' + formatearBcv(propuesta.diagnostico.precio_sugerido_promedio_bcv)
+                  + ' por pieza promedio · ' + formatearEntero(propuesta.plan.piezas_equilibrio_mes) + ' piezas para cubrir el mes'
+                : 'Revisa el impacto antes de confirmar'}
+            </div>
           </div>
           <button type="button" className="boton boton--secundario" disabled={guardando} onClick={() => void cargar()}>
             Descartar
           </button>
-          <button type="button" className="boton" disabled={guardando} onClick={() => void guardar()}>
-            {guardando ? 'Guardando' : 'Guardar'}
+          <button type="button" className="boton" disabled={guardando} onClick={() => void guardar(Boolean(propuesta))}>
+            {guardando ? 'Calculando…' : propuesta ? 'Confirmar cambios' : 'Previsualizar'}
           </button>
         </div>
       ) : null}

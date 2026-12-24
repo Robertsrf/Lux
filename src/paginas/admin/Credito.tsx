@@ -58,9 +58,14 @@ export function Credito() {
   const [falta71, setFalta71] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
+  const [prioridad, setPrioridad] = useState(false);
+  const [buscar, setBuscar] = useState('');
 
   const cargar = useCallback(async () => {
+    setCargando(true);
     setError(null);
+    setFalta71(false);
+    setFilas([]);
     const { data, error: err } = await supabase.from('v_credito').select('*').order('fecha');
     if (err) {
       // 42P01: la vista no existe todavía (falta el SQL #71).
@@ -105,7 +110,7 @@ export function Credito() {
         porClienta.set(v.cliente_id, d);
       }
       d.ventas.push(v);
-      d.debe = sumarCifras([d.debe, v.falta_bcv]);
+      d.debe = sumarCifras([d.debe, v.por_cobrar_bcv]);
       if (v.fecha < d.desde) d.desde = v.fecha;
       if (v.falta_bcv > 0 && v.credito_vence && (d.vence === null || v.credito_vence < d.vence)) d.vence = v.credito_vence;
       if (v.vencida) d.vencida = true;
@@ -118,6 +123,10 @@ export function Credito() {
 
   const total = useMemo(() => sumarCifras(deudas.map((d) => d.debe)), [deudas]);
   const vencidas = useMemo(() => deudas.filter((d) => d.vencida).length, [deudas]);
+
+  const q = buscar.trim().toLocaleLowerCase();
+  const lista = deudas.filter((d) => (!prioridad || d.vencida)
+    && (!q || [d.cliente, d.cedula].some((v) => v?.toLocaleLowerCase().includes(q))));
 
   const visor = useVisorFoto();
   const fotos = useFotosGrandes(useMemo(() => lineas.map((l) => l.modelo_id), [lineas]));
@@ -158,10 +167,12 @@ export function Credito() {
           Corre <code>esquema-credito.sql</code> (#71) en el SQL Editor y recarga esta pantalla.
         </Aviso>
       ) : null}
-      {error ? <Aviso tono="error" titulo="No se pudo leer todo">{error}</Aviso> : null}
+      {error ? <Aviso tono="error" titulo="No se pudo leer todo">
+        <p>{error}</p><button type="button" className="boton boton--secundario" onClick={() => void cargar()}>Reintentar</button>
+      </Aviso> : null}
       {aviso ? <Aviso tono="exito">{aviso}</Aviso> : null}
 
-      {!falta71 && deudas.length === 0 ? (
+      {!falta71 && !error && deudas.length === 0 ? (
         <Vacio titulo="Nadie debe nada">
           <p>Cuando una clienta se lleve algo a crédito, aparece aquí hasta que lo pague.</p>
         </Vacio>
@@ -180,7 +191,14 @@ export function Credito() {
         />
       ) : null}
 
-      {deudas.map((d) => {
+      <div className="cuentas__controles">
+        <label className="campo">Buscar por nombre o cédula
+          <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        </label>
+        <button type="button" aria-pressed={prioridad} className="boton boton--secundario" onClick={() => setPrioridad((v) => !v)}>Solo vencidos</button>
+      </div>
+      {deudas.length > 0 && lista.length === 0 ? <p role="status">No hay créditos con esos filtros.</p> : null}
+      {lista.map((d) => {
         const abiertaEsta = abierta === d.cliente_id;
         return (
           <div className="tarjeta" key={d.cliente_id} style={{ marginBottom: 'var(--e-4)' }}>

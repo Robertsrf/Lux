@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Campo, ResumenErrores } from '../../../componentes/Piezas';
-import { formatearBcv, formatearBs, formatearDescuento, precioEnBs } from '../../../lib/dinero';
+import { formatearBcv, formatearBs, formatearDescuento, bsDeBcv } from '../../../lib/dinero';
 import { urlPublicaFoto } from '../../../lib/fotos';
 import { nombreConVariante } from '../../../lib/familias';
 import { decirMinutos } from '../../../hooks/useReglasPedido';
@@ -17,7 +17,9 @@ import { IcoMas, IcoMenos, IcoVolver } from './iconos';
  * aquí solo se dibuja.
  */
 export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode }) {
-  const { resumen, seleccion, conocidos, armados, tasa, entrega, agencia, direccion, datos, reglas, whatsappTienda, error, textos } = c;
+  const { resumen, seleccion, conocidos, armados, entrega, agencia, direccion, datos, cotizacion, whatsappTienda, error, textos } = c;
+  const precio = cotizacion.datos;
+  const reglas = precio?.reglas;
   const elegidos = [...seleccion.entries()].map(([id, cantidad]) => ({ id, m: conocidos.get(id), cantidad }));
   const faltaEnvio = entrega === 'envio' && (!agencia.trim() || !direccion.trim());
   const listos = datosParaReservar(datos);
@@ -33,7 +35,6 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
         <p className="pub-prosa pub-pedido__intro">
           {resumen.textoCantidad}
           {resumen.descuento ? `, con ${formatearDescuento(resumen.descuento)} de descuento en joyería` : ''}.
-          {' '}Tres pasos y quedan apartados.
         </p>
 
         {error ? <ResumenErrores titulo="No se pudo apartar">{error}</ResumenErrores> : null}
@@ -42,8 +43,8 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
         <h2 className="pub-pedido__paso"><span aria-hidden="true">1</span> Tus piezas</h2>
         <ul className="pub-lineas">
           {elegidos.map(({ id, m, cantidad }) => {
-            const precio = resumen.precioDe.get(id) ?? m?.precio_usd ?? null;
-            const nombre = m ? nombreConVariante(m.nombre, m.variante) : 'Pieza';
+            const lineas = precio?.lineas.filter((l) => l.modelo_id === id) ?? [];
+            const nombre = m ? nombreConVariante(m.nombre, precio ? precio.variantes[id] : m.variante) : 'Pieza';
             const foto = m ? urlPublicaFoto(m.foto_thumb_path) : null;
             return (
               <li className="pub-linea" key={id}>
@@ -51,7 +52,9 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
                 <div className="pub-linea__cuerpo">
                   <p className="pub-linea__nombre">{nombre}</p>
                   <p className="pub-linea__precio">
-                    {precio !== null ? `${formatearBs(precioEnBs(precio, tasa))} c/u` : ''}
+                    {lineas.map((l, i) => (
+                      <span key={i} className="pub-linea__nota">{l.cantidad} × {formatearBs(bsDeBcv(l.precio_usd, precio!.tasa_bcv))} </span>
+                    ))}
                     {m ? <span className="pub-secundario"> · quedan {m.disponible}</span> : null}
                   </p>
                   {resumen.ofertaDe.has(id) ? (
@@ -76,9 +79,9 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
                   ) : null}
                 </div>
                 <div className="pub-contador pub-linea__contador">
-                  <button type="button" className="pub-icono" aria-label={`Quitar una de ${nombre}`} onClick={() => c.cambiar(id, cantidad - 1)}><IcoMenos /></button>
+                  <button type="button" className="pub-icono" aria-label={`Quitar una de ${nombre}`} disabled={c.reservando} onClick={() => c.cambiar(id, cantidad - 1)}><IcoMenos /></button>
                   <span className="pub-contador__n" aria-live="polite">{cantidad}</span>
-                  <button type="button" className="pub-icono" aria-label={`Agregar una de ${nombre}`} disabled={!m || cantidad >= m.disponible} onClick={() => c.cambiar(id, cantidad + 1)}><IcoMas /></button>
+                  <button type="button" className="pub-icono" aria-label={`Agregar una de ${nombre}`} disabled={c.reservando || !m || cantidad >= m.disponible} onClick={() => c.cambiar(id, cantidad + 1)}><IcoMas /></button>
                 </div>
               </li>
             );
@@ -87,19 +90,30 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
 
         <TusCodigos codigos={c.ofertas.codigos} estados={resumen.codigos} carrito={seleccion} alQuitar={c.ofertas.quitar} />
 
-        <div className="pub-pedido__total" aria-busy={resumen.calculando}>
+        <div className="pub-pedido__total" aria-busy={cotizacion.calculando} aria-live="polite">
           <div>
             <p className="pub-pedido__rotulo">Tu total</p>
-            <p className="pub-secundario pub-pedido__detalle">
-              {resumen.textoCantidad} por {formatearBs(precioEnBs(resumen.subtotal, tasa))}
-              {resumen.descuento ? ', menos el descuento por cantidad en joyas' : ''}
-              {resumen.conOferta ? `${resumen.descuento ? ' y' : ', menos'} tus códigos` : ''}
-            </p>
+            {cotizacion.calculando ? <p className="pub-secundario">Verificando precios y disponibilidad…</p> : null}
+            {cotizacion.error ? (
+              <>
+                <p role="alert">{cotizacion.error}</p>
+                <button type="button" className="pub-enlace" onClick={cotizacion.actualizar}>Volver a cotizar</button>
+              </>
+            ) : null}
+            {precio ? (
+              <p className="pub-secundario">
+                {resumen.textoCantidad}
+                {resumen.descuento ? ' · descuento por cantidad en joyas' : ''}
+                {resumen.conOferta ? ' · con tus códigos' : ''}
+              </p>
+            ) : null}
           </div>
-          <div className="pub-pedido__cifras">
-            <span className="pub-precio">{formatearBs(precioEnBs(resumen.totalUsd, tasa))}</span>
-            <span className="pub-precio pub-secundario">{formatearBcv(resumen.totalUsd)}</span>
-          </div>
+          {precio ? (
+            <div className="pub-pedido__cifras">
+              <span className="pub-precio">{formatearBs(precio.total_bs)}</span>
+              <span className="pub-precio pub-secundario">{formatearBcv(precio.total_usd)}</span>
+            </div>
+          ) : null}
         </div>
 
         <h2 className="pub-pedido__paso"><span aria-hidden="true">2</span> Tus datos</h2>
@@ -140,7 +154,7 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
           <p className="pub-prosa">
             {reglas
               ? `Tus piezas quedan guardadas a tu nombre ${decirMinutos(reglas.reserva_minutos)}. En la página de tu pedido pagas el total, o al menos el ${formatearDescuento(reglas.apartado_inicial_pct)} para apartarlas ${reglas.apartado_dias} días y pagar lo demás por partes. Si no terminas de pagar a tiempo, lo abonado no se devuelve y las piezas vuelven a la venta.`
-              : 'Tus piezas quedan guardadas a tu nombre mientras pagas. En la página de tu pedido pagas el total, o solo una parte para apartarlas unos días y pagar lo demás por partes; ahí te decimos cuánto y hasta cuándo.'}
+              : 'Las condiciones de pago aparecen al cotizar tus piezas.'}
             {whatsappTienda ? ' Ahí mismo nos avisas por WhatsApp con un toque.' : ''}
           </p>
         </div>
@@ -148,7 +162,7 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
         <div className="pub-pedido__acciones">
           <button
             type="button" className="pub-boton pub-boton--ancho"
-            disabled={c.reservando || resumen.piezas === 0 || !listos || faltaEnvio}
+            disabled={c.reservando || !precio || !listos || faltaEnvio}
             onClick={() => void c.reservar()}
           >
             {c.reservando ? 'Apartando' : 'Apartar mis piezas'}

@@ -694,3 +694,9 @@ Pedida el 09/11/2026: el inicio del catálogo es una vitrina que se recorre baja
 - **Don't** poner el logo de SGS ni reproducir certificados del proveedor en piezas de la marca.
 - **Don't** poner texto encima de una foto de la landing: el contraste dependería de la foto que suba el dueño.
 - **Don't** mover nada en la landing con otra propiedad que `transform` y `opacity`, ni dejarla moverse con `prefers-reduced-motion`.
+
+## Administración
+
+La barra lateral reúne Inicio, Dinero, Ventas y pedidos, Mercancía, Clientes y cobros, Plan y precios, y Configuración. En móvil aparecen Inicio, Dinero, Ventas, Stock y Más. Los enlaces de cada destino van junto al contenido.
+
+Inicio presenta cifras enlazadas y tareas ordenadas por urgencia. Dinero muestra el período, la moneda y el resumen antes de los controles de fecha y Excel. Los enlaces de una banda oscura usan crema y reciben foco en oro arena. Los controles de Dinero mantienen su nombre accesible y envuelven su texto cuando lo requiere el ancho.

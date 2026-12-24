@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Monograma, Wordmark } from '../componentes/Marca';
 import { Aviso, Campo, Cargando } from '../componentes/Piezas';
 import { cerrarSesion, entrarConCodigo } from '../lib/auth';
 import { hayConfiguracion } from '../lib/supabase';
 import { useSesion } from '../hooks/useSesion';
+
+import { destinoTrasEntrar } from '../lib/menu';
 
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'borrar', '0', 'entrar'];
 
@@ -19,6 +21,7 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'borrar', '0', 'ent
  */
 export function Entrar() {
   const { sesion, perfil, cargando: cargandoSesion, errorPerfil } = useSesion();
+  const { state } = useLocation();
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
@@ -43,7 +46,7 @@ export function Entrar() {
   }
 
   if (sesion && perfil?.activo && !cargandoSesion && !errorPerfil) {
-    return <Navigate to={perfil.rol === 'admin' ? '/admin/inventario' : '/venta'} replace />;
+    return <Navigate to={destinoTrasEntrar(state?.desde, perfil.rol === 'admin')} replace />;
   }
 
   function tecla(t: string) {
