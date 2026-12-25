@@ -399,6 +399,15 @@
 .guia-rv__acepto input { margin-top: 2px; }
 .guia-rv__acepto--error input { outline: 2px solid var(--error); outline-offset: 2px; }
 .guia-rv__enviar { margin-top: var(--e-5); }
+.guia-rv__enviar .boton,
+.guia-rv__acciones .etiqueta {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.guia-rv__acciones .etiqueta { margin-inline: 0; }
+.guia-rv__enviar .boton { padding-block: var(--e-3); }
 .guia-rv__despues ol { margin: 0; padding-left: var(--e-5); font-size: var(--t-16); line-height: 1.55; color: var(--texto); }
 .guia-rv__despues li + li { margin-top: var(--e-2); }
 

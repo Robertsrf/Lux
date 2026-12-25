@@ -362,8 +362,10 @@ async function main() {
     vvP.error ? 'rechazada ' + vvP.error.code : (vvP.data?.length ?? 0) + ' filas');
   // La clienta que va a pagar ve a donde: cedula, telefono y banco.
   const pagoP = await P.from('textos').select('clave, valor').like('clave', 'pago_movil_%');
-  dice(!pagoP.error && (pagoP.data?.length ?? 0) === 3, 'los datos del pago movil, sin sesion',
-    pagoP.error ? 'ERROR ' + pagoP.error.code : (pagoP.data?.length ?? 0) + ' de 3');
+  const camposPago = ['banco', 'cedula', 'telefono', 'titular'];
+  dice(!pagoP.error && pagoP.data?.length === camposPago.length &&
+    camposPago.every(c => pagoP.data.some(d => d.clave === 'pago_movil_' + c)), 'los datos del pago movil, sin sesion',
+    pagoP.error ? 'ERROR ' + pagoP.error.code : (pagoP.data?.length ?? 0) + ' de ' + camposPago.length);
   // Los abonos: ella los lee (son su trabajo en Pedidos); sin sesion, nada.
   const abV = await V.from('v_abonos').select('venta_id, monto_bs, monto_bcv, referencia').limit(1);
   dice(!abV.error, 'v_abonos, los pagos por partes', abV.error ? 'ERROR ' + abV.error.code : 'responde');
@@ -1333,7 +1335,7 @@ async function main() {
       dice(r.error?.code === '42501', `${t}: ella no la lee en crudo`, r.error ? 'rechazada ' + r.error.code : 'LA DEJO LEER');
     }
     const LLAMADAS = [
-      ['admin_guardar_tipo', { p_clave: 'prueba', p_singular: 'Prueba', p_plural: 'Pruebas', p_orden: 99, p_con_descuento: false, p_materiales: null, p_campos: [] }],
+      ['admin_guardar_tipo', { p_clave: 'prueba', p_singular: 'Prueba', p_plural: 'Pruebas', p_con_descuento: false, p_materiales: null, p_campos: [] }],
       ['admin_borrar_tipo', { p_clave: 'prueba' }],
       ['admin_guardar_ficha_producto', { p_familia: -1, p_descripcion: null, p_valores: {}, p_fotos: [] }],
     ];

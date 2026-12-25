@@ -49,3 +49,8 @@ html.rv-panel {
 .rv-inicio-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-3); margin-bottom: var(--e-6); }
 .rv-inicio-acciones .boton { min-height: 56px; width: 100%; }
 .rv-inicio-acciones__vender { font-size: var(--t-16); }
+@media (max-width: 420px) {
+  .rv-inicio-acciones { grid-template-columns: 1fr; }
+  .tabla.rv-meses :is(td, th) { white-space: normal; padding-inline: var(--e-1); }
+  .tabla.rv-meses .precio { overflow-wrap: anywhere; }
+}

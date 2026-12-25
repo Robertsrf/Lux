@@ -180,8 +180,7 @@ desde una pestaña desactualizada, doble abono y doble confirmación. En el
 ejemplo de tres piezas de $10 BCV con $25 BCV recibidos, las salidas son $5
 y $10 BCV. Quedan una pieza, $10 BCV de pago neto y deuda de cero.
 
-Publicación pendiente. Aplicar #85 y #86 en ese orden antes de publicar la
-interfaz de la rama y correr la verificación con un Supabase de ensayo.
+Los SQL #85 a #95 se aplicaron el 25/12/2026. Ver el [cierre de las fases 12 y 13](docs/fases/2026-12-auditoria/cierre-fases-12-y-13.md).
 
 ### Dependencias
 

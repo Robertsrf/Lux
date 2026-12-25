@@ -173,9 +173,7 @@ PIN nuevo.
 
 **El código del administrador ve costos, márgenes y puede retirar inventario.**
 Usa el generador del gestor de contraseñas para crear una contraseña distinta
-de 24 caracteres con letras y números para cada administrador. La pantalla
-acepta contraseñas desde 16 caracteres con algún carácter distinto de un
-dígito. El cambio efectivo se hace en Supabase Auth.
+de 24 caracteres con letras y números para cada administrador. Durante la transición, Supabase Auth sigue validando las claves vigentes. Al completar la rotación, aplica la longitud mínima en Auth.
 
 **Los revendedores no son usuarios de Supabase y no se crean aquí.** Se crean en
 la pantalla **Revendedores** del administrador, que da a cada uno su código de
@@ -203,11 +201,11 @@ pública; quien es lo dice su testigo). Sin publicarla, Mi catálogo dice
 "Todavía no se puede subir desde aquí: mándale tu logo a Lux por WhatsApp" y
 el dueño lo sigue subiendo en Revendedores, como antes.
 
-### 3.3 Auth y rotación antes de publicar el #85
+### 3.3 Auth y rotación de credenciales del personal
 
 1. En **Authentication → Sign In / Providers**, desactiva **Allow new users to sign up** y mantén apagadas las sesiones anónimas. El alta de administradores y la función `vendedoras` usan la administración de Auth. Prueba el alta desde Vendedoras en ensayo tras cambiar el ajuste. [Configuración de Auth](https://supabase.com/docs/guides/auth/general-configuration)
 2. En **Authentication → Auth Hooks**, revisa **Before User Created**, **Custom Access Token** y, si existe en el plan, **Password Verification Attempt**. Registra cuáles están activos y confirma en ensayo que permiten altas administrativas y conservan el acceso de la encargada. En **Rate Limits**, registra el límite de inicio de sesión y renovación. Comprueba la respuesta 429 en ensayo antes de ajustar la cuota de la red de tienda. [Hooks de Auth](https://supabase.com/docs/guides/auth/auth-hooks) · [Límites de Auth](https://supabase.com/docs/guides/auth/rate-limits)
-3. Rota las contraseñas de administración antes de publicar el frontend. Usa la administración de Auth o `auth.admin.updateUserById` desde un entorno privado con los valores obtenidos del gestor de secretos en tiempo de ejecución. Comprueba cada acceso con la contraseña nueva en una ventana privada y cierra globalmente las sesiones anteriores. Si sospechas que una cuenta quedó expuesta, pausa primero su perfil para cortar las peticiones con tokens de acceso aún vigentes. [Administración de usuarios](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid) · [Cierre de sesión](https://supabase.com/docs/guides/auth/signout)
+3. Rota las contraseñas de administración en una ventana coordinada con ambos administradores. Roberts autorizó conservar el acceso actual durante la transición el 24/12/2026. Usa la administración de Auth o `auth.admin.updateUserById` desde un entorno privado con los valores obtenidos del gestor de secretos en tiempo de ejecución. Comprueba cada acceso con la contraseña nueva en una ventana privada y cierra globalmente las sesiones anteriores. Si sospechas que una cuenta quedó expuesta, pausa primero su perfil para cortar las peticiones con tokens de acceso aún vigentes. [Administración de usuarios](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid) · [Cierre de sesión](https://supabase.com/docs/guides/auth/signout)
 4. Para la encargada, usa **Vendedoras → PIN nuevo** y confirma el acceso con su código personal. En el perfil de cuatro dígitos, esta acción asigna un número y cambia el correo de acceso, conservando el historial. Aplica una longitud mínima global de 16 en Auth después de la transición. El código personal en pantalla tiene ocho dígitos y su contraseña derivada tiene 16 caracteres. Las reglas globales de composición deben ser compatibles con la contraseña que genera Vendedoras.
 5. En el SQL Editor, toma una lectura de los permisos y los perfiles antes y después de ejecutar la migración. La consulta de perfiles devuelve solo conteos. En la consulta de ventas se esperan `false` en las cuatro columnas de escritura para ambos roles después del #85.
 

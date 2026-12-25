@@ -1867,8 +1867,10 @@ y fechas**: ni gastos, ni lo que deja cada pieza, ni la meta de ganancia del due
 
 ## Antes de publicar
 
+El 25/12/2026 se aplicaron los SQL #85 a #95. La rotación del personal sigue pendiente por decisión del dueño. Ver [pruebas y recuperación](docs/fases/2026-12-auditoria/cierre-fases-12-y-13.md).
+
 ```bash
-npm run verificar     # 489 comprobaciones con las dos sesiones (496 con LUX_REVENDEDOR). Sale 1 si algo se abrió.
+npm run verificar     # 501 comprobaciones en el ensayo del 24/12 con dos sesiones. Sale 1 si algo se abrió.
 npm run pruebas       # lo que no es base: `lib/ofertas.ts`, `lib/dominio.ts`, el tema del revendedor y su logo, la tarjeta y el reenvío, y los guiones de scripts/
 npm run build         # tsc --noEmit + vite build
 npx wrangler@4.157.0 deploy --dry-run   # si tocaste wrangler.jsonc o cloudflare/

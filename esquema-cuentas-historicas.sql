@@ -998,7 +998,7 @@ grant execute on function public.operar_venta(text, uuid, jsonb) to authenticate
 
 -- El token del pedido delimita también el reintento de su reporte público.
 
-create or replace view public.v_recuperacion with (security_invoker=off) as
+create or replace view lux_interno.recuperacion as
 with patrimonio as (
   select coalesce(sum(bcv) filter(where concepto='mercancia'),0) as mercancia_bcv,
          coalesce(sum(binance) filter(where concepto='mercancia'),0) as mercancia_binance,
@@ -1060,6 +1060,21 @@ select round(p.mercancia_bcv,2) as invertido_mercancia_usd,
        v.sin_costo as piezas_vendidas_sin_costo, v.sin_empaque as piezas_vendidas_sin_empaque
   from patrimonio p cross join stock s cross join ventas v cross join gastos g cross join plan pl
  where es_admin();
+
+-- La recuperación necesita auxiliares contables que no pueden invocarse
+-- desde la API. Comprobar al administrador antes de consultar las cifras.
+create or replace function lux_interno.recuperacion_admin()
+returns setof lux_interno.recuperacion
+language plpgsql stable security definer set search_path = pg_catalog, public as $$
+begin
+  if public.es_admin() then
+    return query select * from lux_interno.recuperacion;
+  end if;
+end $$;
+revoke all on function lux_interno.recuperacion_admin() from public, anon, authenticated;
+grant execute on function lux_interno.recuperacion_admin() to authenticated;
+create or replace view public.v_recuperacion with (security_invoker=off) as
+select * from lux_interno.recuperacion_admin();
 
 revoke all on all tables in schema lux_interno from public, anon, authenticated;
 

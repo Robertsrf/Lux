@@ -147,7 +147,12 @@ test('devoluciones propias y conciliación de tesorería sobre las 90 migracione
     await aplicar(id2,50,'Factura 2');
     await fila("select admin_asignar_movimiento_tesoreria($1,'anotado',$2)",[bs,id2]);
 
+    await como(admin,'authenticated');
+    assert.ok(await fila('select * from v_recuperacion'));
     await como(vendedora,'authenticated');
+    assert.equal(await fila('select * from v_recuperacion'), undefined);
+    await fila('select * from v_abonos_detalle limit 1');
+    await assert.rejects(() => fila('select * from lux_interno.recuperacion'), /permission denied/);
     await assert.rejects(() => fila('select admin_conciliacion_tesoreria(null,null)'), /administrador/);
     await assert.rejects(() => aplicar(id1,50,'Factura 1'), /administrador/);
   });

@@ -156,7 +156,7 @@ export function Inicio() {
       {cobertura ? <Banda
         etiqueta="Avance de la meta mensual"
         cifra={cobertura.piezas_vendidas == null ? '—' : formatearEntero(cobertura.piezas_vendidas)}
-        moneda="piezas vendidas"
+        moneda={cobertura.piezas_vendidas === 1 ? 'pieza vendida' : 'piezas vendidas'}
         progreso={cubierto == null ? null : {
           texto: 'Cobertura del presupuesto de Costos',
           valor: formatearPorcentaje(cubierto, 0),

@@ -1151,6 +1151,10 @@ AS $fn$
      and c.fecha between p_desde and p_hasta;
 $fn$;
 
+-- Las vistas verifican EXECUTE con el rol de la sesión. El esquema privado
+-- sigue sin USAGE para los roles de la API.
+grant execute on function lux_interno.devuelto_bcv(bigint,bigint,bigint,timestamptz) to authenticated;
+
 create or replace view public.abonos_saldo
 with (security_invoker = off) as
 SELECT id,

@@ -19,7 +19,7 @@ function correoDesdeUsuario(usuario: string): string {
  * probarlas todas contra Supabase. No es un secreto fuerte y no pretende serlo.
  *
  * Lo que lo hace aceptable:
- *  - Los administradores NO usan PIN: usan contrasena larga real. Los costos,
+ *  - Al rotar las claves, usa contraseñas largas para administración. Los costos,
  *    los lotes y los margenes viven detras de esa puerta, no de esta.
  *  - El alcance maximo de la vendedora es leer `v_catalogo_venta` y registrar
  *    ventas. No puede leer costos ni borrar nada: lo impide RLS, no el PIN.
@@ -59,10 +59,7 @@ export async function entrarConCodigo(codigo: string) {
       password: contrasenaDesdePin(limpio),
     });
   }
-  if (limpio.length < 16 || /^\d+$/.test(limpio)) {
-    return { error: { message: 'Revisa tu código. La contraseña de administración tiene al menos 16 caracteres.' } };
-  }
-
+  // Durante la rotación, Auth sigue validando los códigos administrativos vigentes.
   // Si Auth limita los intentos o falla la conexión, termina aquí.
   const respuesta = await supabase.auth.signInWithPassword({
     email: correoDesdeUsuario('admin'),

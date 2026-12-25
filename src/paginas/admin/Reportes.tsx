@@ -270,7 +270,7 @@ export function Reportes() {
           </div>
           {actual.costoPendiente || actual.empaquePendiente ? (
             <div className="tablero__meta">
-              {actual.costoPendiente} piezas con costo pendiente · {actual.empaquePendiente} con empaque pendiente
+              {actual.costoPendiente} {actual.costoPendiente === 1 ? 'pieza' : 'piezas'} con costo pendiente · {actual.empaquePendiente} con empaque pendiente
             </div>
           ) : null}
           <div className="tablero__meta"><Comparacion ahora={actual.deja} antes={anterior.deja} dias={dias} /></div>
