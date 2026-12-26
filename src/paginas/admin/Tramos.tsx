@@ -91,7 +91,7 @@ export function Tramos() {
       <div className="encabezado-pagina">
         <div>
           <h1>Tramos de mayoreo</h1>
-          <p>Desde cuantas piezas aplica cada descuento. Es solo para joyas: relojes, carteras y perfumes van a su etiqueta.</p>
+          <p>Desde cuántas piezas aplica cada descuento. Es solo para joyas: relojes, carteras y perfumes van a su etiqueta.</p>
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export function Tramos() {
         <h2>Agregar tramo</h2>
         <hr className="divisor" />
         <div className="fila">
-          <Campo etiqueta="Desde cuantas piezas" htmlFor="t-min">
+          <Campo etiqueta="Desde cuántas piezas" htmlFor="t-min">
             <input id="t-min" type="number" min="1" step="1" required value={minPiezas} onChange={(e) => setMinPiezas(e.target.value)} />
           </Campo>
           <Campo etiqueta="Descuento %" htmlFor="t-desc" pista="Sobre el total de lo que elija, no sobre cada pieza por separado.">

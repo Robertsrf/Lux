@@ -131,6 +131,7 @@
 .cuentas__frase-grande strong { font-family: var(--fuente-display); font-weight: 600; }
 
 @media (max-width: 900px) {
+  .cuentas .encabezado-pagina { align-items: flex-start; }
   .cuentas__metodo select, .cuentas__metodo input { min-width: 0; flex: 1; }
   .cuentas__metodo { flex: 1 1 100%; }
   .cuentas__paso { grid-template-columns: minmax(0, 1fr) auto; }

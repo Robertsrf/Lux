@@ -187,7 +187,7 @@ export function Lotes() {
       <div className="encabezado-pagina">
         <div>
           <h1>Lotes</h1>
-          <p>Cada lote sella la tasa Binance del día de compra. Ese costo queda congelado en dolares para siempre.</p>
+          <p>Cada lote sella la tasa Binance del día de compra. Ese costo queda congelado en dólares para siempre.</p>
         </div>
         <button type="button" className="boton" aria-expanded={formAbierto} aria-controls="form-lote"
           onClick={() => { setForm({ ...FORM_VACIO, fecha_llegada: HOY() }); setFormAbierto((v) => !v); }}>
@@ -433,7 +433,7 @@ export function Lotes() {
             <tfoot>
               <tr>
                 <td colSpan={8}>
-                  Bultos del ultimo lote: {formatearEntero((lotes[0]?.piezas_mercancia ?? 0) + (lotes[0]?.unidades_exhibidores ?? 0))} ·
+                  Bultos del último lote: {formatearEntero((lotes[0]?.piezas_mercancia ?? 0) + (lotes[0]?.unidades_exhibidores ?? 0))} ·
                   el CAPEX no se carga al costo de las joyas
                 </td>
               </tr>
