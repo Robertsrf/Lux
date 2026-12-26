@@ -20,16 +20,20 @@ export function Configuracion() {
       </label>
       <nav className="admin-modulos" aria-label="Módulos de configuración">
         {visibles.map((m) => (
-          <Link to={m.a} key={m.a} className="admin-indicador">
-            <Icono nombre={m.icono} />
-            {m.texto}
+          <Link to={m.a} key={m.a} className="admin-indicador admin-modulo">
+            <span className="admin-modulo__icono" aria-hidden="true"><Icono nombre={m.icono} /></span>
+            <span className="admin-modulo__nombre">{m.texto}</span>
+            <Icono nombre="adelante" className="icono icono--sm admin-modulo__flecha" />
           </Link>
         ))}
       </nav>
       {(!q || normalizar('Respaldos').includes(q)) ? (
-        <details className="tarjeta cuentas__gaveta">
-          <summary>Respaldos</summary>
-          <p>El respaldo de datos y fotos se genera desde el repositorio de Lux con <code>npm run respaldo</code>.</p>
+        <details className="tarjeta cuentas__gaveta" style={{ marginTop: 'var(--e-5)' }}>
+          <summary>
+            <span>Respaldos</span>
+            <Icono nombre="chevron" className="icono icono--sm plegable__flecha" />
+          </summary>
+          <p style={{ marginTop: 'var(--e-3)' }}>El respaldo de datos y fotos se genera desde el repositorio de Lux con <code>npm run respaldo</code>.</p>
         </details>
       ) : null}
       {visibles.length === 0 && !normalizar('Respaldos').includes(q) ? <p role="status">No hay módulos que coincidan con la búsqueda.</p> : null}

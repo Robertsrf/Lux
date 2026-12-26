@@ -162,9 +162,9 @@ export function Inicio() {
           valor: formatearPorcentaje(cubierto, 0),
           pct: cubierto,
         }}
-        detalle={<Link to="/admin/costos">{cobertura.piezas_faltantes
-          ? 'Faltan ' + formatearEntero(cobertura.piezas_faltantes) + ' para cubrir el presupuesto. Ver plan'
-          : 'Ver el plan de ventas'}</Link>}
+        detalle={<Link className="banda__accion" to="/admin/costos">{cobertura.piezas_faltantes
+          ? 'Faltan ' + formatearEntero(cobertura.piezas_faltantes) + ' para cubrir el presupuesto · Ver plan'
+          : 'Ver el plan de ventas'}<Icono nombre="adelante" className="icono icono--sm" /></Link>}
       /> : null}
     </div>
   );

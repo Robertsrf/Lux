@@ -172,10 +172,13 @@ export function Ayuda({ titulo, children, abierta = false }: {
   return (
     <details className="ayuda" open={abierta}>
       <summary className="ayuda__titulo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.2 2.4c-.5.2-.7.6-.7 1.1v.5M12 16.5h.01" />
         </svg>
-        {titulo}
+        <span className="plegable__texto">{titulo}</span>
+        <svg className="plegable__flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </summary>
       <div className="ayuda__cuerpo">{children}</div>
     </details>
@@ -203,14 +206,17 @@ export function Filtros({ activos = 0, children }: { activos?: number; children:
   return (
     <details className="filtros" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)}>
       <summary className="filtros__titulo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 6h16 M7 12h10 M10 18h4" />
         </svg>
-        Filtrar
+        <span className="plegable__texto">Filtrar</span>
         {/* Cuantos hay puestos, para que plegado no esconda que la lista
             esta recortada. Sin esto, cerrar el panel deja a alguien
             buscando una pieza que un filtro olvidado le esta tapando. */}
         {activos > 0 ? <span className="filtros__cuenta">{activos}</span> : null}
+        <svg className="plegable__flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </summary>
       <div className="filtros__cuerpo">{children}</div>
     </details>

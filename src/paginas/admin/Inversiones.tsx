@@ -230,18 +230,19 @@ export function Inversiones() {
           No toca los precios: se paga con lo que sobra de las ventas, y la ves subir en la barra de arriba.
         </p>
 
+        <div className="fila" style={{ marginTop: 'var(--e-4)' }}>
+          <Campo etiqueta="Tasa BCV del pago" htmlFor="inv-tasa-bcv">
+            <input id="inv-tasa-bcv" inputMode="decimal" value={tasaBcv} onChange={(e) => setTasaBcv(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Tasa Binance del pago" htmlFor="inv-tasa-binance">
+            <input id="inv-tasa-binance" inputMode="decimal" value={tasaBinance} onChange={(e) => setTasaBinance(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Referencia del pago" htmlFor="inv-comprobante">
+            <input id="inv-comprobante" value={comprobante} onChange={(e) => setComprobante(e.target.value)} maxLength={120} />
+          </Campo>
+        </div>
+
         <div className="acciones">
-          <div className="fila">
-            <Campo etiqueta="Tasa BCV del pago" htmlFor="inv-tasa-bcv">
-              <input id="inv-tasa-bcv" inputMode="decimal" value={tasaBcv} onChange={(e) => setTasaBcv(e.target.value)} />
-            </Campo>
-            <Campo etiqueta="Tasa Binance del pago" htmlFor="inv-tasa-binance">
-              <input id="inv-tasa-binance" inputMode="decimal" value={tasaBinance} onChange={(e) => setTasaBinance(e.target.value)} />
-            </Campo>
-            <Campo etiqueta="Referencia del pago" htmlFor="inv-comprobante">
-              <input id="inv-comprobante" value={comprobante} onChange={(e) => setComprobante(e.target.value)} maxLength={120} />
-            </Campo>
-          </div>
           <button type="submit" className="boton">Agregar</button>
         </div>
       </form>

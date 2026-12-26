@@ -87,7 +87,7 @@ export function Tramos() {
   if (cargando) return <Cargando texto="Cargando tramos" />;
 
   return (
-    <div className="pagina pagina--angosta">
+    <div className="pagina">
       <div className="encabezado-pagina">
         <div>
           <h1>Tramos de mayoreo</h1>

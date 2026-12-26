@@ -239,7 +239,11 @@ export function Credito() {
 
             {abiertaEsta ? (
               <>
-                <p><Link to={`/clientes/${d.cliente_id}`}>Ver su ficha</Link></p>
+                <p style={{ marginBottom: 'var(--e-3)' }}>
+                  <Link className="boton boton--secundario boton--pequeno" to={`/clientes/${d.cliente_id}`}>
+                    Ver su ficha
+                  </Link>
+                </p>
                 <InventarioDeRevendedor clienteId={d.cliente_id} />
                 {d.ventas.map((v) => (
                   <VentaDeCredito

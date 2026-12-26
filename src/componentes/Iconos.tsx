@@ -13,7 +13,8 @@ export type NombreIcono =
   | 'conteo' | 'pedidos' | 'verificacion' | 'vitrina' | 'salir' | 'mas'
   | 'clientes' | 'agregar' | 'quitar' | 'mover' | 'revendedores' | 'vendedoras' | 'caja'
   | 'capacitacion' | 'volver' | 'inicio' | 'flujo'
-  | 'acero' | 'oro' | 'sello' | 'pausa' | 'reproducir' | 'atras' | 'adelante';
+  | 'acero' | 'oro' | 'sello' | 'pausa' | 'reproducir' | 'atras' | 'adelante'
+  | 'chevron' | 'flechaDer' | 'descargar';
 
 const TRAZOS: Record<NombreIcono, string> = {
   inventario: 'M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z M3.5 7.5 12 12l8.5-4.5 M12 12v9',
@@ -71,6 +72,9 @@ const TRAZOS: Record<NombreIcono, string> = {
   reproducir: 'M8 5.5v13l10.5-6.5L8 5.5Z',
   atras:      'M14.5 5.5 8 12l6.5 6.5',
   adelante:   'M9.5 5.5 16 12l-6.5 6.5',
+  chevron:    'M6 9l6 6 6-6',
+  flechaDer:  'M5 12h14 M13 6l6 6-6 6',
+  descargar:  'M12 4v11 M7.5 11.5 12 16l4.5-4.5 M4 19h16',
 };
 
 export function Icono({ nombre, className = 'icono' }: { nombre: NombreIcono; className?: string }) {
@@ -80,7 +84,7 @@ export function Icono({ nombre, className = 'icono' }: { nombre: NombreIcono; cl
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1.65}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

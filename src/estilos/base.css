@@ -113,7 +113,7 @@ button:disabled { cursor: not-allowed; }
 
 /* --- Armazon: barra lateral en escritorio, superior en movil --------- */
 
-.armazon { display: grid; grid-template-columns: 244px 1fr; min-height: 100%; }
+.armazon { display: grid; grid-template-columns: 244px 1fr; min-height: 100%; overflow-x: clip; }
 
 /* La barra de abajo y su hoja son solo del telefono. En escritorio manda la
    barra lateral, donde caben las trece secciones con su nombre entero. */
@@ -195,7 +195,7 @@ button:disabled { cursor: not-allowed; }
 
 /* --- Contenido ------------------------------------------------------- */
 
-.contenido { min-width: 0; }
+.contenido { min-width: 0; overflow-x: clip; }
 
 .pagina { max-width: 1180px; margin: 0 auto; padding: var(--e-6) var(--e-6) var(--e-8); }
 .pagina--angosta { max-width: 700px; }
@@ -266,8 +266,10 @@ button:disabled { cursor: not-allowed; }
 }
 .dato__valor--grande { font-size: var(--t-28); }
 
-.tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--e-4); }
+.tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: var(--e-4); }
 .tablero__celda {
+  min-width: 0;
+  overflow-wrap: break-word;
   padding: var(--e-5);
   background: var(--superficie);
   border: 1px solid var(--linea-suave);
@@ -281,9 +283,9 @@ button:disabled { cursor: not-allowed; }
   color: var(--texto-fuerte);
 }
 .tablero__meta { font-size: var(--t-12); color: var(--texto-secundario); margin-top: var(--e-2); }
-/* Una cifra en dolares lleva su moneda detras ("$1.240 BCV"): a 40 px no
-   cabe en una celda de 160. Baja un paso de la escala, no inventa uno. */
-.tablero__cifra--dinero { font-size: var(--t-28); }
+/* Una cifra en dolares lleva su moneda detras ("$1.240 BCV"): fluido en
+   pantallas estrechas para nunca desbordar su tarjeta ni el viewport. */
+.tablero__cifra--dinero { font-size: clamp(20px, 5.2vw, var(--t-28)); line-height: 1.12; }
 
 /* Contra el periodo anterior. El signo y las palabras cargan el mensaje; el
    color solo acompaña. */
@@ -309,6 +311,19 @@ button:disabled { cursor: not-allowed; }
 .campo { display: block; margin-bottom: var(--hueco-campos); }
 .fila > .campo { margin-bottom: 0; }
 .campo:last-child { margin-bottom: 0; }
+
+label.campo {
+  display: flex; flex-direction: column; gap: var(--e-2);
+  font-size: var(--t-12); font-weight: 500;
+  text-transform: uppercase; letter-spacing: var(--tracking);
+  line-height: 1.3;
+  color: var(--texto-secundario);
+}
+label.campo input,
+label.campo select,
+label.campo textarea {
+  text-transform: none; letter-spacing: normal; font-weight: 400;
+}
 
 .campo > label {
   display: flex; align-items: flex-end;
@@ -356,40 +371,48 @@ input:disabled, select:disabled, textarea:disabled {
 }
 input[type='number'] { font-variant-numeric: tabular-nums; }
 input[type='file'] {
-  padding: var(--e-3) var(--e-4);
-  font-size: var(--t-14);
-  min-height: auto;
+  padding: var(--e-2) var(--e-3);
+  font-size: var(--t-12);
+  line-height: 1.4;
+  min-height: var(--alto-control);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--texto-secundario);
   background: var(--panel);
   border-style: dashed;
   border-radius: var(--radio-md);
+  cursor: pointer;
 }
 /* El boton de dentro lo dibuja el navegador, y venia con la cara del
    sistema operativo en medio de una pantalla donde todo lo demas es de la
    casa. Se le pone la misma ropa que a `.boton--secundario`. */
 input[type='file']::file-selector-button {
   margin-right: var(--e-3);
-  padding: 0 var(--e-4);
-  min-height: 36px;
+  padding: 0 var(--e-3);
+  min-height: 34px;
   font-family: var(--fuente-ui);
   font-size: 11px; font-weight: 500;
-  text-transform: uppercase; letter-spacing: var(--tracking);
-  color: var(--texto);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--verde-profundo);
   background: var(--superficie);
   border: 1px solid var(--linea);
   border-radius: var(--radio-pill);
+  box-shadow: var(--sombra-1);
   cursor: pointer;
-  transition: border-color var(--rapido), background var(--rapido);
+  transition: border-color var(--rapido), background var(--rapido), color var(--rapido);
 }
-input[type='file']::file-selector-button:hover { border-color: var(--salvia); }
+input[type='file']::file-selector-button:hover {
+  border-color: var(--verde-profundo);
+  background: var(--verde-suave);
+}
 textarea { padding: var(--e-3) var(--e-4); min-height: 88px; line-height: 1.45; resize: vertical; }
 
 select {
   padding-right: var(--e-7);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--salvia-texto) 50%),
-    linear-gradient(135deg, var(--salvia-texto) 50%, transparent 50%);
-  background-position: calc(100% - 20px) calc(50% + 2px), calc(100% - 15px) calc(50% + 2px);
-  background-size: 5px 5px, 5px 5px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23506664' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-size: 16px 16px;
   background-repeat: no-repeat;
 }
 
@@ -408,7 +431,7 @@ select {
   padding: 0 var(--e-5);
   font-family: var(--fuente-ui);
   font-size: var(--t-12); font-weight: 500;
-  text-transform: uppercase; letter-spacing: var(--tracking);
+  text-transform: uppercase; letter-spacing: 0.09em;
   text-decoration: none; white-space: nowrap;
   color: var(--crema);
   background: var(--verde-profundo);
@@ -421,16 +444,16 @@ select {
 .boton:hover:not(:disabled) {
   background: var(--tinta); border-color: var(--tinta);
   box-shadow: var(--sombra-2);
-  transform: translateY(-1px);
+  transform: translateY(-1.5px);
 }
-.boton:active:not(:disabled) { transform: translateY(0); box-shadow: var(--sombra-1); }
+.boton:active:not(:disabled) { transform: translateY(0) scale(0.985); box-shadow: var(--sombra-1); }
 .boton:disabled { opacity: 0.42; box-shadow: none; }
 
 .boton--secundario {
-  background: var(--superficie); color: var(--texto); border-color: var(--linea);
+  background: var(--superficie); color: var(--verde-profundo); border-color: var(--linea);
 }
 .boton--secundario:hover:not(:disabled) {
-  background: var(--verde-suave); border-color: var(--salvia); color: var(--texto-fuerte);
+  background: var(--verde-suave); border-color: var(--verde-profundo); color: var(--tinta);
 }
 
 /* El oro es borde de confirmacion, nunca relleno. */
@@ -438,7 +461,8 @@ select {
 .boton--confirmar:hover:not(:disabled) { border-color: var(--oro-arena); box-shadow: var(--anillo-oro), var(--sombra-2); }
 
 .boton--peligro {
-  background: var(--superficie); color: var(--error);
+  background: color-mix(in srgb, var(--error) 4%, var(--superficie));
+  color: var(--error);
   border-color: color-mix(in srgb, var(--error) 35%, transparent);
 }
 .boton--peligro:hover:not(:disabled) { background: var(--error); border-color: var(--error); color: var(--crema); }
@@ -447,7 +471,7 @@ select {
 .boton--icono { padding: 0; width: var(--alto-control); }
 
 .acciones {
-  display: flex; flex-wrap: wrap; gap: var(--e-3);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3);
   margin-top: var(--e-5); padding-top: var(--e-5);
   border-top: 1px solid var(--linea-suave);
 }
@@ -518,6 +542,7 @@ select {
 /* --- Tablas: bordes suaves, sin lineas duras ------------------------- */
 
 .tabla-envoltura {
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--linea-suave);
   border-radius: var(--radio-lg);
@@ -573,29 +598,44 @@ select {
 }
 
 table.tabla { width: 100%; border-collapse: collapse; font-size: var(--t-14); }
-table.tabla th {
+table.tabla thead th {
   position: sticky; top: 0; z-index: var(--z-cabecera-tabla);
   background: var(--verde-profundo);
   color: var(--crema);
-  font-size: var(--t-12); font-weight: 500;
-  text-transform: uppercase; letter-spacing: var(--tracking);
+  font-size: 11px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  line-height: 1.3;
   text-align: left;
-  padding: var(--e-3) var(--e-4);
-  white-space: nowrap;
+  vertical-align: bottom;
+  padding: var(--e-3) 12px;
+  white-space: normal;
 }
-table.tabla th:first-child { border-top-left-radius: var(--radio-lg); }
-table.tabla th:last-child  { border-top-right-radius: var(--radio-lg); }
+table.tabla thead th.num { white-space: normal; }
+table.tabla thead th:first-child { border-top-left-radius: var(--radio-lg); }
+table.tabla thead th:last-child  { border-top-right-radius: var(--radio-lg); }
+table.tabla tbody th,
+table.tabla tfoot th {
+  font-size: var(--t-14); font-weight: 500;
+  text-align: left;
+  color: var(--texto-fuerte);
+  padding: var(--e-3) 12px;
+  border-bottom: 1px solid var(--linea-suave);
+  vertical-align: middle;
+}
 table.tabla td {
-  padding: var(--e-3) var(--e-4);
+  padding: var(--e-3) 12px;
   border-bottom: 1px solid var(--linea-suave);
   vertical-align: middle;
 }
 table.tabla tbody tr { transition: background var(--rapido); }
 table.tabla tbody tr:hover { background: var(--verde-suave); }
-table.tabla tbody tr:last-child td { border-bottom: 0; }
-table.tabla tfoot td {
+table.tabla tbody tr:last-child td,
+table.tabla tbody tr:last-child th { border-bottom: 0; }
+table.tabla tfoot td,
+table.tabla tfoot th {
   background: var(--panel);
   border-top: 1px solid var(--linea);
+  border-bottom: 0;
   font-size: var(--t-12); font-weight: 500;
   text-transform: uppercase; letter-spacing: var(--tracking);
   color: var(--texto-secundario);
@@ -688,9 +728,10 @@ table.tabla tfoot td {
    ya es el plegable de la casa. */
 
 .filtros {
-  border: 1px solid var(--linea);
-  background: var(--panel);
-  border-radius: var(--radio-md);
+  border: 1px solid var(--linea-suave);
+  background: var(--superficie);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-1);
   margin-bottom: var(--e-5);
 }
 .filtros__titulo {
@@ -699,14 +740,14 @@ table.tabla tfoot td {
   min-height: var(--alto-control);
   font-family: var(--fuente-ui);
   font-size: var(--t-12); font-weight: 500;
-  text-transform: uppercase; letter-spacing: var(--tracking);
-  color: var(--texto-secundario);
+  text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--texto);
   list-style: none;
   border-radius: inherit;
   transition: color var(--rapido), background var(--rapido);
 }
 .filtros__titulo::-webkit-details-marker { display: none; }
-.filtros__titulo:hover { color: var(--texto); }
+.filtros__titulo:hover { color: var(--texto-fuerte); background: var(--verde-suave); }
 .filtros__titulo svg { width: 16px; height: 16px; flex: none; }
 /* Cuantos filtros hay puestos. Plegado, esto es lo unico que avisa de que
    la lista esta recortada. */
@@ -717,11 +758,19 @@ table.tabla tfoot td {
   background: var(--verde-profundo); color: var(--crema);
   font-size: 11px; letter-spacing: 0;
 }
-.filtros__cuerpo { padding: 0 var(--e-4) var(--e-4); }
+.filtros__cuerpo { padding: var(--e-3) var(--e-4) var(--e-4); }
 .filtros[open] .filtros__titulo {
   border-bottom: 1px solid var(--linea-suave);
-  border-radius: var(--radio-md) var(--radio-md) 0 0;
+  border-radius: var(--radio-lg) var(--radio-lg) 0 0;
 }
+.plegable__texto { flex: 1 1 auto; }
+.plegable__flecha {
+  margin-left: auto;
+  width: 16px; height: 16px; flex: none;
+  color: var(--salvia-texto);
+  transition: transform var(--rapido);
+}
+details[open] > summary .plegable__flecha { transform: rotate(180deg); }
 
 /* La paginacion de arriba solo existe en el telefono. En escritorio la de
    abajo se alcanza sin drama. */
@@ -1218,7 +1267,7 @@ table.tabla tfoot td {
   .paginacion--arriba { display: flex; margin-top: 0; margin-bottom: var(--e-4); }
 
   /* El contenido termina por encima de la barra, no debajo. */
-  .pagina { padding: var(--e-5) var(--e-4) calc(var(--e-7) + 92px + env(safe-area-inset-bottom, 0px)); }
+  .pagina { padding: var(--e-5) var(--e-4) calc(var(--e-7) + 108px + env(safe-area-inset-bottom, 0px)); }
   /* Y el carrito flota por encima de la barra, no encima de sus botones. */
   .barra-carrito { bottom: calc(var(--e-3) + 92px + env(safe-area-inset-bottom, 0px)); }
   .encabezado-pagina { flex-direction: column; align-items: flex-start; }
@@ -1227,6 +1276,8 @@ table.tabla tfoot td {
 }
 
 @media (max-width: 560px) {
+  .tablero { grid-template-columns: 1fr; }
+  .selector-periodo { border-radius: var(--radio-lg); }
   .rejilla-venta { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .barra-carrito { padding: var(--e-3); gap: var(--e-2); }
   .barra-carrito__total { font-size: var(--t-20); }
@@ -1539,25 +1590,27 @@ table.tabla tfoot td {
 /* --- Ayuda de pantalla ------------------------------------------------ */
 
 .ayuda {
-  border: 1px solid var(--linea);
-  background: var(--panel);
-  border-radius: var(--radio-md);
+  border: 1px solid var(--linea-suave);
+  background: var(--superficie);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-1);
   margin-bottom: var(--e-4);
 }
 .ayuda__titulo {
   display: flex; align-items: center; gap: var(--e-2);
   padding: var(--e-3) var(--e-4);
+  min-height: var(--alto-control);
   font-size: var(--t-12); font-weight: 500;
-  text-transform: uppercase; letter-spacing: var(--tracking);
-  color: var(--texto-secundario);
+  text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--texto);
   list-style: none;
   border-radius: inherit;
   transition: color var(--rapido), background var(--rapido);
 }
 .ayuda__titulo::-webkit-details-marker { display: none; }
-.ayuda__titulo:hover { color: var(--texto-fuerte); background: var(--panel-hondo); }
+.ayuda__titulo:hover { color: var(--texto-fuerte); background: var(--verde-suave); }
 .ayuda__titulo svg { width: 18px; height: 18px; flex: 0 0 auto; }
-.ayuda[open] .ayuda__titulo { color: var(--texto-fuerte); border-bottom: 1px solid var(--linea-suave); border-radius: var(--radio-md) var(--radio-md) 0 0; }
+.ayuda[open] .ayuda__titulo { color: var(--texto-fuerte); border-bottom: 1px solid var(--linea-suave); border-radius: var(--radio-lg) var(--radio-lg) 0 0; }
 
 .ayuda__cuerpo {
   padding: var(--e-4);
@@ -3798,7 +3851,7 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
    sobre panel, 4,5:1 medido). El verde queda para la Banda y las barras:
    un solo protagonista por pantalla. */
 .armazon .tabla-envoltura { border: 0; }
-.armazon table.tabla th,
+.armazon table.tabla thead th,
 .armazon .tabla thead .col-fija {
   background: var(--panel);
   color: var(--salvia-texto);
@@ -3832,8 +3885,38 @@ html.letra-grande .barra-carrito .boton { min-height: 56px; }
   overflow-wrap: anywhere;
 }
 .banda__moneda { font-family: var(--fuente-ui); font-size: var(--t-16); font-weight: 500; margin-left: var(--e-1); }
-.banda__detalle { font-size: var(--t-14); line-height: 1.4; }
-.banda__detalle a { color: var(--crema); }
+.banda__detalle { font-size: var(--t-14); line-height: 1.45; }
+.banda__detalle a {
+  color: var(--crema);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--oro-arena) 75%, transparent);
+  text-underline-offset: 4px;
+  font-weight: 500;
+  transition: color var(--rapido), background var(--rapido), border-color var(--rapido);
+}
+.banda__detalle a:hover { color: var(--blanco); text-decoration-color: var(--oro-arena); }
+.banda__detalle a.banda__accion {
+  display: inline-flex; align-items: center; gap: var(--e-2);
+  padding: 6px var(--e-4);
+  border-radius: var(--radio-pill);
+  border: 1px solid color-mix(in srgb, var(--oro-arena) 48%, transparent);
+  background: var(--verde-hondo);
+  text-decoration: none;
+  font-size: var(--t-12); font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.banda__detalle a.banda__accion:hover {
+  border-color: var(--oro-arena);
+  background: color-mix(in srgb, var(--crema) 14%, var(--verde-hondo));
+}
+.banda__cuadrito dd a {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--crema);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--oro-arena) 68%, transparent);
+  text-underline-offset: 4px;
+}
+.banda__cuadrito dd a:hover { text-decoration-color: var(--oro-arena); }
 .banda__progreso { display: grid; gap: var(--e-2); }
 .banda__progreso-texto { display: flex; justify-content: space-between; gap: var(--e-3); font-size: var(--t-14); }
 .banda__barra { height: 8px; border-radius: var(--radio-pill); background: color-mix(in srgb, var(--crema) 22%, transparent); overflow: hidden; }

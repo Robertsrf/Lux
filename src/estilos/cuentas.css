@@ -9,11 +9,13 @@
 .cuentas > * { min-width: 0; }
 .cuentas .encabezado-pagina { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--e-4); margin-bottom: 0; }
 
-.cuentas__controles { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
-.cuentas__fechas { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; font-size: var(--t-14); }
+.cuentas__controles { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: flex-end; }
+.cuentas__controles .campo { flex: 1 1 240px; margin-bottom: 0; }
+.cuentas__fechas { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; font-size: var(--t-14); color: var(--texto-secundario); }
 .cuentas__fechas label { display: flex; align-items: center; gap: var(--e-2); }
-.cuentas__fechas input { width: auto; min-height: var(--objetivo-tactil); }
-.cuentas__partes { justify-self: start; }
+.cuentas__fechas input, .cuentas__fechas select { width: auto; min-height: var(--objetivo-tactil); }
+.cuentas__partes { justify-self: start; align-items: center; }
+.cuentas__partes a.boton { min-height: var(--objetivo-tactil); box-shadow: none; }
 .cuentas .banda { margin-bottom: 0; }
 
 .cuentas__grafico h2,
@@ -26,8 +28,24 @@
 .cuentas__metodo select, .cuentas__metodo input { width: auto; min-width: 12rem; }
 
 /* Las tablas anchas se deslizan dentro de su caja; la página no. */
-.cuentas__tabla { overflow-x: auto; border-radius: var(--radio-lg); box-shadow: var(--sombra-1); background: var(--superficie); }
-.cuentas__tabla > .tabla { min-width: 760px; margin: 0; }
+.cuentas__tabla {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-1);
+  background: var(--superficie);
+  scrollbar-width: thin;
+  scrollbar-color: var(--salvia) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.cuentas__tabla::-webkit-scrollbar { height: 10px; }
+.cuentas__tabla::-webkit-scrollbar-track { background: transparent; }
+.cuentas__tabla::-webkit-scrollbar-thumb {
+  background: var(--salvia);
+  border-radius: var(--radio-pill);
+  border: 2px solid var(--superficie);
+}
+.cuentas__tabla > .tabla { min-width: 640px; margin: 0; }
 .cuentas .tabla td, .cuentas .tabla th { vertical-align: top; }
 .cuentas .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -45,19 +63,36 @@
 .cuentas__anular { margin-top: var(--e-1); }
 .cuentas__sin-comprobar { margin-left: var(--e-2); color: var(--alerta-texto); }
 
-/* Un botón que es el nombre de una fila: se lee como texto, se toca como botón. */
+/* Un botón que es el nombre de una fila: se lee limpio y se toca como botón moderno. */
 .cuentas__mes {
-  min-height: 40px; padding: 0; border: 0; background: none; text-align: left;
-  font: inherit; font-weight: 600; color: var(--texto); cursor: pointer;
-  text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: 3px;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 4px 10px; margin-left: -10px;
+  border: 1px solid transparent; border-radius: var(--radio-pill);
+  background: none; text-align: left;
+  font: inherit; font-weight: 600; color: var(--verde-profundo); cursor: pointer;
+  text-decoration: none;
+  transition: background var(--rapido), border-color var(--rapido), color var(--rapido);
 }
-.cuentas__mes:hover, .cuentas__mes[aria-pressed='true'], .cuentas__mes[aria-expanded='true'] { text-decoration-color: currentColor; }
+.cuentas__mes:hover {
+  background: var(--verde-suave);
+  border-color: var(--linea);
+  color: var(--tinta);
+}
+.cuentas__mes[aria-pressed='true'], .cuentas__mes[aria-expanded='true'] {
+  background: var(--verde-profundo);
+  color: var(--crema);
+}
 .cuentas__fila-elegida th, .cuentas__fila-elegida td { background: var(--verde-suave); }
 .cuentas__detalle-fila > td { background: var(--panel); }
 .cuentas__sub { margin: 0; background: transparent; font-size: var(--t-14); }
 
 .cuentas__caja { display: grid; gap: var(--e-4); align-items: start; }
-.cuentas__gaveta summary { cursor: pointer; font-weight: 500; min-height: 40px; display: flex; align-items: center; }
+.cuentas__gaveta summary {
+  cursor: pointer; font-weight: 500; min-height: 40px;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--e-3);
+  list-style: none;
+}
+.cuentas__gaveta summary::-webkit-details-marker { display: none; }
 @media (min-width: 1100px) {
   .cuentas__caja { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
 }
@@ -100,4 +135,10 @@
   .cuentas__metodo { flex: 1 1 100%; }
   .cuentas__paso { grid-template-columns: minmax(0, 1fr) auto; }
   .cuentas__paso .cuentas__barra { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 600px) {
+  .cuentas__controles { align-items: stretch; }
+  .cuentas__controles .campo { flex: 1 1 100%; }
+  .cuentas__fechas { flex: 1 1 100%; }
+  .cuentas__fechas select { flex: 1 1 auto; }
 }

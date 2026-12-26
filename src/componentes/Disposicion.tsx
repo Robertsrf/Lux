@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Monograma, Wordmark } from './Marca';
 import { Armazon } from './Armazon';
 import type { EnlaceNav } from './Armazon';
+import { Icono } from './Iconos';
 import { Cargando, LimiteDeError } from './Piezas';
 import { useSesion } from '../hooks/useSesion';
 import { cerrarSesion } from '../lib/auth';
@@ -94,12 +95,18 @@ export function Disposicion() {
       {subsecciones.length ? (
         <nav className="admin-subnav" aria-label={grupo}>
           {subsecciones.map((e) => (
-            <NavLink key={e.a} to={e.a} end={e.a === '/venta'}>{e.texto}{e.aviso ? ' · ' + e.aviso : ''}</NavLink>
+            <NavLink key={e.a} to={e.a} end={e.a === '/venta'}>
+              <span>{e.texto}</span>
+              {e.aviso ? <span className="admin-subnav__aviso">{e.aviso}</span> : null}
+            </NavLink>
           ))}
         </nav>
       ) : grupo === 'Configuración' && donde.pathname !== '/admin/configuracion' ? (
         <nav className="admin-subnav" aria-label="Configuración">
-          <NavLink to="/admin/configuracion">Volver a Configuración</NavLink>
+          <NavLink className="admin-subnav__volver" to="/admin/configuracion">
+            <Icono nombre="volver" className="icono icono--sm" />
+            <span>Volver a Configuración</span>
+          </NavLink>
         </nav>
       ) : null}
       <LimiteDeError key={donde.pathname}>

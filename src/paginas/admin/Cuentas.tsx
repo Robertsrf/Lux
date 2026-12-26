@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { mensajeCuentas } from './cuentas/comun';
 import { Aviso, Cargando } from '../../componentes/Piezas';
 import { Banda } from '../../componentes/Banda';
+import { Icono } from '../../componentes/Iconos';
 import { GraficoEntroSalio } from '../../componentes/Graficos';
 import { fechaVenezuelaMas, formatearFecha, restarCifras, sumarCifras } from '../../lib/dinero';
 import {
@@ -203,6 +204,7 @@ export function Cuentas() {
           </select>
         </label>
         <button type="button" className="boton boton--secundario" onClick={() => void descargar()} disabled={exportando || !datos}>
+          <Icono nombre="descargar" className="icono icono--sm" />
           {exportando ? 'Armando el Excel…' : 'Descargar Excel'}
         </button>
       </div>
