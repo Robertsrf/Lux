@@ -83,7 +83,7 @@ export function Inversiones() {
   const sobra = rec ? Number(rec.ganancia_acumulada_usd) : 0;
 
   return (
-    <div className="pagina pagina--angosta">
+    <div className="pagina">
       <div className="encabezado-pagina">
         <div>
           <h1>Inversiones</h1>

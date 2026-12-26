@@ -9,6 +9,7 @@
 .cuentas > * { min-width: 0; }
 .cuentas .encabezado-pagina { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--e-4); margin-bottom: 0; }
 
+.cuentas .cuentas__controles { margin-bottom: 0; }
 .cuentas__controles { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: flex-end; }
 .cuentas__controles .campo { flex: 1 1 240px; margin-bottom: 0; }
 .cuentas__fechas { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; font-size: var(--t-14); color: var(--texto-secundario); }

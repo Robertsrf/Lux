@@ -152,6 +152,27 @@
 
 .armazon--admin .banda a { color: var(--crema); }
 .armazon--admin .banda a:focus-visible { outline-color: var(--oro-arena); }
+
+.cuentas__controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-3);
+  align-items: flex-end;
+  margin-bottom: var(--e-4);
+}
+.cuentas__controles .campo { flex: 1 1 240px; margin-bottom: 0; }
+
+.cuentas__gaveta summary {
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-3);
+  list-style: none;
+}
+.cuentas__gaveta summary::-webkit-details-marker { display: none; }
 @media (max-width: 480px) {
   .admin-subnav { flex-wrap: wrap; gap: var(--e-1); }
   .admin-subnav a { min-height: 40px; padding-inline: var(--e-3); font-size: var(--t-12); }
