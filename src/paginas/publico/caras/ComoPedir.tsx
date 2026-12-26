@@ -7,27 +7,29 @@ export interface PasoPedido {
 }
 
 /**
- * Cómo se pide, entero y con las cifras de verdad (fase 10, estilo A): los
- * números grandes en Fraunces y el texto en Garamond. Las cifras las pasa la
- * página, de la base; nunca escritas aquí.
+ * Cómo se pide, entero y con las cifras de verdad: tarjetas limpias numeradas
+ * con tipografía Fraunces en oro de texto y espacio generoso.
  */
 export function ComoPedir({ id, pasos, pie }: { id?: string; pasos: PasoPedido[]; pie?: ReactNode }) {
   const idTitulo = useId();
   return (
     <section className="pub-bloque pub-como" id={id} aria-labelledby={idTitulo}>
-      <h2 className="pub-titulo" id={idTitulo}>Así pides</h2>
+      <div className="pub-como__cabeza">
+        <p className="pub-etiqueta">Compra sin complicaciones</p>
+        <h2 className="pub-titulo" id={idTitulo}>Así pides</h2>
+      </div>
       <ol className="pub-como__pasos">
         {pasos.map((p, n) => (
           <li key={p.titulo} className="pub-como__paso">
-            <span className="pub-como__n" aria-hidden="true">{n + 1}</span>
-            <div>
+            <span className="pub-como__n" aria-hidden="true">{String(n + 1).padStart(2, '0')}</span>
+            <div className="pub-como__cuerpo">
               <h3 className="pub-como__titulo">{p.titulo}</h3>
               <p className="pub-como__texto">{p.texto}</p>
             </div>
           </li>
         ))}
       </ol>
-      {pie ? <p className="pub-como__pie pub-secundario">{pie}</p> : null}
+      {pie ? <div className="pub-como__pie">{pie}</div> : null}
     </section>
   );
 }

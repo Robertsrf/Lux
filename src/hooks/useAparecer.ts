@@ -26,6 +26,15 @@ export function useAparecer<T extends Element>(repetir = false): [RefObject<T | 
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
+    // Si ya está en pantalla o por encima (scroll rápido o recarga a mitad),
+    // se muestra de inmediato sin quedarse deslavado ni esperar otro evento.
+    if (!repetir) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight + 60) {
+        setVisible(true);
+        return;
+      }
+    }
     const obs = new IntersectionObserver(
       (entradas) => {
         for (const e of entradas) {
@@ -37,7 +46,7 @@ export function useAparecer<T extends Element>(repetir = false): [RefObject<T | 
           }
         }
       },
-      { threshold: 0, rootMargin: '0px 0px -8% 0px' },
+      { threshold: 0, rootMargin: '0px 0px 80px 0px' },
     );
     obs.observe(el);
     return () => obs.disconnect();

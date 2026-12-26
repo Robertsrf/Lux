@@ -140,8 +140,9 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
   }
 
   const volver = (
-    <button type="button" className="pub-enlace pub-volver" onClick={c.cerrarPieza}>
-      <IcoVolver /> Volver al catálogo
+    <button type="button" className="pub-boton-volver" onClick={c.cerrarPieza}>
+      <IcoVolver />
+      <span>Volver al catálogo</span>
     </button>
   );
 
@@ -181,12 +182,13 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
     void navigator.share({ title: nombre, text: textoParaCompartir(nombre, url, tipo.singular) }).catch(() => undefined);
   };
   const esBase = joya && venta?.armado === 'base';
-  // Materiales honestos: los de Textos son exclusivos de las joyas (acero 316L / PVD 18K).
-  // Relojes, carteras, perfumes u otros tipos usan solo los suyos propios si el tipo los define.
-  const materiales = joya ? null : (tipo.materiales ?? null);
+  const materiales = joya ? (c.textos.materiales_corto?.trim() || null) : (tipo.materiales ?? null);
   const descripcionExtra = fichaProd?.descripcion?.trim() || null;
   const ampliar = () => alAmpliar(fichaDe(familia, fichaProd?.fotos ?? [], materiales, proxima), proxima);
   const etiquetaRubro = joya ? nombreDeTipo(sel.categoria) : tipo.singular;
+  const tramoMenor = joya
+    ? c.tramos.filter((t) => t.activo).sort((a, b) => a.min_piezas - b.min_piezas)[0] ?? null
+    : null;
 
   return (
     <article className="pub-pieza">
@@ -228,10 +230,22 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
         <div className="pub-contenedor pub-pieza__info">
           <p className="pub-etiqueta">{marca ? `${marca} · ${etiquetaRubro}` : etiquetaRubro}{proxima ? ' · Próximamente' : ''}</p>
           <h1 className="pub-titulo pub-titulo--grande pub-pieza__nombre" ref={titulo} tabIndex={-1}>{sel.nombre}</h1>
-          <p className="pub-pieza__precio">
-            <span className="pub-precio">{formatearBs(sel.precio_bs)}</span>
-            <span className="pub-precio pub-secundario">{formatearBcv(sel.precio_usd)}</span>
-          </p>
+          <div className="pub-pieza__caja-precio">
+            <p className="pub-pieza__precio">
+              <span className="pub-precio">{formatearBs(sel.precio_bs)}</span>
+              <span className="pub-precio pub-pieza__bcv">{formatearBcv(sel.precio_usd)}</span>
+            </p>
+            {!proxima && disponible > 0 ? (
+              <p className="pub-secundario pub-pieza__quedan">{disponible === 1 ? 'Última disponible' : `Quedan ${disponible} disponibles`}</p>
+            ) : null}
+            {tramoMenor ? (
+              <p className="pub-pieza__tramo-nota">
+                Descuento al mayor en joyería desde {tramoMenor.min_piezas} piezas ({tramoMenor.descuento_pct}% menos).
+              </p>
+            ) : !tipo.con_descuento ? (
+              <p className="pub-secundario pub-pieza__nota-precio">Precio fijo de etiqueta.</p>
+            ) : null}
+          </div>
 
           {descripcionExtra && !esPerfume ? (
             <p className="pub-prosa pub-pieza__descripcion">{descripcionExtra}</p>
@@ -267,19 +281,28 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
                 <span className="pub-contador__n" aria-live="polite"><span className="pub-rebota" key={llevas}>{llevas}</span> en tu pedido</span>
                 <button type="button" className="pub-icono" aria-label={`Agregar otra de ${nombre}`} disabled={agotada} onClick={() => c.cambiar(sel.id, llevas + 1)}><IcoMas /></button>
               </div>
-              <button type="button" className="pub-boton pub-boton--claro" onClick={() => c.setPaso('pedido')}>Ver mi pedido</button>
+              <button type="button" className="pub-boton" onClick={() => c.setPaso('pedido')}>Ver mi pedido</button>
             </div>
           ) : (
-            <div className="pub-pieza__acciones">
+            <div className="pub-pieza__acciones pub-pieza__acciones--par">
               <button type="button" className="pub-boton pub-boton--ancho" disabled={agotada} onClick={() => c.agregarPorId(sel.id)}>
                 {agotada ? 'Agotado por ahora' : 'Agregar a mi pedido'}
               </button>
+              <a className="pub-boton pub-boton--claro pub-boton--ancho pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url, tipo.singular)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
+                <IcoCompartir />
+                <span>Compartir</span>
+              </a>
             </div>
           )}
-          {!proxima && disponible > 0 ? <p className="pub-secundario pub-pieza__quedan">{disponible === 1 ? 'Última disponible' : `Quedan ${disponible}`}</p> : null}
           {c.error ? <p className="pub-pieza__error" role="alert">{c.error}</p> : null}
           {esBase ? (
             <button type="button" className="pub-boton pub-boton--claro pub-boton--ancho" onClick={() => void c.abrirArmar(sel.id)}>Agrégale un dije</button>
+          ) : null}
+          {(proxima || llevas > 0) ? (
+            <a className="pub-boton pub-boton--claro pub-boton--ancho pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url, tipo.singular)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
+              <IcoCompartir />
+              <span>Compartir por WhatsApp</span>
+            </a>
           ) : null}
 
           {listaCaract.length > 0 || sel.variantes_nota ? (
@@ -302,14 +325,18 @@ export function PaginaPieza({ c, alAmpliar }: { c: CatalogoLux; alAmpliar: (fich
             </div>
           ) : null}
 
-          {materiales ? <p className="pub-prosa pub-pieza__materiales">{materiales}</p> : null}
-          {!tipo.con_descuento ? (
-            <p className="pub-secundario pub-pieza__nota-precio">Precio fijo de etiqueta.</p>
+          {materiales ? (
+            <div className="pub-pieza__confianza">
+              <p className="pub-pieza__subtitulo">Materiales</p>
+              <p className="pub-prosa pub-pieza__materiales">{materiales}</p>
+            </div>
           ) : null}
 
-          <a className="pub-boton pub-boton--claro pub-pieza__compartir" href={enlaceCompartirPieza(nombre, url, tipo.singular)} target="_blank" rel="noopener noreferrer" onClick={compartir}>
-            <IcoCompartir /> Compartir por WhatsApp
-          </a>
+          <ul className="pub-pieza__beneficios" aria-label="Información de compra">
+            <li>Retiro en tienda en {c.textos.ciudad || 'Sabana de Mendoza'} o envío nacional por Domesa y MRW.</li>
+            <li>Puedes apartar tu pedido y pagar por pago móvil con tranquilidad.</li>
+            <li>Garantía verificada directamente con tu cédula.</li>
+          </ul>
         </div>
       </div>
       {fichaOlfativa ? <div className="pub-contenedor pub-pieza__ficha"><FichaOlfativa ficha={fichaOlfativa} /></div> : null}

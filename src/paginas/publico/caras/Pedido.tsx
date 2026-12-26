@@ -28,8 +28,9 @@ export function Pedido({ c, hojaArmar }: { c: CatalogoLux; hojaArmar: ReactNode 
     <div className="pub">
       <Cabecera c={c} conBuscador={false} />
       <main className="pub-contenedor pub-pedido">
-        <button type="button" className="pub-enlace pub-volver" onClick={() => c.setPaso('catalogo')}>
-          <IcoVolver /> Seguir viendo el catálogo
+        <button type="button" className="pub-boton-volver" onClick={() => c.setPaso('catalogo')}>
+          <IcoVolver />
+          <span>Seguir viendo el catálogo</span>
         </button>
         <h1 className="pub-titulo pub-titulo--grande">Tu pedido</h1>
         <p className="pub-prosa pub-pedido__intro">

@@ -4,45 +4,32 @@ import { conMarcaDeTienda, destinoDeRuta } from './lib/dominio';
 import { direcciones, lugarActual } from './lib/direccion';
 import { ProveedorSesion, useSesion } from './hooks/useSesion';
 import { RutaProtegida } from './componentes/RutaProtegida';
-import { Disposicion } from './componentes/Disposicion';
 import { Cargando, LimiteDeError } from './componentes/Piezas';
 
 /*
   QUE VIAJA JUNTO Y QUE VIAJA APARTE
 
-  Antes todo iba en un solo archivo de 390 KB. Eso significaba que una
-  clienta que abre el enlace del catalogo por WhatsApp, con datos moviles,
-  se descargaba entera la administracion: el inventario, los lotes, los
-  costos, los reportes. Nada de eso podia usarlo, y aun asi lo pagaba en
-  segundos de espera antes de ver la primera pieza.
-
-  El reparto de ahora sigue a quien usa cada pantalla:
-
-  - Contado (llega de una): entrar, el catalogo publico y la reserva. Es la
-    puerta de la tienda y la ve mas gente que ninguna otra cosa.
-  - Contado tambien: el dia de la vendedora. Se parte aparte por seccion
-    seria un viaje a la red cada vez que toca una pestana, y en la tienda
-    la senal no siempre acompana.
-  - Aparte: la administracion, la vitrina y el catalogo para imprimir. Se
-    abren desde una computadora, de vez en cuando, y esperar un instante
-    ahi no le cuesta una venta a nadie.
+  Quien abre el catálogo público en `luxbyemory.com` (normalmente desde
+  WhatsApp con datos móviles) SOLO descarga el catálogo público y Supabase.
+  El mostrador, la administración, el acceso, la reserva y los catálogos de
+  revendedores viajan en trozos separados que se descargan solo al abrirlos.
 */
 
-import { Entrar } from './paginas/Entrar';
 import { Catalogo as CatalogoPublico } from './paginas/publico/Catalogo';
-import { Reserva } from './paginas/publico/Reserva';
-// El catalogo de un revendedor y el apartado de su clienta tambien son una
-// puerta que llega por WhatsApp, con datos moviles: viajan contados.
-import { CatalogoRv } from './paginas/revendedor/catalogo/CatalogoRv';
-import { ApartadoPublico } from './paginas/revendedor/ApartadoPublico';
 
-import { Mostrador } from './paginas/venta/Mostrador';
-import { Tablero } from './paginas/venta/Tablero';
-import { Cierre } from './paginas/venta/Cierre';
-import { ConteoSemanal } from './paginas/venta/ConteoSemanal';
-import { Guia } from './paginas/venta/Guia';
-import { Pedidos } from './paginas/venta/Pedidos';
-import { Codigo } from './paginas/venta/Codigo';
+const Disposicion = lazy(() => import('./componentes/Disposicion').then((m) => ({ default: m.Disposicion })));
+const Entrar = lazy(() => import('./paginas/Entrar').then((m) => ({ default: m.Entrar })));
+const Reserva = lazy(() => import('./paginas/publico/Reserva').then((m) => ({ default: m.Reserva })));
+const CatalogoRv = lazy(() => import('./paginas/revendedor/catalogo/CatalogoRv').then((m) => ({ default: m.CatalogoRv })));
+const ApartadoPublico = lazy(() => import('./paginas/revendedor/ApartadoPublico').then((m) => ({ default: m.ApartadoPublico })));
+
+const Mostrador = lazy(() => import('./paginas/venta/Mostrador').then((m) => ({ default: m.Mostrador })));
+const Tablero = lazy(() => import('./paginas/venta/Tablero').then((m) => ({ default: m.Tablero })));
+const Cierre = lazy(() => import('./paginas/venta/Cierre').then((m) => ({ default: m.Cierre })));
+const ConteoSemanal = lazy(() => import('./paginas/venta/ConteoSemanal').then((m) => ({ default: m.ConteoSemanal })));
+const Guia = lazy(() => import('./paginas/venta/Guia').then((m) => ({ default: m.Guia })));
+const Pedidos = lazy(() => import('./paginas/venta/Pedidos').then((m) => ({ default: m.Pedidos })));
+const Codigo = lazy(() => import('./paginas/venta/Codigo').then((m) => ({ default: m.Codigo })));
 
 const Configuracion = lazy(() => import('./paginas/admin/Configuracion').then((m) => ({ default: m.Configuracion })));
 const Inventario = lazy(() => import('./paginas/admin/Inventario').then((m) => ({ default: m.Inventario })));
@@ -134,18 +121,18 @@ export function App() {
         <LimiteDeError>
         <PorDireccion>
         <Routes>
-          <Route path="/entrar" element={<Entrar />} />
+          <Route path="/entrar" element={<Suspense fallback={<Cargando texto="Abriendo" />}><Entrar /></Suspense>} />
 
           {/* Publico: sin sesion. Es el enlace que se comparte. */}
           <Route path="/publico" element={<CatalogoPublico />} />
-          <Route path="/reserva/:token" element={<Reserva />} />
+          <Route path="/reserva/:token" element={<Suspense fallback={<Cargando texto="Abriendo tu pedido" />}><Reserva /></Suspense>} />
 
           {/* Revendedores. Su catalogo y el apartado de su clienta, sin
               sesion. Su panel, con SU codigo: para la base no tiene sesion
               de Supabase (ver esquema-revendedores.sql), asi que no pasa
               por RutaProtegida ni por la sesion de la tienda. */}
-          <Route path="/r/:usuario" element={<CatalogoRv />} />
-          <Route path="/apartado/:token" element={<ApartadoPublico />} />
+          <Route path="/r/:usuario" element={<Suspense fallback={<Cargando texto="Abriendo el catálogo" />}><CatalogoRv /></Suspense>} />
+          <Route path="/apartado/:token" element={<Suspense fallback={<Cargando texto="Abriendo tu apartado" />}><ApartadoPublico /></Suspense>} />
           {/* La guia para quien quiere ser revendedor: publica, como el
               catalogo. La manda el dueno desde "Capacitacion revendedores". */}
           <Route
@@ -176,7 +163,7 @@ export function App() {
             }
           />
 
-          <Route element={<RutaProtegida><Disposicion /></RutaProtegida>}>
+          <Route element={<RutaProtegida><Suspense fallback={<Cargando texto="Abriendo" />}><Disposicion /></Suspense></RutaProtegida>}>
             {/* Mostrador */}
             <Route path="/venta" element={<Mostrador />} />
             <Route path="/venta/tablero" element={<Tablero />} />
@@ -235,7 +222,7 @@ export function App() {
 
           <Route
             path="/"
-            element={raiz === 'catalogo' ? <CatalogoPublico /> : raiz === 'revendedor' ? <CatalogoRv /> : <Inicio />}
+            element={raiz === 'catalogo' ? <CatalogoPublico /> : raiz === 'revendedor' ? <Suspense fallback={<Cargando texto="Abriendo el catálogo" />}><CatalogoRv /></Suspense> : <Inicio />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

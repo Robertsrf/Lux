@@ -1,278 +1,268 @@
 /* =====================================================================
-   La landing del catálogo público, en el estilo A · Editorial cálido
-   (fase 10, 24/11/2026). Fuera del sistema visual de Lux: solo sus
-   colores y sus letras. Vive dentro de `.pub` (ver publico.css).
-
-   Fondo papel, títulos grandes en Fraunces ligera, prosa en Garamond,
-   fotos a sangre y nada de texto sobre una foto: en el teléfono la frase va
-   arriba y la foto debajo; desde 900 px, lado a lado.
-
-   CONTRASTE (medido): verde profundo / papel 9,75 · crema / verde 8,92 ·
-   tinta / papel 13,24 · --salvia-texto / papel 5,35 · --oro-texto / papel
-   5,11 · oro arena / verde 5,38. MOVIMIENTO: solo transform y opacity;
-   con movimiento reducido, quieto y a la vista.
+   La landing y las ofertas del catálogo público (dentro de `.pub`).
+   Misma paleta Lux (#1F4045, #14292C, #D0AE8A, #835D35, #EDE5D3, #F4EFE4,
+   #FAF6EE, #FFFFFF, #506664), capas limpias y motions suaves (solo
+   transform y opacity; respetando prefers-reduced-motion).
    ===================================================================== */
 
-/* --- Cada sección: dónde cae al saltar a ella, y su ancho ---------------- */
-.lp-seccion { scroll-margin-top: 80px; }
-.pub-bloque { width: 100%; max-width: var(--pub-ancho); margin-inline: auto; padding-inline: var(--pub-gutter); box-sizing: border-box; }
+.lp-seccion { scroll-margin-top: 84px; }
+.pub-bloque {
+  width: 100%; max-width: var(--pub-ancho); margin-inline: auto;
+  padding-inline: var(--pub-gutter); box-sizing: border-box;
+}
 
-.lp-aparece { opacity: 0; transform: translateY(16px); transition: opacity 600ms var(--pub-curva), transform 600ms var(--pub-curva); }
+.lp-aparece {
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 420ms var(--pub-curva), transform 420ms var(--pub-curva);
+}
 .lp-aparece--visible { opacity: 1; transform: none; }
 
-/* --- Las puertas: una fila de enlaces bajo la cabecera ------------------- */
-.lp-puertas {
-  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-  max-width: var(--pub-ancho); margin: -6px auto 0; padding: 0 var(--pub-gutter) 4px; box-sizing: border-box;
-}
-.lp-puertas::-webkit-scrollbar { display: none; }
-.lp-puerta {
-  flex: 0 0 auto; min-height: 44px; padding: 0 2px; margin-right: 14px;
-  border: 0; background: transparent; color: var(--verde-profundo);
-  font-size: var(--pub-t-chico); letter-spacing: 0.06em; text-decoration: underline; text-decoration-color: var(--linea);
-  text-underline-offset: 6px; text-decoration-thickness: 1px; cursor: pointer;
-}
-.lp-puerta:hover { text-decoration-color: var(--verde-profundo); }
-/* "Todas las joyas", la primera y rellena: lo que más se busca, al alcance. */
-.lp-puerta--principal { padding: 0 18px; border-radius: var(--pub-pildora); background: var(--verde-profundo); color: var(--crema); text-decoration: none; font-weight: 500; }
-.lp-puerta--principal:hover { background: var(--tinta); color: var(--crema); }
-
-/* --- Botones de la landing (BotonDestino) -------------------------------- */
 .lp-boton { white-space: normal; text-align: center; }
 
-/* --- Portada ------------------------------------------------------------- */
-.lp-portada { position: relative; margin: 8px 0 0; }
-.lp-portada :focus-visible { outline: 2px solid var(--verde-profundo); outline-offset: 3px; }
-.lp-portada__pista { display: flex; align-items: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
-.lp-portada__pista::-webkit-scrollbar { display: none; }
-.lp-portada__diapositiva { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; }
-.lp-portada__texto {
-  order: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
-  padding: 20px var(--pub-gutter) 26px;
+/* --- Cinta de ofertas: franja fina en tinta con letra crema y oro ----- */
+.lp-cinta {
+  position: relative; overflow: hidden; margin: 0;
+  background: var(--tinta);
+  border-bottom: 1px solid color-mix(in srgb, var(--oro-arena) 26%, transparent);
 }
-.lp-portada__etiqueta { font-size: var(--pub-t-etiqueta); letter-spacing: 0.16em; text-transform: uppercase; color: var(--oro-texto); font-weight: 500; }
-.lp-portada__frase {
-  font-family: var(--fuente-display); font-weight: 300; font-size: var(--pub-t-h1);
-  line-height: 0.98; letter-spacing: -0.02em; color: var(--verde-profundo); text-wrap: balance;
-}
-.lp-portada__parrafo { max-width: 42ch; font-family: var(--fuente-prosa); font-size: var(--pub-t-prosa); line-height: 1.4; color: var(--tinta); text-wrap: pretty; }
-/* La foto con su proporción de verdad (la caja se adapta a la imagen), sin
-   pasar de tres cuartos de la pantalla: si es muy alta, se recorta. */
-.lp-portada__foto { order: 2; position: relative; overflow: hidden; background: var(--panel-hondo); }
-.lp-portada__foto img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: cover; }
-/* La foto entra con un acercamiento al revés: de 1,06 a 1. */
-.lp-portada__diapositiva--viva .lp-portada__foto img { animation: lp-entrar 1.2s var(--pub-curva) both; }
-@keyframes lp-entrar { from { transform: scale(1.06); } to { transform: scale(1); } }
-
-.lp-portada__mandos { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px var(--pub-gutter) 0; }
-.lp-portada__puntos { display: flex; align-items: center; }
-.lp-portada__punto { position: relative; width: 36px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-.lp-portada__punto::before {
-  content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 3px; margin-top: -1.5px;
-  border-radius: 2px; background: var(--linea); transition: background-color 300ms;
-}
-.lp-portada__punto[aria-current='true']::before { background: var(--verde-profundo); }
-.lp-portada__pausa {
-  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
-  border: 1px solid var(--linea); border-radius: var(--pub-pildora); background: none; color: var(--verde-profundo); cursor: pointer;
-}
-.lp-portada__pausa:hover { background: var(--crema); }
-@media (min-width: 900px) {
-  .lp-portada { max-width: var(--pub-ancho); margin: 16px auto 0; padding: 0 var(--pub-gutter); box-sizing: border-box; }
-  .lp-portada__diapositiva { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; align-items: center; }
-  .lp-portada__texto { padding: 32px 0; }
-  .lp-portada__foto { border-radius: var(--pub-foto-radio); }
-  .lp-portada__foto img { max-height: 680px; }
-  .lp-portada__mandos { padding-left: 0; padding-right: 0; }
-}
-
-/* --- La cinta de ofertas: una franja verde que corre --------------------- */
-.lp-cinta { position: relative; overflow: hidden; margin: 28px 0 0; background: var(--verde-profundo); }
-.lp-cinta__pista { display: flex; width: max-content; animation: lp-cinta 40s linear infinite; }
-.lp-cinta:hover .lp-cinta__pista, .lp-cinta:focus-within .lp-cinta__pista, .lp-cinta--parada .lp-cinta__pista { animation-play-state: paused; }
+.lp-cinta__pista { display: flex; width: max-content; animation: lp-cinta 42s linear infinite; }
+.lp-cinta:hover .lp-cinta__pista,
+.lp-cinta:focus-within .lp-cinta__pista,
+.lp-cinta--parada .lp-cinta__pista { animation-play-state: paused; }
 .lp-cinta__pausa {
-  position: absolute; right: 0; top: 0; bottom: 0; z-index: 1; min-width: 44px; padding: 0 14px;
-  border: 0; background: var(--verde-profundo); color: var(--crema); font-size: 13px; cursor: pointer;
-  box-shadow: -12px 0 12px var(--verde-profundo);
+  position: absolute; right: 0; top: 0; bottom: 0; z-index: 1; min-width: 44px; padding: 0 16px;
+  border: 0; background: var(--tinta); color: var(--oro-arena); font-size: 12px; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  box-shadow: -16px 0 16px var(--tinta);
 }
 .lp-cinta__pausa:focus-visible { outline: 2px solid var(--oro-arena); outline-offset: -4px; }
 .lp-cinta__lista { display: flex; flex: 0 0 auto; justify-content: space-around; min-width: 100vw; margin: 0; padding: 0; list-style: none; }
 .lp-cinta__frase {
-  position: relative; white-space: nowrap; padding: 14px 28px;
-  font-family: var(--fuente-display); font-style: italic; font-weight: 300; font-size: calc(19px * var(--pub-escala)); color: var(--crema);
+  position: relative; white-space: nowrap; padding: 12px 28px;
+  font-family: var(--fuente-display); font-style: italic; font-weight: 300;
+  font-size: calc(17px * var(--pub-escala)); color: var(--crema);
 }
-.lp-cinta__frase::after { content: '\00B7'; position: absolute; right: -2px; color: var(--oro-arena); font-style: normal; }
+.lp-cinta__frase::after { content: '\2022'; position: absolute; right: -2px; color: var(--oro-arena); font-style: normal; }
 @keyframes lp-cinta { to { transform: translateX(-50%); } }
 
-/* --- Título de sección ---------------------------------------------------- */
-.lp-titulo { display: grid; justify-items: start; gap: 10px; margin: 0 0 22px; }
-.lp-titulo__h { font-family: var(--fuente-display); font-weight: 300; font-size: var(--pub-t-h2); line-height: 1.02; letter-spacing: -0.015em; color: var(--verde-profundo); }
+/* --- Título de sección ------------------------------------------------ */
+.lp-titulo { display: grid; justify-items: start; gap: 8px; margin: 0 0 24px; }
+.lp-titulo__h {
+  font-family: var(--fuente-display); font-weight: 300; font-size: var(--pub-t-h2);
+  line-height: 1.06; letter-spacing: -0.015em; color: var(--verde-profundo);
+}
 .lp-titulo__lineas { display: none; }
-.lp-titulo__texto { max-width: 52ch; font-family: var(--fuente-prosa); font-size: var(--pub-t-prosa); line-height: 1.4; color: var(--tinta); }
+.lp-titulo__texto {
+  max-width: 56ch; font-family: var(--fuente-prosa); font-size: var(--pub-t-prosa);
+  line-height: 1.48; color: var(--tinta);
+}
 
-/* Las secciones de contenido, separadas con aire. */
-.lp-nosotros, .lp-materiales, .lp-galeria, .lp-video, .lp-redes, .lp-buscamos { margin: clamp(48px, 7vw, 96px) 0 0; }
-.lp-texto { margin: 0 0 16px; max-width: 58ch; font-family: var(--fuente-prosa); font-size: var(--pub-t-prosa); line-height: 1.5; color: var(--tinta); }
+.lp-nosotros, .lp-materiales, .lp-galeria, .lp-video, .lp-redes, .lp-buscamos {
+  margin: clamp(48px, 6.5vw, 88px) 0 0;
+}
+.lp-texto {
+  margin: 0 0 16px; max-width: 58ch; font-family: var(--fuente-prosa);
+  font-size: var(--pub-t-prosa); line-height: 1.52; color: var(--tinta);
+}
 
-/* --- Nosotros: foto grande y texto editorial ------------------------------ */
-.lp-nosotros { display: grid; gap: 22px; }
-.lp-nosotros__foto { position: relative; aspect-ratio: 4 / 5; max-height: 520px; overflow: hidden; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); }
+/* --- Nosotros: tarjeta editorial cálida ------------------------------- */
+.lp-nosotros {
+  display: grid; gap: 24px;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: 24px; background: var(--blanco);
+  border: 1px solid var(--linea-suave); box-shadow: var(--sombra-1);
+}
+.lp-nosotros__foto {
+  position: relative; aspect-ratio: 4 / 5; max-height: 500px;
+  overflow: hidden; border-radius: 16px; background: var(--panel);
+}
 .lp-nosotros__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lp-nosotros__cuerpo { display: grid; justify-items: start; align-content: center; }
 @media (min-width: 900px) {
-  .lp-nosotros { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
-  .lp-nosotros__foto { max-height: 640px; }
+  .lp-nosotros { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; align-items: center; }
+  .lp-nosotros__foto { max-height: 560px; }
   .lp-nosotros--sin-foto { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* --- Lo que buscamos: una cita grande sobre verde, a sangre --------------- */
-.lp-buscamos { position: relative; overflow: hidden; background: var(--verde-profundo); color: var(--crema); text-align: left; }
+/* --- Lo que buscamos: cita inmersiva sobre verde profundo ------------- */
+.lp-buscamos {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, var(--verde-profundo) 0%, var(--tinta) 100%);
+  color: var(--crema); text-align: left;
+}
 .lp-buscamos :focus-visible { outline: 2px solid var(--oro-arena); outline-offset: 3px; }
-.lp-buscamos__foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.12; }
-.lp-buscamos__cuerpo { position: relative; display: grid; justify-items: start; gap: 18px; max-width: var(--pub-ancho); margin: 0 auto; padding: clamp(48px, 8vw, 104px) var(--pub-gutter); box-sizing: border-box; }
-.lp-buscamos__linea { display: none; }
-.lp-buscamos__titulo { font-size: var(--pub-t-etiqueta); letter-spacing: 0.16em; text-transform: uppercase; color: var(--oro-arena); font-weight: 500; }
-.lp-buscamos__texto { max-width: 28ch; font-family: var(--fuente-display); font-style: italic; font-weight: 300; font-size: var(--pub-t-h2); line-height: 1.12; color: var(--crema); text-wrap: pretty; }
-
-/* --- Materiales: tres fotos con su material ------------------------------- */
-.lp-materiales__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
-.lp-material { display: flex; flex-direction: column; gap: 12px; }
-.lp-material__foto { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); }
-.lp-material__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lp-material__cuerpo { display: grid; gap: 4px; }
-.lp-material__icono { color: var(--oro-texto); }
-.lp-material__icono svg { width: 28px; height: 28px; }
-.lp-material__titulo { font-family: var(--fuente-display); font-weight: 400; font-size: var(--pub-t-h3); line-height: 1.1; color: var(--verde-profundo); }
-.lp-material__texto { font-family: var(--fuente-prosa); font-size: calc(18px * var(--pub-escala)); line-height: 1.45; color: var(--tinta); }
-@media (min-width: 900px) {
-  .lp-materiales__lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-  .lp-material__foto { aspect-ratio: 4 / 5; }
+.lp-buscamos__foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.14; }
+.lp-buscamos__cuerpo {
+  position: relative; display: grid; justify-items: start; gap: 18px;
+  max-width: var(--pub-ancho); margin: 0 auto;
+  padding: clamp(48px, 7.5vw, 96px) var(--pub-gutter); box-sizing: border-box;
+}
+.lp-buscamos__linea { display: block; width: 48px; height: 1px; background: color-mix(in srgb, var(--oro-arena) 65%, transparent); }
+.lp-buscamos__titulo {
+  font-size: var(--pub-t-etiqueta); letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--oro-arena); font-weight: 500;
+}
+.lp-buscamos__texto {
+  max-width: 30ch; font-family: var(--fuente-display); font-style: italic; font-weight: 300;
+  font-size: var(--pub-t-h2); line-height: 1.15; color: var(--crema); text-wrap: pretty;
 }
 
-/* --- Galería: fotos a sangre que se deslizan ------------------------------ */
+/* --- Materiales: 3 tarjetas elevadas ---------------------------------- */
+.lp-materiales__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.lp-material {
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 20px; background: var(--blanco);
+  border: 1px solid var(--linea-suave); box-shadow: var(--sombra-1);
+  transition: transform 220ms var(--pub-curva), box-shadow 220ms var(--pub-curva);
+}
+@media (hover: hover) {
+  .lp-material:hover { transform: translateY(-3px); box-shadow: var(--sombra-2); }
+}
+.lp-material__foto { aspect-ratio: 4 / 3; overflow: hidden; background: var(--panel); }
+.lp-material__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lp-material__cuerpo { display: grid; gap: 6px; padding: 18px 20px 22px; }
+.lp-material__icono { color: var(--oro-texto); }
+.lp-material__icono svg { width: 26px; height: 26px; }
+.lp-material__titulo {
+  font-family: var(--fuente-display); font-weight: 400; font-size: var(--pub-t-h3);
+  line-height: 1.12; color: var(--verde-profundo);
+}
+.lp-material__texto { font-family: var(--fuente-prosa); font-size: calc(17.5px * var(--pub-escala)); line-height: 1.48; color: var(--tinta); }
+@media (min-width: 900px) {
+  .lp-materiales__lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .lp-material__foto { aspect-ratio: 4 / 3; }
+}
+
+/* --- Galería: fotos con marco suave y flechas limpias ----------------- */
 .lp-galeria > .lp-titulo { max-width: var(--pub-ancho); margin-inline: auto; padding-inline: var(--pub-gutter); box-sizing: border-box; }
 .lp-galeria__pista {
-  position: relative; display: flex; gap: 10px; margin: 0; padding: 0 var(--pub-gutter) 4px; list-style: none;
-  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pub-gutter); overscroll-behavior-x: contain; scrollbar-width: none;
+  position: relative; display: flex; gap: 14px; margin: 0; padding: 0 var(--pub-gutter) 8px; list-style: none;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pub-gutter);
+  overscroll-behavior-x: contain; scrollbar-width: none;
 }
 .lp-galeria__pista::-webkit-scrollbar { display: none; }
 .lp-galeria__pista:focus-visible { outline: 2px solid var(--verde-profundo); outline-offset: 2px; }
-.lp-galeria__foto { flex: 0 0 72%; max-width: 360px; scroll-snap-align: start; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); }
-.lp-galeria__foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lp-galeria__flechas { display: flex; justify-content: flex-end; gap: 8px; max-width: var(--pub-ancho); margin: 12px auto 0; padding: 0 var(--pub-gutter); box-sizing: border-box; }
-.lp-flecha {
-  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; cursor: pointer;
-  border: 1px solid var(--verde-profundo); border-radius: var(--pub-pildora); background: transparent; color: var(--verde-profundo);
+.lp-galeria__foto {
+  flex: 0 0 72%; max-width: 340px; scroll-snap-align: start; aspect-ratio: 4 / 5;
+  overflow: hidden; border-radius: 18px; background: var(--panel); box-shadow: var(--sombra-1);
 }
-.lp-flecha:hover { background: var(--crema); }
-@media (min-width: 900px) { .lp-galeria__foto { flex-basis: calc(25% - 8px); } }
-@media (min-width: 1264px) { .lp-galeria__pista { padding-inline: calc((100% - var(--pub-ancho)) / 2 + var(--pub-gutter)); } }
+.lp-galeria__foto img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 550ms var(--pub-curva); }
+@media (hover: hover) { .lp-galeria__foto:hover img { transform: scale(1.04); } }
+.lp-galeria__flechas {
+  display: flex; justify-content: flex-end; gap: 8px; max-width: var(--pub-ancho);
+  margin: 14px auto 0; padding: 0 var(--pub-gutter); box-sizing: border-box;
+}
+.lp-flecha {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer;
+  border: 1px solid var(--linea); border-radius: var(--pub-pildora);
+  background: var(--blanco); color: var(--verde-profundo); box-shadow: var(--sombra-1);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.lp-flecha:hover { background: var(--verde-profundo); border-color: var(--verde-profundo); color: var(--crema); }
+@media (min-width: 900px) { .lp-galeria__foto { flex-basis: calc(25% - 10px); } }
+@media (min-width: 1284px) { .lp-galeria__pista { padding-inline: calc((100% - var(--pub-ancho)) / 2 + var(--pub-gutter)); } }
 
-/* --- Video ------------------------------------------------------------------ */
-.lp-video__caja { position: relative; aspect-ratio: 16 / 9; max-height: 620px; overflow: hidden; border-radius: var(--pub-foto-radio); background: var(--verde-profundo); }
+/* --- Video ------------------------------------------------------------ */
+.lp-video__caja {
+  position: relative; aspect-ratio: 16 / 9; max-height: 600px;
+  overflow: hidden; border-radius: 22px; background: var(--verde-profundo); box-shadow: var(--sombra-2);
+}
 .lp-video__video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lp-video__ver { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.lp-video__pausa { position: absolute; right: 10px; bottom: 10px; }
+.lp-video__pausa { position: absolute; right: 12px; bottom: 12px; }
 
-/* Espera de la landing: guarda el alto de la portada para que nada salte. */
-.lp-espera { min-height: 70vh; margin: 8px var(--pub-gutter) 0; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); }
-
-/* --- Redes: enlaces grandes ----------------------------------------------- */
-.lp-redes__lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* --- Redes ------------------------------------------------------------ */
+.lp-redes__lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .lp-red {
-  display: grid; align-content: center; gap: 2px; min-height: 72px; height: 100%; padding: 14px 18px; box-sizing: border-box;
-  border: 1px solid var(--linea); border-radius: var(--pub-foto-radio); background: transparent;
-  color: var(--verde-profundo); text-decoration: none; transition: background-color 160ms;
+  display: grid; align-content: center; gap: 3px; min-height: 76px; height: 100%; padding: 16px 20px; box-sizing: border-box;
+  border: 1px solid var(--linea-suave); border-radius: 18px; background: var(--blanco);
+  color: var(--verde-profundo); text-decoration: none; box-shadow: var(--sombra-1);
+  transition: transform 200ms var(--pub-curva), background-color 180ms ease, border-color 180ms ease, box-shadow 200ms var(--pub-curva);
 }
-.lp-red:hover { background: var(--crema); }
-.lp-red__nombre { font-family: var(--fuente-display); font-weight: 400; font-size: calc(22px * var(--pub-escala)); }
+.lp-red:hover { background: var(--crema); border-color: var(--salvia); transform: translateY(-2px); box-shadow: var(--sombra-2); }
+.lp-red__nombre { font-family: var(--fuente-display); font-weight: 400; font-size: calc(21px * var(--pub-escala)); }
 .lp-red__dato { font-size: var(--pub-t-chico); color: var(--salvia-texto); overflow-wrap: anywhere; }
-@media (min-width: 900px) { .lp-redes__lista { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-/* --- Quieto: nada se mueve -------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .lp-aparece { opacity: 1; transform: none; transition: none; }
-  .lp-portada__diapositiva--viva .lp-portada__foto img { animation: none; }
-  .lp-portada__pista { scroll-behavior: auto; }
-  .lp-cinta__pista { animation: none; width: auto; flex-wrap: wrap; justify-content: center; }
-  .lp-cinta__lista { min-width: 0; flex-wrap: wrap; justify-content: center; }
-  .lp-cinta__lista[aria-hidden='true'] { display: none; }
-  .lp-cinta__pausa { display: none; }
-}
 
 /* =====================================================================
-   LAS OFERTAS (esquema-landing-y-ofertas.sql), en el estilo A (fase 10)
-
-   Bloques crema con la foto, una etiqueta en píldora verde, el título en
-   Fraunces y el botón píldora. Nada de rojo ni de urgencia: la única fecha
-   que se dice es la de vencimiento de un código.
-
-   CONTRASTE (medido): crema / verde profundo 8,92 (la píldora) · verde
-   profundo / crema 8,92 · tinta / crema 12,11 · --salvia-texto / crema
-   4,89 · --oro-texto / crema 4,68 · error / papel 6,62.
-   MOVIMIENTO: solo transform y opacity; con movimiento reducido, quieto.
+   OFERTAS (estuche, combos, selección, ofertas de la casa, escote)
    ===================================================================== */
+.lp-oferta, .lp-estuche { margin: clamp(48px, 6.5vw, 84px) 0 0; }
+.lp-ofertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.lp-ofertas--piezas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
 
-/* --- Una sección de ofertas ------------------------------------------------ */
-.lp-oferta, .lp-estuche { margin: clamp(48px, 7vw, 96px) 0 0; }
-.lp-ofertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.lp-ofertas--piezas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
 .lp-oferta__tarjeta {
-  position: relative; display: grid; align-content: start; gap: 12px; min-width: 0;
-  padding: 18px; border-radius: var(--pub-foto-radio); background: var(--crema); color: var(--tinta);
+  position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; height: 100%;
+  padding: 20px; border-radius: 20px;
+  background: var(--blanco); border: 1px solid var(--linea-suave); box-shadow: var(--sombra-1); color: var(--tinta);
+  transition: transform 220ms var(--pub-curva), box-shadow 220ms var(--pub-curva);
 }
-.lp-oferta__tarjeta--pieza { padding: 0; background: transparent; gap: 6px; }
-.lp-oferta__tarjeta--casa { padding: 0 18px 18px; overflow: hidden; }
-.lp-oferta__banner { display: block; width: calc(100% + 36px); max-width: none; margin: 0 -18px; aspect-ratio: 16 / 9; object-fit: cover; }
-.lp-oferta__foto { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); }
-.lp-oferta__nombre { font-family: var(--fuente-display); font-weight: 400; font-size: calc(22px * var(--pub-escala)); line-height: 1.15; color: var(--verde-profundo); overflow-wrap: anywhere; }
+@media (hover: hover) {
+  .lp-oferta__tarjeta:hover { transform: translateY(-3px); box-shadow: var(--sombra-2); }
+}
+.lp-oferta__tarjeta--pieza { padding: 12px; gap: 8px; }
+.lp-oferta__tarjeta--casa { padding: 0 20px 20px; overflow: hidden; }
+.lp-oferta__banner { display: block; width: calc(100% + 40px); max-width: none; margin: 0 -20px; aspect-ratio: 16 / 9; object-fit: cover; }
+.lp-oferta__foto { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 12px; background: var(--panel); }
+.lp-oferta__nombre { font-family: var(--fuente-display); font-weight: 400; font-size: calc(21px * var(--pub-escala)); line-height: 1.18; color: var(--verde-profundo); overflow-wrap: anywhere; }
 .lp-oferta__nombre--pieza { font-family: var(--fuente-prosa); font-size: var(--pub-t-nombre); color: var(--tinta); }
-.lp-oferta__texto { font-family: var(--fuente-prosa); font-size: calc(18px * var(--pub-escala)); line-height: 1.45; color: var(--tinta); }
-.lp-oferta__piezas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--pub-t-chico); line-height: 1.4; color: var(--tinta); }
+.lp-oferta__texto { font-family: var(--fuente-prosa); font-size: calc(17.5px * var(--pub-escala)); line-height: 1.45; color: var(--tinta); }
+.lp-oferta__piezas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--pub-t-chico); line-height: 1.4; color: var(--tinta); }
 .lp-oferta__piezas li { overflow-wrap: anywhere; }
-.lp-oferta__hasta { font-size: var(--pub-t-chico); color: var(--salvia-texto); }
-.lp-oferta__mas { display: flex; justify-content: center; margin-top: 20px; }
-.lp-oferta__boton { width: 100%; }
+.lp-oferta__pie {
+  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--linea-suave);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.lp-oferta__hasta { font-size: 13px; color: var(--salvia-texto); }
+.lp-oferta__mas { display: flex; justify-content: center; margin-top: 22px; }
+.lp-oferta__boton { width: 100%; margin-top: auto; }
 .lp-oferta__aviso { font-size: var(--pub-t-chico); line-height: 1.4; color: var(--error); }
 
-/* La etiqueta de un porcentaje: una píldora verde. */
 .lp-oferta__cinta {
-  justify-self: start; padding: 4px 12px; border-radius: var(--pub-pildora);
-  background: var(--verde-profundo); color: var(--crema);
-  font-size: 12px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+  align-self: flex-start; padding: 4px 12px; border-radius: var(--pub-pildora);
+  background: var(--verde-profundo); color: var(--oro-arena);
+  border: 1px solid color-mix(in srgb, var(--oro-arena) 32%, transparent);
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.lp-oferta__tarjeta--pieza .lp-oferta__cinta { position: absolute; top: 10px; left: 10px; }
+.lp-oferta__tarjeta--pieza .lp-oferta__cinta { position: absolute; top: 20px; left: 20px; }
 
-/* Las fotos de las piezas, juntas. */
 .lp-minis { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; }
-.lp-minis__pieza { flex: 1 1 0; min-width: 0; max-width: 120px; }
-.lp-minis--grande .lp-minis__pieza { max-width: 180px; }
-.lp-minis__pieza img, .lp-minis__vacia { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); }
-
-/* El precio de una oferta: el de siempre tachado; el de oferta en las dos monedas. */
-.lp-precio { display: grid; gap: 1px; }
-.lp-precio__antes { font-size: var(--pub-t-chico); color: var(--salvia-texto); }
-.lp-precio__ahora { font-family: var(--fuente-display); font-weight: 400; font-size: calc(20px * var(--pub-escala)); line-height: 1.2; color: var(--verde-profundo); font-variant-numeric: lining-nums; }
-
-@media (min-width: 640px) {
-  .lp-ofertas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lp-ofertas--piezas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lp-minis__pieza { flex: 1 1 0; min-width: 0; max-width: 112px; }
+.lp-minis--grande .lp-minis__pieza { max-width: 170px; }
+.lp-minis__pieza img, .lp-minis__vacia {
+  display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
+  border-radius: 12px; background: var(--panel); border: 1px solid var(--linea-suave);
 }
 
-/* --- La hoja de un código o de dos piezas ---------------------------------- */
+.lp-precio { display: grid; gap: 1px; }
+.lp-precio__antes { font-size: 13px; color: var(--salvia-texto); }
+.lp-precio__ahora {
+  font-family: var(--fuente-display); font-weight: 400; font-size: calc(19px * var(--pub-escala));
+  line-height: 1.2; color: var(--verde-profundo); font-variant-numeric: lining-nums tabular-nums;
+}
+
+@media (min-width: 680px) {
+  .lp-ofertas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-ofertas--piezas { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+}
+@media (min-width: 1020px) {
+  .lp-ofertas:not(.lp-ofertas--casa):not(.lp-ofertas--piezas) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* --- Hoja modal de código / pareja ----------------------------------- */
 .lp-fondo {
   position: fixed; inset: 0; z-index: 60;
   display: flex; align-items: flex-end; justify-content: center;
-  background: color-mix(in srgb, var(--tinta) 58%, transparent);
+  background: color-mix(in srgb, var(--tinta) 62%, transparent);
+  backdrop-filter: blur(4px);
   animation: lp-fondo 200ms var(--pub-curva);
 }
 @keyframes lp-fondo { from { opacity: 0; } }
 .lp-hoja {
   width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain;
   display: grid; gap: 14px; align-content: start; box-sizing: border-box;
-  padding: 8px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 22px calc(24px + env(safe-area-inset-bottom, 0px));
   background: var(--papel); color: var(--tinta);
-  border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(20, 41, 44, 0.2);
+  border-radius: 24px 24px 0 0; box-shadow: 0 -12px 44px rgba(10, 22, 24, 0.28);
   animation: lp-hoja 320ms var(--pub-curva);
 }
 @keyframes lp-hoja { from { transform: translateY(100%); } }
@@ -287,17 +277,18 @@
 @media (min-width: 640px) {
   .lp-fondo { align-items: center; padding: 16px; }
   .lp-hoja { border-radius: 24px; }
-  @keyframes lp-hoja { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes lp-hoja { from { transform: translateY(20px); opacity: 0; } }
 }
 
-/* Las dos piezas de una hoja o de un escote. */
 .lp-dos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.lp-dos__una { display: grid; align-content: start; gap: 2px; min-width: 0; }
-.lp-dos__foto { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--pub-foto-radio); background: var(--panel-hondo); margin-bottom: 6px; }
+.lp-dos__una {
+  display: grid; align-content: start; gap: 4px; min-width: 0;
+  padding: 10px; border-radius: 16px; background: var(--blanco); border: 1px solid var(--linea-suave);
+}
+.lp-dos__foto { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 10px; background: var(--panel); margin-bottom: 4px; }
 .lp-dos__nombre { font-family: var(--fuente-prosa); font-size: calc(17px * var(--pub-escala)); line-height: 1.25; color: var(--tinta); overflow-wrap: anywhere; }
 .lp-dos__precio { font-family: var(--fuente-display); font-size: var(--pub-t-chico); color: var(--verde-profundo); }
 
-/* Las líneas y el total de la ventana de un código. */
 .lp-lineas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .lp-lineas__fila { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--linea); }
 .lp-lineas__nombre { font-family: var(--fuente-prosa); font-size: calc(18px * var(--pub-escala)); color: var(--tinta); overflow-wrap: anywhere; }
@@ -307,26 +298,42 @@
 .lp-total__cifras { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: var(--pub-t-ui); }
 .lp-total__cifras strong { font-family: var(--fuente-display); font-weight: 400; font-size: calc(22px * var(--pub-escala)); color: var(--verde-profundo); }
 
-/* El código grande, para guardarlo con una captura. */
 .lp-codigo { display: grid; gap: 4px; justify-items: center; text-align: center; padding: 18px; border-radius: 16px; background: var(--crema); }
 .lp-codigo__rotulo { font-size: 12px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--salvia-texto); }
 .lp-codigo__valor { font-family: var(--fuente-display); font-weight: 400; font-size: calc(32px * var(--pub-escala)); letter-spacing: 0.12em; line-height: 1.1; color: var(--verde-profundo); overflow-wrap: anywhere; user-select: all; }
 .lp-codigo__nota { font-size: var(--pub-t-ui); line-height: 1.4; color: var(--tinta); }
 .lp-codigo__vence { font-size: var(--pub-t-chico); color: var(--salvia-texto); }
 
-/* --- Abre tu estuche ------------------------------------------------------- */
-.lp-estuche { display: grid; justify-items: center; gap: 18px; padding: clamp(28px, 5vw, 56px) 18px; border-radius: var(--pub-foto-radio); background: var(--crema); text-align: center; }
-.lp-estuche > .lp-titulo { justify-self: stretch; justify-items: center; }
+/* --- Abre tu estuche (atmósfera de joyero en verde profundo) --------- */
+.lp-estuche {
+  display: grid; justify-items: center; gap: 18px;
+  padding: clamp(32px, 5vw, 60px) 22px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--verde-profundo) 86%, var(--salvia)) 0%, var(--verde-profundo) 58%, var(--tinta) 100%);
+  color: var(--crema);
+  border: 1px solid color-mix(in srgb, var(--oro-arena) 30%, transparent);
+  box-shadow: var(--sombra-3);
+  text-align: center;
+}
+.lp-estuche > .lp-titulo { justify-self: stretch; justify-items: center; margin-bottom: 4px; }
+.lp-estuche .lp-titulo__h { color: var(--crema); }
+.lp-estuche .lp-titulo__texto { color: color-mix(in srgb, var(--crema) 86%, var(--verde-profundo)); text-align: center; }
+.lp-estuche .pub-boton {
+  background: var(--oro-arena); border-color: var(--oro-arena); color: var(--tinta);
+}
+.lp-estuche .pub-boton:hover:not(:disabled) {
+  background: var(--crema); border-color: var(--crema); color: var(--tinta);
+}
 .lp-estuche__escena { position: relative; width: min(100%, 280px); aspect-ratio: 240 / 150; perspective: 700px; }
 .lp-estuche__escena svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .lp-estuche__fondo, .lp-estuche__tapa { position: absolute; inset: 0; }
 .lp-estuche__tapa { transform-origin: 50% 20%; transition: transform 1000ms var(--pub-curva), opacity 1000ms var(--pub-curva); }
 .lp-estuche__escena--abierto .lp-estuche__tapa { transform: rotateX(-105deg); opacity: 0.3; }
-.lp-estuche__cuerpo { fill: var(--papel); stroke: var(--oro-texto); stroke-width: 1.6; }
-.lp-estuche__filigrana { stroke: var(--oro-texto); stroke-width: 1.2; opacity: 0.85; }
-.lp-estuche__broche { fill: var(--oro-arena); stroke: var(--oro-texto); stroke-width: 1.2; }
-.lp-estuche__joya { stroke: var(--oro-texto); stroke-width: 2.2; fill: none; opacity: 0; transition: opacity 700ms var(--pub-curva) 500ms; }
-.lp-estuche__gema { fill: var(--oro-arena); }
+.lp-estuche__cuerpo { fill: color-mix(in srgb, var(--tinta) 65%, transparent); stroke: var(--oro-arena); stroke-width: 1.6; }
+.lp-estuche__filigrana { stroke: var(--oro-arena); stroke-width: 1.2; opacity: 0.85; }
+.lp-estuche__broche { fill: var(--oro-arena); stroke: var(--crema); stroke-width: 1.1; }
+.lp-estuche__joya { stroke: var(--oro-arena); stroke-width: 2.2; fill: none; opacity: 0; transition: opacity 700ms var(--pub-curva) 500ms; }
+.lp-estuche__gema { fill: var(--crema); }
 .lp-estuche__escena--abierto .lp-estuche__joya { opacity: 1; }
 .lp-estuche__destello {
   position: absolute; left: 50%; top: 50%; width: 55%; aspect-ratio: 1; margin: -27.5% 0 0 -27.5%;
@@ -335,31 +342,36 @@
 }
 .lp-estuche__escena--abierto .lp-estuche__destello { animation: lp-destello 1400ms ease-out 350ms both; }
 @keyframes lp-destello { 0% { opacity: 0; transform: scale(0.4); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
-.lp-estuche__hoy { display: grid; justify-items: center; gap: 12px; font-size: var(--pub-t-ui); line-height: 1.5; color: var(--tinta); }
-.lp-estuche__codigo { font-family: var(--fuente-display); letter-spacing: 0.08em; color: var(--verde-profundo); }
+.lp-estuche__hoy { display: grid; justify-items: center; gap: 12px; font-size: var(--pub-t-ui); line-height: 1.5; color: var(--crema); }
+.lp-estuche__codigo { font-family: var(--fuente-display); letter-spacing: 0.08em; color: var(--oro-arena); }
+.lp-estuche .lp-oferta__aviso { color: var(--crema); background: color-mix(in srgb, var(--error) 65%, var(--tinta)); padding: 8px 14px; border-radius: 12px; }
 
-/* --- ¿Qué escote usas? ----------------------------------------------------- */
-.lp-escote__elegir { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-.lp-escote__opcion {
-  min-height: 44px; padding: 0 18px; border-radius: var(--pub-pildora); border: 1px solid var(--linea);
-  background: transparent; color: var(--verde-profundo); font-size: var(--pub-t-chico); cursor: pointer;
-  transition: background-color 160ms;
+/* --- ¿Qué escote usas? ----------------------------------------------- */
+.lp-escote {
+  padding: clamp(22px, 3.5vw, 36px); border-radius: 24px;
+  background: var(--blanco); border: 1px solid var(--linea-suave); box-shadow: var(--sombra-1);
 }
-.lp-escote__opcion:hover { background: var(--crema); }
+.lp-escote__elegir { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.lp-escote__opcion {
+  min-height: 42px; padding: 0 18px; border-radius: var(--pub-pildora); border: 1px solid var(--linea);
+  background: var(--panel); color: var(--verde-profundo); font-size: var(--pub-t-chico); font-weight: 500; cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.lp-escote__opcion:hover { background: var(--crema); border-color: var(--salvia); }
 .lp-escote__opcion[aria-pressed="true"] { background: var(--verde-profundo); border-color: var(--verde-profundo); color: var(--crema); }
-.lp-escote__resultado { display: grid; gap: 20px; align-items: center; }
-.lp-escote__dibujo { width: min(100%, 300px); justify-self: center; }
+.lp-escote__resultado { display: grid; gap: 22px; align-items: center; animation: pub-panel-entra 300ms var(--pub-curva) both; }
+.lp-escote__dibujo { width: min(100%, 280px); justify-self: center; }
 .lp-escote__piezas { display: grid; gap: 14px; }
-.lp-escote__consejo { font-family: var(--fuente-prosa); font-size: calc(18px * var(--pub-escala)); line-height: 1.45; color: var(--tinta); }
+.lp-escote__consejo { font-family: var(--fuente-prosa); font-size: calc(18px * var(--pub-escala)); line-height: 1.48; color: var(--tinta); }
 .lp-escote .silueta { display: block; width: 100%; height: auto; overflow: visible; }
 .lp-escote .silueta path { fill: none; stroke: var(--verde-profundo); stroke-width: 2.2; }
 .lp-escote .silueta .silueta__claviculas { stroke-width: 1.4; opacity: 0.55; }
 .lp-escote .silueta .silueta__joya { stroke: var(--oro-texto); stroke-width: 3; }
 .lp-escote .silueta__gema { fill: var(--oro-texto); }
 .lp-escote .silueta__boton { fill: var(--verde-profundo); opacity: 0.8; }
-@media (min-width: 640px) { .lp-escote__resultado { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+@media (min-width: 680px) { .lp-escote__resultado { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } }
 
-/* --- Tus códigos, en "Tu pedido" --------------------------------------------- */
+/* --- Tus códigos, en "Tu pedido" ------------------------------------- */
 .lp-tuscodigos { margin: 20px 0; }
 .lp-tuscodigos__titulo { margin-bottom: 10px; font-family: var(--fuente-display); font-weight: 400; font-size: calc(22px * var(--pub-escala)); color: var(--verde-profundo); }
 .lp-tuscodigos__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -372,8 +384,12 @@
 .lp-tuscodigos__estado { font-size: var(--pub-t-chico); font-weight: 500; color: var(--tinta); }
 .lp-tuscodigos__uno--no .lp-tuscodigos__estado { color: var(--alerta-texto); }
 
-/* --- Quieto, también en las ofertas ----------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
+  .lp-aparece { opacity: 1; transform: none; transition: none; }
+  .lp-cinta__pista { animation: none; width: auto; flex-wrap: wrap; justify-content: center; }
+  .lp-cinta__lista { min-width: 0; flex-wrap: wrap; justify-content: center; }
+  .lp-cinta__lista[aria-hidden='true'] { display: none; }
+  .lp-cinta__pausa { display: none; }
   .lp-fondo, .lp-hoja { animation: none; }
   .lp-estuche__tapa, .lp-estuche__joya, .lp-escote__opcion { transition: none; }
   .lp-estuche__escena--abierto .lp-estuche__destello { animation: none; opacity: 0; }

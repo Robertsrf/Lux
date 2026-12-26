@@ -2,18 +2,13 @@ import { useId } from 'react';
 import { PagoMovil } from './PagoMovil';
 import { direccionConCiudad, enlaceInstagram, enlaceMapa, enlaceWhatsAppA } from '../lib/enlaces';
 import type { useTextos } from '../hooks/useTextos';
+import { IcoChevron, IcoInstagram, IcoMapa, IcoWhatsapp } from '../paginas/publico/caras/iconos';
 
 /**
  * Dónde está la tienda, cuándo abre, cómo se le escribe y a dónde se paga,
- * al final del catálogo de la tienda (rediseño del 24/10/2026). Antes la
- * página terminaba en la última tarjeta: ni dirección, ni WhatsApp, ni
- * horario. Una tienda que no dice dónde está no da confianza.
+ * al final del catálogo de la tienda.
  *
- * Todo sale de Textos, que llena el dueño. Lo que está vacío no sale, y si
- * no hay nada, no sale la sección: nunca se inventa una dirección.
- *
- * SOLO EN EL CATÁLOGO DE LA TIENDA. El de un revendedor nunca la enseña: su
- * clienta le paga a él, y con los datos de Lux a la vista se lo saltaría.
+ * SOLO EN EL CATÁLOGO DE LA TIENDA. El de un revendedor nunca la enseña.
  */
 export function LaTienda({ id, textos }: { id?: string; textos: ReturnType<typeof useTextos> }) {
   const idTitulo = useId();
@@ -29,53 +24,72 @@ export function LaTienda({ id, textos }: { id?: string; textos: ReturnType<typeo
   return (
     <section className="pub-tienda" id={id} aria-labelledby={idTitulo}>
       <div className="pub-tienda__interior">
-        <p className="pub-tienda__etiqueta">Visítanos</p>
-        <h2 className="pub-tienda__titulo" id={idTitulo}>La tienda</h2>
+        <div className="pub-tienda__cabeza">
+          <p className="pub-tienda__etiqueta">
+            <span className="pub-hero__filete" aria-hidden="true" />
+            Visítanos
+          </p>
+          <h2 className="pub-tienda__titulo" id={idTitulo}>La tienda</h2>
+        </div>
+
         <div className="pub-tienda__datos">
           {direccion || mapa ? (
             <div className="pub-tienda__dato">
               <span className="pub-tienda__rotulo">Dónde estamos</span>
               {direccion ? <p className="pub-tienda__texto">{direccionConCiudad(direccion, textos.ciudad)}</p> : null}
               {mapa ? (
-                <a className="pub-boton pub-boton--crema pub-boton--chico" href={mapa} target="_blank" rel="noopener noreferrer">
-                  Cómo llegar<span className="visualmente-oculto"> (abre Google Maps)</span>
+                <a className="pub-boton pub-boton--oro pub-boton--chico" href={mapa} target="_blank" rel="noopener noreferrer">
+                  <IcoMapa />
+                  <span>Cómo llegar</span>
+                  <span className="visualmente-oculto"> (abre Google Maps)</span>
                 </a>
               ) : null}
             </div>
           ) : null}
           {horario ? (
             <div className="pub-tienda__dato">
-              <span className="pub-tienda__rotulo">Horario</span>
+              <span className="pub-tienda__rotulo">Horario de atención</span>
               <p className="pub-tienda__texto pub-tienda__texto--lineas">{horario}</p>
             </div>
           ) : null}
           {whatsapp || instagram ? (
             <div className="pub-tienda__dato">
-              <span className="pub-tienda__rotulo">Escríbenos</span>
-              {whatsapp ? (
-                <a className="pub-boton pub-boton--crema pub-boton--chico" href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-              ) : null}
-              {instagram ? (
-                <a className="pub-tienda__enlace" href={instagram.url} target="_blank" rel="noopener noreferrer">@{instagram.usuario} en Instagram</a>
-              ) : null}
+              <span className="pub-tienda__rotulo">Escríbenos y síguenos</span>
+              <div className="pub-tienda__botones">
+                {whatsapp ? (
+                  <a className="pub-boton pub-boton--oro pub-boton--chico" href={whatsapp} target="_blank" rel="noopener noreferrer">
+                    <IcoWhatsapp />
+                    <span>WhatsApp</span>
+                  </a>
+                ) : null}
+                {instagram ? (
+                  <a className="pub-boton pub-boton--borde-crema pub-boton--chico" href={instagram.url} target="_blank" rel="noopener noreferrer">
+                    <IcoInstagram />
+                    <span>@{instagram.usuario}</span>
+                  </a>
+                ) : null}
+              </div>
             </div>
           ) : null}
         </div>
 
-        {/* Plegado: pagar va después de apartar, que es cuando se sabe el
-            monto. Abierto arriba invitaba a pagar sin pedido. */}
         {hayPago ? (
           <details className="pub-tienda__pago">
-            <summary>Cómo pagar</summary>
-            <p className="pub-tienda__pista">
-              Primero aparta tu pedido: ahí te decimos el monto exacto y reportas el pago con su referencia.
-            </p>
-            <PagoMovil
-              cedula={textos.pago_movil_cedula ?? ''}
-              telefono={textos.pago_movil_telefono ?? ''}
-              banco={textos.pago_movil_banco ?? ''}
-              titular={textos.pago_movil_titular ?? ''}
-            />
+            <summary className="pub-tienda__pago-resumen">
+              <span>Datos de pago móvil</span>
+              <span className="pub-tienda__chevron" aria-hidden="true"><IcoChevron /></span>
+            </summary>
+            <div className="pub-tienda__pago-cuerpo">
+              <p className="pub-tienda__pista">
+                Primero aparta tu pedido: ahí te decimos el monto exacto y reportas el pago con su referencia.
+              </p>
+              <PagoMovil
+                cedula={textos.pago_movil_cedula ?? ''}
+                telefono={textos.pago_movil_telefono ?? ''}
+                banco={textos.pago_movil_banco ?? ''}
+                titular={textos.pago_movil_titular ?? ''}
+              />
+            </div>
           </details>
         ) : null}
       </div>

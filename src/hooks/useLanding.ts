@@ -48,12 +48,14 @@ export interface SeccionLanding {
  * si falla o el SQL todavía no se corrió: el inicio se ve como siempre y
  * no se enseña ningún error.
  */
-export function useLanding(): { secciones: SeccionLanding[] | null; cargando: boolean } {
+export function useLanding(activo = true): { secciones: SeccionLanding[] | null; cargando: boolean } {
   const [secciones, setSecciones] = useState<SeccionLanding[] | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const [cargando, setCargando] = useState(activo);
 
   useEffect(() => {
+    if (!activo) return;
     let vivo = true;
+    setCargando(true);
     // Si tarda más de ~2,5 s se enseña el inicio de siempre y no se espera más.
     const limite = window.setTimeout(() => { if (vivo) setCargando(false); }, 2500);
     void (async () => {
@@ -82,7 +84,7 @@ export function useLanding(): { secciones: SeccionLanding[] | null; cargando: bo
       }
     })();
     return () => { vivo = false; window.clearTimeout(limite); };
-  }, []);
+  }, [activo]);
 
   return { secciones, cargando };
 }

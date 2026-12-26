@@ -205,17 +205,22 @@ export function Catalogo() {
 
   const aviso = (
     <div className="pub-contenedor pub-aviso">
-      {error ? <Aviso tono="error" titulo="No se pudo cargar el catálogo">{error}<button type="button" className="pub-enlace" onClick={() => void c.cargar()}>Reintentar</button></Aviso> : null}
+      {error ? (
+        <Aviso tono="error" titulo="No se pudo cargar el catálogo">
+          {error}
+          <button type="button" className="pub-boton pub-boton--claro pub-boton--chico" onClick={() => void c.cargar()}>Reintentar</button>
+        </Aviso>
+      ) : null}
 
       {cargando || cargadoPara !== consultaActual ? (
-        <Cargando texto="Trayendo el catálogo" />
+        enLista ? <Cargando texto="Trayendo el catálogo" /> : null
       ) : !error && modelos.length === 0 ? (
         <Vacio titulo={texto ? 'Ninguna pieza coincide' : para ? `Por ahora no hay piezas de ${para} a la venta` : 'Por ahora no hay piezas disponibles'}>
           <p>{texto ? 'Prueba con otra palabra, o mira todo el catálogo.' : para ? 'Mira lo que viene en camino, o ve todas las joyas.' : 'Vuelve pronto: estamos surtiendo la vitrina.'}</p>
           {para && !texto ? (
-            <button type="button" className="boton boton--secundario" onClick={() => elegirPara(null)}>Ver todas las joyas</button>
+            <button type="button" className="pub-boton pub-boton--claro" onClick={() => elegirPara(null)}>Ver todas las joyas</button>
           ) : enLista ? (
-            <button type="button" className="boton boton--secundario" onClick={alInicio}>Ver todo el catálogo</button>
+            <button type="button" className="pub-boton pub-boton--claro" onClick={alInicio}>Ver todo el catálogo</button>
           ) : null}
         </Vacio>
       ) : null}
@@ -248,10 +253,18 @@ export function Catalogo() {
     irATipo: setCategoria,
     irAMundo,
     pasos,
-    pieComoPedir: <>
-      Para atender la garantía verificamos la pieza y la fecha de compra con tu cédula.
-      {whatsappTienda ? <> <a href={whatsappTienda} target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp</a> si tienes dudas sobre la cobertura o tu pedido.</> : null}
-    </>,
+    pieComoPedir: (
+      <div className="pub-como__garantia">
+        <p className="pub-secundario">
+          Para atender la garantía verificamos la pieza y la fecha de compra con tu cédula.
+        </p>
+        {whatsappTienda ? (
+          <a className="pub-boton-sutil" href={whatsappTienda} target="_blank" rel="noopener noreferrer">
+            Escríbenos por WhatsApp
+          </a>
+        ) : null}
+      </div>
+    ),
     proximas: familiasProximas,
     proximasVisibles,
     totalProximos,
@@ -271,16 +284,17 @@ export function Catalogo() {
             escribir, el teléfono cerraría el teclado a media palabra. */}
         {pieza !== null ? (
           <PaginaPieza c={c} alAmpliar={(ficha, proxima) => (proxima ? visorProximo : visor).abrir(ficha)} />
-        ) : null}
-        <div hidden={pieza !== null}>
-        {c.verProximas ? (
+        ) : c.verProximas ? (
           <div className="pub-contenedor primera-proximas">
-            <button type="button" className="pub-enlace" onClick={irATodas}>Ver disponibles</button>
+            <button type="button" className="pub-boton-volver" onClick={irATodas}>Ver disponibles</button>
             <SeccionProximamente c={catalogoProps} />
             {c.proximosCargando ? <Cargando texto="Buscando lo que viene" /> : null}
-            {c.errorProximos ? <Aviso tono="error" titulo="No se pudo cargar lo que viene">{c.errorProximos}
-              <button type="button" className="pub-enlace" onClick={c.recargarProximos}>Reintentar</button>
-            </Aviso> : null}
+            {c.errorProximos ? (
+              <Aviso tono="error" titulo="No se pudo cargar lo que viene">
+                {c.errorProximos}
+                <button type="button" className="pub-boton pub-boton--claro pub-boton--chico" onClick={c.recargarProximos}>Reintentar</button>
+              </Aviso>
+            ) : null}
             {!c.proximosCargando && !c.errorProximos && familiasProximas.length === 0 ? <Vacio titulo="Por ahora no hay productos en camino" /> : null}
           </div>
         ) : enLista ? (
@@ -303,10 +317,15 @@ export function Catalogo() {
             aviso={aviso}
           />
         )}
-        </div>
 
-        <footer className="pie-catalogo">
-          {textos.catalogo_pie ?? 'Lux by Emory'}
+        <footer className="pub-pie">
+          <div className="pub-contenedor pub-pie__interior">
+            <span className="pub-pie__marca">LUX <em>by Emory</em></span>
+            <span className="pub-pie__linea" aria-hidden="true" />
+            <p className="pub-pie__texto">
+              {(textos.catalogo_pie ?? 'Desde Sabana de Mendoza para toda Venezuela').replace(/^lux\s+by\s+emory\s*[·\-—|]\s*/i, '')}
+            </p>
+          </div>
         </footer>
 
         <VisorFoto {...visorProximo.props} />

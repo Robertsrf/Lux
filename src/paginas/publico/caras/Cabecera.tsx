@@ -3,25 +3,30 @@ import { rutaDelCatalogo } from '../../../lib/direccion';
 import { useLetraGrande } from '../../../hooks/useLetraGrande';
 import { ElegirPara } from '../../../componentes/ElegirPara';
 import type { CatalogoLux } from '../useCatalogoLux';
-import { IcoBolsa, IcoLupa, IcoWhatsapp } from './iconos';
+import { IcoBolsa, IcoCerrar, IcoLupa, IcoWhatsapp } from './iconos';
 
-/** "Letra grande": sube un paso la letra de lo público y se recuerda en el teléfono. */
+/** "Letra grande": píldora siempre legible con borde en móvil y escritorio. */
 export function BotonLetra() {
   const { grande, alternar } = useLetraGrande();
   return (
-    <button type="button" className="pub-icono pub-letra" aria-pressed={grande} onClick={alternar}>
-      <span aria-hidden="true">A<small>A</small></span>
-      {/* Dicho con palabras desde 420 px; en el teléfono angosto, solo para el lector de pantalla. */}
-      <span className="pub-letra__texto">Letra grande</span>
+    <button
+      type="button"
+      className="pub-letra-btn"
+      aria-pressed={grande}
+      aria-label={grande ? 'Volver a tamaño normal de letra' : 'Activar letra grande'}
+      onClick={alternar}
+    >
+      <span className="pub-letra-btn__icono" aria-hidden="true">A<small>A</small></span>
+      <span className="pub-letra-btn__texto">Letra grande</span>
     </button>
   );
 }
 
 /**
- * La cabecera de lo público (fase 10). Arriba, pegada: LUX, WhatsApp,
- * "Letra grande" y el pedido. Debajo, el buscador con "Todas · Dama ·
- * Caballero": SIEMPRE el mismo nodo, en el inicio y en la lista, para que el
- * teléfono no cierre el teclado cuando escribir pasa del inicio a la lista.
+ * Cabecera editorial sticky de Lux by Emory: marca limpia, acciones en
+ * píldoras consistentes (sin icono de lupa redundante cuando el buscador ya
+ * está visible), y barra de búsqueda con filtro "Todas · Dama · Caballero"
+ * estable en el mismo nodo para no cerrar el teclado en móvil.
  */
 export function Cabecera({ c, conBuscador }: { c: CatalogoLux; conBuscador: boolean }) {
   const piezas = c.resumen.piezas;
@@ -33,37 +38,62 @@ export function Cabecera({ c, conBuscador }: { c: CatalogoLux; conBuscador: bool
             <span className="pub-cabecera__lux" aria-hidden="true">LUX</span>
             <span className="pub-cabecera__by" aria-hidden="true">by Emory</span>
           </Link>
-          {conBuscador ? (
-            <button type="button" className="pub-icono" aria-label="Buscar en el catálogo" onClick={() => document.getElementById('buscar-publico')?.focus()}>
-              <IcoLupa />
-            </button>
-          ) : null}
-          {c.whatsappTienda ? (
-            <a className="pub-icono" href={c.whatsappTienda} target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
-              <IcoWhatsapp />
-            </a>
-          ) : null}
-          <BotonLetra />
-          {piezas > 0 && c.paso !== 'pedido' ? (
-            <button type="button" className="pub-icono" aria-label={`Ver mi pedido: ${c.resumen.textoCantidad}`} onClick={() => c.setPaso('pedido')}>
-              <IcoBolsa />
-              <span className="pub-bolsa__n" key={piezas} aria-hidden="true">{piezas}</span>
-            </button>
-          ) : null}
+          <div className="pub-cabecera__acciones">
+            {c.whatsappTienda ? (
+              <a
+                className="pub-cabecera__wa"
+                href={c.whatsappTienda}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Escríbenos por WhatsApp"
+              >
+                <IcoWhatsapp />
+                <span className="pub-cabecera__wa-texto">WhatsApp</span>
+              </a>
+            ) : null}
+            <BotonLetra />
+            {piezas > 0 && c.paso !== 'pedido' ? (
+              <button
+                type="button"
+                className="pub-cabecera__bolsa"
+                aria-label={`Ver mi pedido: ${c.resumen.textoCantidad}`}
+                onClick={() => c.setPaso('pedido')}
+              >
+                <IcoBolsa />
+                <span className="pub-bolsa__n" key={piezas} aria-hidden="true">{piezas}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
       {conBuscador ? (
-        <div className="pub-contenedor pub-busca">
-          <div className="pub-busca__campo">
-            <label htmlFor="buscar-publico" className="visualmente-oculto">Buscar en el catálogo</label>
-            <IcoLupa />
-            <input
-              id="buscar-publico" type="search" value={c.texto} autoComplete="off"
-              onChange={(e) => c.setTexto(e.target.value)}
-              placeholder="Busca por nombre, tipo o medida"
-            />
+        <div className="pub-busca-banda">
+          <div className="pub-contenedor pub-busca">
+            <div className="pub-busca__campo">
+              <label htmlFor="buscar-publico" className="visualmente-oculto">Buscar en el catálogo</label>
+              <span className="pub-busca__ico" aria-hidden="true"><IcoLupa /></span>
+              <input
+                id="buscar-publico"
+                name="buscar"
+                type="search"
+                value={c.texto}
+                autoComplete="off"
+                onChange={(e) => c.setTexto(e.target.value)}
+                placeholder="Busca joyas, relojes o perfumes…"
+              />
+              {c.texto ? (
+                <button
+                  type="button"
+                  className="pub-busca__limpiar"
+                  aria-label="Limpiar búsqueda"
+                  onClick={() => c.setTexto('')}
+                >
+                  <IcoCerrar />
+                </button>
+              ) : null}
+            </div>
+            <ElegirPara para={c.para} alElegir={c.elegirPara} />
           </div>
-          <ElegirPara para={c.para} alElegir={c.elegirPara} />
         </div>
       ) : null}
     </>

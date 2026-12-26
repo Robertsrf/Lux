@@ -29,14 +29,16 @@ export function Combos({ id, titulo, texto, combos, origen, acciones }: {
             <ul className="lp-oferta__piezas">
               {c.piezas.map((p) => <li key={p.modelo_id}>{nombreDePieza(p)}</li>)}
             </ul>
-            <PrecioDeOferta lista={c.total_lista_usd} oferta={c.total_oferta_usd} tasa={acciones.tasa} />
-            <BotonOferta
-              texto="Lo quiero"
-              acciones={acciones}
-              origen={origen}
-              modelos={c.piezas.map((p) => p.modelo_id)}
-              id={c.id}
-            />
+            <div className="lp-oferta__pie">
+              <PrecioDeOferta lista={c.total_lista_usd} oferta={c.total_oferta_usd} tasa={acciones.tasa} />
+              <BotonOferta
+                texto="Lo quiero"
+                acciones={acciones}
+                origen={origen}
+                modelos={c.piezas.map((p) => p.modelo_id)}
+                id={c.id}
+              />
+            </div>
           </li>
         ))}
       </ul>

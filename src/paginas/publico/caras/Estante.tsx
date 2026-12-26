@@ -1,44 +1,67 @@
-import { useId } from 'react';
+import { useCallback, useId, useRef } from 'react';
 import { useAparecer } from '../../../hooks/useAparecer';
 import type { ReactNode } from 'react';
 import type { fuenteFoto } from '../../../lib/fotos';
 import { nombreDeTipo } from '../../../lib/familias';
 import { formatearEntero } from '../../../lib/dinero';
+import { IcoAdelante, IcoFlechaDer, IcoVolver } from './iconos';
 
 /** Cuántas piezas lleva un estante del inicio antes de "Ver los N". */
 export const POR_ESTANTE = 8;
 
 /**
- * Un estante del estilo A: título grande, "Ver los N" y una fila que se
- * desliza de lado con el dedo (`scroll-snap`). La fila es `position:
- * relative`: un texto oculto dentro de una fila con scroll se escapa y corre
- * la página de lado (ver Trampas en CLAUDE.md).
+ * Un estante editorial: título en Fraunces, botón pill sutil con flecha,
+ * controles de desplazamiento lateral visibles en escritorio y fila con
+ * scroll-snap suave.
  */
-export function Estante({ titulo, id, cuantas, alVerTodas, nota, pie, children }: {
+export function Estante({ titulo, etiqueta, id, cuantas, alVerTodas, nota, pie, children }: {
   titulo: string;
+  etiqueta?: string;
   id?: string;
   cuantas?: number;
   alVerTodas?: () => void;
   nota?: ReactNode;
-  /** Lo que va debajo de la fila, a la vista (un botón). */
   pie?: ReactNode;
   children: ReactNode;
 }) {
   const idTitulo = useId();
-  // Las tarjetas entran escalonadas la primera vez que el estante se ve.
   const [ref, visible] = useAparecer<HTMLElement>();
+  const filaRef = useRef<HTMLDivElement>(null);
+
+  const desplazar = useCallback((dir: 1 | -1) => {
+    const el = filaRef.current;
+    if (!el) return;
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: dir * Math.min(el.clientWidth * 0.8, 620), behavior: quieto ? 'auto' : 'smooth' });
+  }, []);
+
   return (
     <section ref={ref} className={visible ? 'pub-estante pub-estante--visto' : 'pub-estante pub-estante--espera'} id={id} aria-labelledby={idTitulo}>
       <div className="pub-contenedor pub-estante__cabeza">
-        <h2 className="pub-titulo pub-titulo--medio" id={idTitulo}>{titulo}</h2>
-        {alVerTodas ? (
-          <button type="button" className="pub-enlace" onClick={alVerTodas}>
-            {cuantas ? `Ver los ${formatearEntero(cuantas)}` : 'Ver todas'}<span className="visualmente-oculto"> de {titulo}</span>
-          </button>
-        ) : null}
+        <div>
+          {etiqueta ? <p className="pub-etiqueta">{etiqueta}</p> : null}
+          <h2 className="pub-titulo pub-titulo--medio" id={idTitulo}>{titulo}</h2>
+        </div>
+        <div className="pub-estante__controles">
+          <div className="pub-estante__flechas" aria-label={`Desplazar ${titulo}`}>
+            <button type="button" className="pub-flecha-circulo" aria-label={`Ver piezas anteriores de ${titulo}`} onClick={() => desplazar(-1)}>
+              <IcoVolver />
+            </button>
+            <button type="button" className="pub-flecha-circulo" aria-label={`Ver más piezas de ${titulo}`} onClick={() => desplazar(1)}>
+              <IcoAdelante />
+            </button>
+          </div>
+          {alVerTodas ? (
+            <button type="button" className="pub-boton-sutil" onClick={alVerTodas}>
+              <span>{cuantas ? `Ver los ${formatearEntero(cuantas)}` : 'Ver todas'}</span>
+              <IcoFlechaDer />
+              <span className="visualmente-oculto"> de {titulo}</span>
+            </button>
+          ) : null}
+        </div>
       </div>
       {nota ? <p className="pub-contenedor pub-estante__nota pub-secundario">{nota}</p> : null}
-      <div className="pub-estante__fila">{children}</div>
+      <div className="pub-estante__fila" ref={filaRef}>{children}</div>
       {pie ? <div className="pub-contenedor pub-estante__pie">{pie}</div> : null}
     </section>
   );
@@ -52,9 +75,7 @@ export interface TipoVitrina {
 }
 
 /**
- * "Elige por tipo": tres por fila en el teléfono, con foto alta y el nombre
- * debajo. El primero, "Todas las joyas" con las fotos de cuatro tipos (pedido
- * del dueño del 27/10/2026: verlo todo junto).
+ * "Elige por tipo": rejilla equilibrada con foto limpia y contador.
  */
 export function TiposConFoto({ tipos, alElegir, id: idSeccion, todas, titulo = 'Elige por tipo' }: {
   tipos: TipoVitrina[];
@@ -67,23 +88,25 @@ export function TiposConFoto({ tipos, alElegir, id: idSeccion, todas, titulo = '
   if (tipos.length < 2) return null;
   return (
     <section className="pub-contenedor pub-tipos" id={idSeccion} aria-labelledby={id}>
-      <h2 className="pub-titulo pub-titulo--medio" id={id}>{titulo}</h2>
-      <ul className="pub-tipos__lista">
+      <div className="pub-seccion-cabeza">
+        <div>
+          <p className="pub-etiqueta">Categorías</p>
+          <h2 className="pub-titulo pub-titulo--medio" id={id}>{titulo}</h2>
+        </div>
         {todas ? (
-          <li>
-            <button type="button" className="pub-tipo" onClick={todas.alVer}>
-              <span className="pub-tipo__foto pub-tipo__mosaico" aria-hidden="true">
-                {tipos.slice(0, 4).map((t) => (t.foto ? <img key={t.nombre} {...t.foto} alt="" loading="lazy" /> : <span key={t.nombre} />))}
-              </span>
-              <span className="pub-tipo__nombre">Todas las joyas</span>
-              <span className="pub-tipo__cuantas">{todas.cuantas === 1 ? '1 pieza' : `${formatearEntero(todas.cuantas)} piezas`}</span>
-            </button>
-          </li>
+          <button type="button" className="pub-boton-sutil" onClick={todas.alVer}>
+            <span>Ver todo ({formatearEntero(todas.cuantas)})</span>
+            <IcoFlechaDer />
+          </button>
         ) : null}
+      </div>
+      <ul className="pub-tipos__lista">
         {tipos.map((t) => (
           <li key={t.nombre}>
             <button type="button" className="pub-tipo" onClick={() => alElegir(t.nombre)}>
-              {t.foto ? <img className="pub-tipo__foto" {...t.foto} alt="" loading="lazy" /> : <span className="pub-tipo__foto" />}
+              <span className="pub-tipo__marco">
+                {t.foto ? <img className="pub-tipo__foto" {...t.foto} alt="" loading="lazy" decoding="async" /> : <span className="pub-tipo__foto" />}
+              </span>
               <span className="pub-tipo__nombre">{nombreDeTipo(t.nombre)}</span>
               <span className="pub-tipo__cuantas">{t.cuantas === 1 ? '1 pieza' : `${formatearEntero(t.cuantas)} piezas`}</span>
             </button>

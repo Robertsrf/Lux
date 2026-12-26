@@ -75,7 +75,7 @@ export function useFichaProducto(familia: number | null): FichaProducto | null {
 }
 
 /** Las características de todos los productos que las tienen, para las tarjetas y la búsqueda. */
-export function useValoresDeFichas(): Map<number, Record<string, string>> {
+export function useValoresDeFichas(activo = true): Map<number, Record<string, string>> {
   const [valores, setValores] = useState<Map<number, Record<string, string>>>(new Map());
   const [vuelta, setVuelta] = useState(versionFichas);
   useEffect(() => {
@@ -84,6 +84,7 @@ export function useValoresDeFichas(): Map<number, Record<string, string>> {
     return () => { oyentesFichas.delete(recargar); };
   }, []);
   useEffect(() => {
+    if (!activo) return;
     let vivo = true;
     void (async () => {
       const { data, error } = await supabase.from('v_producto_ficha').select('familia, valores').neq('valores', '{}').limit(1000);
@@ -92,7 +93,7 @@ export function useValoresDeFichas(): Map<number, Record<string, string>> {
       }
     })();
     return () => { vivo = false; };
-  }, [vuelta]);
+  }, [vuelta, activo]);
   return valores;
 }
 
@@ -103,9 +104,10 @@ let pedidosAcordes: Promise<Map<number, AcordeResumen[]>> | null = null;
  * olfativa (#79), en una sola lectura ligera. Así los perfumes existentes se
  * ven con identidad de perfumería en la tarjeta sin tener que reeditarlos.
  */
-export function useAcordesDePerfumes(): Map<number, AcordeResumen[]> {
+export function useAcordesDePerfumes(activo = true): Map<number, AcordeResumen[]> {
   const [acordes, setAcordes] = useState<Map<number, AcordeResumen[]>>(new Map());
   useEffect(() => {
+    if (!activo) return;
     let vivo = true;
     pedidosAcordes ??= Promise.resolve(
       supabase.from('v_perfume_ficha').select('familia, acordes').limit(500),
@@ -124,6 +126,6 @@ export function useAcordesDePerfumes(): Map<number, AcordeResumen[]> {
     });
     void pedidosAcordes.then((m) => { if (vivo) setAcordes(m); });
     return () => { vivo = false; };
-  }, []);
+  }, [activo]);
   return acordes;
 }

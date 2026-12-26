@@ -42,15 +42,17 @@ export function OfertasCasa({ id, titulo, texto, casas, acciones }: {
               <ul className="lp-oferta__piezas">
                 {c.piezas.map((p) => <li key={p.modelo_id}>{nombreDePieza(p)}</li>)}
               </ul>
-              <PrecioDeOferta lista={lista} oferta={oferta} tasa={acciones.tasa} />
-              {hasta ? <p className="lp-oferta__hasta">Hasta el {hasta}</p> : null}
-              <BotonOferta
-                texto="Lo quiero"
-                acciones={acciones}
-                origen="casa"
-                modelos={c.piezas.map((p) => p.modelo_id)}
-                id={c.id}
-              />
+              <div className="lp-oferta__pie">
+                <PrecioDeOferta lista={lista} oferta={oferta} tasa={acciones.tasa} />
+                {hasta ? <p className="lp-oferta__hasta">Hasta el {hasta}</p> : null}
+                <BotonOferta
+                  texto="Lo quiero"
+                  acciones={acciones}
+                  origen="casa"
+                  modelos={c.piezas.map((p) => p.modelo_id)}
+                  id={c.id}
+                />
+              </div>
             </li>
           );
         })}

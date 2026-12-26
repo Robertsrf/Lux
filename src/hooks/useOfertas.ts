@@ -40,7 +40,7 @@ export interface UsoOfertas {
  * en el teléfono con `lux-codigos-v1`; los vencidos se descartan al abrir).
  * Se llama una vez, en la página, y se pasa hacia abajo.
  */
-export function useOfertas(): UsoOfertas {
+export function useOfertas(activo = true): UsoOfertas {
   const [ofertas, setOfertas] = useState<OfertasPublicas | null>(null);
   const [codigos, setCodigos] = useState<CodigoOferta[]>(() => {
     const vivos = leer();
@@ -49,10 +49,11 @@ export function useOfertas(): UsoOfertas {
   });
 
   useEffect(() => {
+    if (!activo) return;
     let vivo = true;
     void cargarOfertasPublicas().then((o) => { if (vivo) setOfertas(o); });
     return () => { vivo = false; };
-  }, []);
+  }, [activo]);
 
   const ganar = useCallback(
     async (origen: OrigenOferta, modelos: number[], ref?: number): Promise<CodigoOferta> => {

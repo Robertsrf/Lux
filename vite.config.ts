@@ -43,11 +43,16 @@ function politicaDeSeguridad(urlSupabase: string): Plugin {
   // Justo despues del <meta charset>: el charset tiene que ir en los primeros
   // 1024 bytes, y la politica antes de cualquier script, que solo cubre lo
   // que viene despues de ella.
+  const preconnect = origen
+    ? `\n    <link rel="preconnect" href="${origen}" crossorigin />\n    <link rel="dns-prefetch" href="${origen}" />`
+    : '';
+
   const etiquetas =
     `\n    <meta http-equiv="Content-Security-Policy" content="${politica}" />`
     // Al abrir un enlace de fuera (WhatsApp), que no viaje la ruta completa
     // de la pantalla: solo el dominio.
-    + '\n    <meta name="referrer" content="strict-origin-when-cross-origin" />';
+    + '\n    <meta name="referrer" content="strict-origin-when-cross-origin" />'
+    + preconnect;
 
   return {
     name: 'lux-politica-de-seguridad',

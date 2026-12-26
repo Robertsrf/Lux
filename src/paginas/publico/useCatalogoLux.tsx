@@ -76,15 +76,20 @@ export const AVISO_AGREGADA_MS = 7000;
  */
 export function useCatalogoLux() {
   const navegar = useNavigate();
+  const [parametros, setParametros] = useSearchParams();
+  // Si se abre directo un enlace de pieza (`?pieza=115`), no descargamos la
+  // landing completa ni las 1.000 filas del catálogo hasta que vuelva atrás.
+  const pieza = piezaDeRuta(parametros.get('pieza'));
+  const verCatalogo = pieza === null;
   const { tasa } = useTasa();
   const textos = useTextos();
   const reglas = useReglasPedido();
   // La landing y las ofertas: si el SQL #65 no está o fallan, el inicio es el de siempre.
-  const landing = useLanding();
-  const ofertas = useOfertas();
+  const landing = useLanding(verCatalogo);
+  const ofertas = useOfertas(verCatalogo);
   const tiposProducto = useTiposProducto();
-  const valoresFichas = useValoresDeFichas();
-  const acordesPerfumes = useAcordesDePerfumes();
+  const valoresFichas = useValoresDeFichas(verCatalogo);
+  const acordesPerfumes = useAcordesDePerfumes(verCatalogo);
   // Las dos que más miró: el umbral viene de la base; sin él (o con las ofertas
   // apagadas) no se ofrece nada, aunque lo mirado se siga contando.
   const datosOfertas = ofertas.ofertas;
@@ -99,8 +104,17 @@ export function useCatalogoLux() {
   // llamada es la de siempre.
   const codigosVigentes = useMemo(() => ofertas.codigos.filter((c) => vigente(c)).slice(0, 20), [ofertas.codigos]);
   const claveCodigos = codigosVigentes.map((c) => c.codigo).join(',');
+  const seleccionIds = useMemo(
+    () => new Set<number>(ofertasVivas ? (datosOfertas?.seleccion?.piezas ?? []).map((p) => p.modelo_id) : []),
+    [ofertasVivas, datosOfertas],
+  );
   const enOferta = useMemo(() => new Set<number>(ofertasVivas ? datosOfertas?.en_oferta ?? [] : []), [ofertasVivas, datosOfertas]);
-  const cintaDe = (f: Familia<ModeloPublico>) => (f.variantes.some((v) => enOferta.has(v.id)) ? 'Oferta' : undefined);
+  const cintaDe = (f: Familia<ModeloPublico>) => {
+    if (datosOfertas?.seleccion?.pct && f.variantes.some((v) => seleccionIds.has(v.id))) {
+      return `${formatearDescuento(datosOfertas.seleccion.pct)} menos`;
+    }
+    return f.variantes.some((v) => enOferta.has(v.id)) ? 'En oferta' : undefined;
+  };
 
   const [modelos, setModelos] = useState<ModeloPublico[]>([]);
   const [total, setTotal] = useState(0);
@@ -114,10 +128,10 @@ export function useCatalogoLux() {
   const [texto, setTexto] = useState('');
   const [categorias, setCategorias] = useState<string[]>([]);
   const [orden, setOrden] = useState<Orden>('nombre');
-  const [cargando, setCargando] = useState(true);
+  const [cargando, setCargando] = useState(verCatalogo);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [parametros, setParametros] = useSearchParams();
+  const [errorTramos, setErrorTramos] = useState<string | null>(null);
   const paso: 'catalogo' | 'pedido' = parametros.get('paso') === 'pedido' ? 'pedido' : 'catalogo';
   // Para quién: va en la ruta y se conserva al cambiar de tipo (ElegirPara).
   const para = paraDeRuta(parametros.get('para'));
@@ -242,23 +256,27 @@ export function useCatalogoLux() {
     return [...ids].slice(0, 80);
   }, [texto, valoresFichas, acordesPerfumes]);
 
-  const clavesNoJoya = useMemo(
-    () => tiposProducto.filter((t) => t.clave !== 'joya').map((t) => t.clave),
+  // Clave primitiva estable: cuando `useTiposProducto` resuelve los mismos tipos
+  // que `TIPOS_DE_ARRANQUE`, no cambia la referencia ni dispara un segundo fetch.
+  const clavesNoJoyaKey = useMemo(
+    () => tiposProducto.filter((t) => t.clave !== 'joya').map((t) => t.clave).join(','),
     [tiposProducto],
   );
+  const filtroNoJoya = mundo === 'joya' ? clavesNoJoyaKey : '';
+  const familiasPorFichaKey = familiasPorFicha.join(',');
 
   const consulta = useCallback((desde: number) => {
     let q = supabase.from('v_disponible_publico').select(COLUMNAS, { count: 'exact' });
     if (categoria) q = q.eq('categoria', categoria);
-    else if (mundo === 'joya' && clavesNoJoya.length > 0) {
-      for (const cl of clavesNoJoya) q = q.neq('categoria', cl);
+    else if (filtroNoJoya) {
+      for (const cl of filtroNoJoya.split(',')) if (cl) q = q.neq('categoria', cl);
     }
     if (para) q = q.in('para', paraQueVe(para));
     if (limite > 0) q = q.lte('precio_usd', limite);
     if (conVariante) q = q.not('variante', 'is', null);
     if (texto.trim()) {
       const t = texto.trim().replace(/[%,()"\\:]/g, ' ');
-      const extraFam = familiasPorFicha.length > 0 ? `,familia.in.(${familiasPorFicha.join(',')})` : '';
+      const extraFam = familiasPorFichaKey ? `,familia.in.(${familiasPorFichaKey})` : '';
       q = q.or(`nombre.ilike.%${t}%,categoria.ilike.%${t}%,variante.ilike.%${t}%${extraFam}`);
     }
     // Con orden por defecto ('nombre') en "ver todas" o "mundo=joya", traemos
@@ -270,7 +288,7 @@ export function useCatalogoLux() {
       : q.order('precio_usd', { ascending: orden === 'menor' }).order('nombre', { ascending: true });
     const hasta = (enLista && !intercalar) ? desde + POR_TANDA - 1 : TOPE_INICIO - 1;
     return q.order('familia', { ascending: true }).order('id', { ascending: true }).range(desde, hasta);
-  }, [texto, categoria, mundo, clavesNoJoya, familiasPorFicha, orden, enLista, para, limite, conVariante]);
+  }, [texto, categoria, filtroNoJoya, familiasPorFichaKey, orden, enLista, para, limite, conVariante]);
 
   const recordar = useCallback((filas: ModeloPublico[]) => {
     setConocidos((prev) => {
@@ -280,31 +298,38 @@ export function useCatalogoLux() {
     });
   }, []);
 
+  // Los tramos de mayoreo se piden UNA sola vez por visita (no en cada cambio de filtro).
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      const tr = await supabase
+        .from('tramos_mayoreo')
+        .select('id, min_piezas, descuento_pct, activo')
+        .order('min_piezas');
+      if (!vivo) return;
+      if (tr.error) setErrorTramos(mensajeDeError(tr.error));
+      else {
+        setErrorTramos(null);
+        setTramos((tr.data as Tramo[] | null) ?? []);
+      }
+    })();
+    return () => { vivo = false; };
+  }, []);
+
   const cargar = useCallback(async () => {
     setCargando(true);
     // Si mientras tanto salió otra consulta, esta respuesta ya es vieja: se
     // tira. Sin esto, una búsqueda lenta que llegara después de la nueva
     // pisaba lo que se ve.
     const mio = ++turno.current;
-    const [cat, tr] = await Promise.all([
-      consulta(0),
-      // La columna es descuento_pct. Aqui decia precio_por_pieza_usd, que no
-      // existe: PostgREST devolvia 400, tramos quedaba vacio y descuentoPara()
-      // no encontraba ningun tramo. Resultado: ninguna clienta al mayor
-      // recibia su descuento, ni el 5 % a las 6 piezas ni el 15 % a las 20.
-      supabase.from('tramos_mayoreo').select('id, min_piezas, descuento_pct, activo').order('min_piezas'),
-    ]);
+    const cat = await consulta(0);
     if (mio !== turno.current) return;
 
-    // Se miran las dos. Antes solo se miraba la del catalogo, asi que la de
-    // tramos podia fallar durante semanas sin que nadie lo supiera: la
-    // pagina se veia perfecta, solo que sin descuentos al mayor.
-    setError(cat.error ? mensajeDeError(cat.error) : tr.error ? mensajeDeError(tr.error) : null);
+    setError(cat.error ? mensajeDeError(cat.error) : null);
     const filas = (cat.data as unknown as ModeloPublico[] | null) ?? [];
     setModelos(filas);
     setTotal(cat.count ?? filas.length);
     recordar(filas);
-    setTramos((tr.data as Tramo[] | null) ?? []);
     setCargadoPara(consultaActual);
     setCargando(false);
   }, [consulta, recordar, consultaActual]);
@@ -326,9 +351,11 @@ export function useCatalogoLux() {
   }
 
   useEffect(() => {
+    if (!verCatalogo) return;
+    if (cargadoPara === consultaActual && modelos.length > 0) return;
     const t = setTimeout(() => void cargar(), texto ? 300 : 0);
     return () => clearTimeout(t);
-  }, [cargar, texto]);
+  }, [cargar, texto, verCatalogo, cargadoPara, consultaActual, modelos.length]);
 
   // Una visita por teléfono y por día: la tienda ve la cuenta en Catálogo.
   // Va aparte de cargar(), que se repite con cada búsqueda.
@@ -351,6 +378,7 @@ export function useCatalogoLux() {
   }, [recienAgregada]);
 
   useEffect(() => {
+    if (!verCatalogo) return;
     let vivo = true;
     setProximosCargando(true);
     setErrorProximos(null);
@@ -371,17 +399,20 @@ export function useCatalogoLux() {
       setTotalProximos(count ?? filas.length);
     })();
     return () => { vivo = false; };
-  }, [para, intentoProximos]);
+  }, [para, intentoProximos, verCatalogo]);
 
   // Las categorias se piden una sola vez y sin filtrar: si salieran de lo
   // que ya esta en pantalla, elegir una haria desaparecer a las demas. Las
   // cuenta la base: la clienta baja once filas, no ochenta y ocho.
   useEffect(() => {
+    if (!verCatalogo) return;
+    let vivo = true;
     void (async () => {
       const { data } = await supabase.rpc('categorias_publicas');
-      setCategorias(((data as { categoria: string }[] | null) ?? []).map((x) => x.categoria));
+      if (vivo) setCategorias(((data as { categoria: string }[] | null) ?? []).map((x) => x.categoria));
     })();
-  }, []);
+    return () => { vivo = false; };
+  }, [verCatalogo]);
 
   const items = [...seleccion.entries()].map(([modelo_id, cantidad]) => ({ modelo_id, cantidad }));
   const codigos = claveCodigos ? claveCodigos.split(',') : [];
@@ -521,13 +552,9 @@ export function useCatalogoLux() {
     ];
   }, [tramos, reglas]);
 
-  // LA PÁGINA DE UNA PIEZA (fase 10): `?pieza=<id>` en la ruta, así cada
-  // joya tiene su enlace y "atrás" vuelve al catálogo donde estaba. Si la
-  // pieza no está entre las que ya se trajeron (alguien abrió el enlace), se
-  // pide con su familia a lo que se vende y, si no, a lo que viene.
-  const pieza = piezaDeRuta(parametros.get('pieza'));
-  // Si se llegó a la pieza desde el catálogo, lo dice la entrada del
-  // historial (no un ref): así "Volver" retrocede solo cuando atrás hay catálogo.
+  // LA PÁGINA DE UNA PIEZA (fase 10): `?pieza=<id>` en la ruta (leída arriba).
+  // Si la pieza no está entre las que ya se trajeron (alguien abrió el enlace),
+  // se pide con su familia a lo que se vende y, si no, a lo que viene.
   const ubicacion = useLocation();
   const [intentoPieza, setIntentoPieza] = useState(0);
   const reintentarPieza = () => setIntentoPieza((n) => n + 1);
@@ -807,7 +834,7 @@ export function useCatalogoLux() {
     setCargando,
     cargandoMas,
     setCargandoMas,
-    error,
+    error: error ?? errorTramos,
     setError,
     parametros,
     setParametros,

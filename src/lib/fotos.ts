@@ -224,8 +224,11 @@ export function fuenteFoto(
   if (!grande && !thumb) return null;
 
   const partes: string[] = [];
-  if (thumb) partes.push(`${thumb} 300w`);
-  if (grande) partes.push(`${grande} 1200w`);
+  // Los thumbs actuales son de 600 px (OBJETIVO_THUMB); declararlos como 600w
+  // evita que en móviles DPR 3x una tarjeta de 170 px CSS descargue la foto
+  // completa de 1800 px (~500 KB) en vez de la miniatura (~40-60 KB).
+  if (thumb) partes.push(`${thumb} 600w`);
+  if (grande) partes.push(`${grande} 1600w`);
 
   return {
     src: thumb ?? grande!,
