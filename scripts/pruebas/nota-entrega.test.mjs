@@ -43,12 +43,28 @@ test('nota de entrega usa los importes guardados y requiere personal activo', as
     values (1, 1, now() + interval '1 hour', now());
     insert into apartado_items (apartado_id, modelo_id, cantidad, precio_lista_usd, precio_lux_usd, precio_clienta_usd, de_su_inventario)
     values (1, 1, 3, 20, 16, 25, false), (1, 2, 1, 30, 0, 37, true);
+    insert into abonos (reserva_id, apartado_id, fecha, pago_fecha, metodo, monto_bs, monto_usd, monto_bcv,
+                        tasa_bcv, tasa_venta, verificado_en, anulado_en, pago_cedula, pago_telefono)
+    values (1, null, '2026-12-23 19:00+00', '2026-12-21', 'binance', 15000, 12, 15,
+            1000, 1250, '2026-12-23 20:00+00', null, '97000001', '04120000001'),
+           (1, null, '2026-12-25 02:00+00', null, 'pago_movil', 7000, null, 5,
+            1400, 1600, null, null, null, null),
+           (1, null, '2026-12-25 02:30+00', null, 'pago_movil', 5600, null, 4,
+            1400, 1600, null, '2026-12-25 14:00+00', null, null),
+           (null, 1, '2026-12-24 14:00+00', null, 'efectivo_bs', 16000, null, 16,
+            1000, 1200, '2026-12-24 14:00+00', null, null, null);
   `);
   const { id: venta } = (await db.query(`
     select registrar_venta('detal', 'efectivo_bs',
       '[{"modelo_id":1,"ubicacion_id":1,"cantidad":2}]'::jsonb,
       p_cliente_id => 1, p_extra_bs => 3000, p_extra_nota => 'Cargo de ensayo') as id
   `)).rows[0];
+  const { id: ventaPendiente } = (await db.query(`
+    select registrar_venta('detal', 'transferencia',
+      '[{"modelo_id":1,"ubicacion_id":1,"cantidad":3}]'::jsonb,
+      p_cliente_id => 1, p_por_verificar => true) as id
+  `)).rows[0];
+  await db.query("select lux_interno.anotar_devolucion($1, null, null, null, 'Reintegro de ensayo', 'efectivo_bs', 5000, 5)", [venta]);
   await db.exec(`
     update tasas set vigente = false;
     insert into tasas (tasa_venta, tasa_bcv, vigente) values (1600, 1400, true);
@@ -61,7 +77,7 @@ test('nota de entrega usa los importes guardados y requiere personal activo', as
     await db.exec(uid ? 'set role authenticated' : 'set role anon');
   }
   async function leer(tipo, id) {
-    return (await db.query('select nota_de_entrega($1, $2) as nota', [tipo, id])).rows[0].nota;
+    return (await db.query('select nota_de_entrega_con_abonos($1, $2) as nota', [tipo, id])).rows[0].nota;
   }
 
   for (const uid of [null, sinPerfil, pausada]) {
@@ -80,7 +96,12 @@ test('nota de entrega usa los importes guardados y requiere personal activo', as
     nombre: 'Collar de ensayo', sku: 'NOTA-1', variante: null, foto: 'ensayo-thumb.webp',
     cantidad: 2, lista_bcv: 20, unitario_bcv: 16,
   }]);
-  assert.ok(Object.keys(notaVenta).every((clave) => !/cedula|telefono|costo|pago/.test(clave)));
+  assert.ok(Object.keys(notaVenta).every((clave) => !/cedula|telefono|costo/.test(clave)));
+  assert.deepEqual(notaVenta.abonos, []);
+  assert.equal(notaVenta.pagado_neto_bcv, 30);
+  assert.equal(notaVenta.devuelto_bcv, 5);
+  assert.equal(notaVenta.saldo_bcv, 0);
+  assert.equal((await leer('venta', ventaPendiente)).saldo_bcv, 48);
 
   const pedido = await leer('pedido', 1);
   assert.match(pedido.referencia, /^Pedido LX-[A-F0-9]{6}$/);
@@ -89,10 +110,20 @@ test('nota de entrega usa los importes guardados y requiere personal activo', as
   assert.equal(pedido.total_bs, null);
   assert.equal(pedido.lineas[0].foto, 'ensayo-grande.webp');
   assert.equal(pedido.lineas[0].unitario_bcv, 24);
+  assert.deepEqual(pedido.abonos, [
+    { fecha: '2026-12-21', metodo: 'binance', monto_bs: 15000, monto_usd: 12, monto_bcv: 15,
+      tasa_bcv: 1000, tasa_venta: 1250, verificado: true },
+    { fecha: '2026-12-24', metodo: 'pago_movil', monto_bs: 7000, monto_usd: null, monto_bcv: 5,
+      tasa_bcv: 1400, tasa_venta: 1600, verificado: false },
+  ]);
+  assert.equal(pedido.pagado_neto_bcv, 15);
+  assert.equal(pedido.abonos_por_verificar_bcv, 5);
+  assert.equal(pedido.saldo_bcv, 33);
   const anterior = await leer('pedido', 2);
   assert.equal(anterior.total_bcv, null);
   assert.equal(anterior.lineas[0].lista_bcv, null);
   assert.equal(anterior.lineas[0].unitario_bcv, null);
+  assert.equal(anterior.saldo_bcv, null);
 
   await como(admin);
   const revendedor = await leer('revendedor', 1);
@@ -101,5 +132,16 @@ test('nota de entrega usa los importes guardados y requiere personal activo', as
   assert.equal(revendedor.total_bcv, 48);
   assert.equal(revendedor.lineas.length, 1);
   assert.equal(revendedor.lineas[0].unitario_bcv, 16);
+  assert.equal(revendedor.abonos[0].monto_bcv, 16);
+  assert.equal(revendedor.saldo_bcv, 32);
   await assert.rejects(leer('pedido', 9700), /no está disponible/);
+
+  await db.exec('reset role');
+  await db.query('update ventas set pago_parcial=true where id=$1', [ventaPendiente]);
+  await db.query('update reservas set venta_id=$1 where id=1', [ventaPendiente]);
+  await db.query('update abonos set venta_id=$1 where reserva_id=1', [ventaPendiente]);
+  await como(vendedora);
+  const entregada = await leer('venta', ventaPendiente);
+  assert.deepEqual(entregada.abonos, pedido.abonos);
+  assert.equal(entregada.saldo_bcv, pedido.saldo_bcv);
 });

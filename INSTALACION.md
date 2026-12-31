@@ -119,6 +119,7 @@ En **SQL Editor**, uno por uno. Cada archivo dice en su cabecera de qué depende
 | 95 | `esquema-ventas-confirmadas-revendedor.sql` | **Vender desde el panel.** `rv_vender_confirmado` comprueba tasa, total y pago a Lux y recupera la venta al reintentar con la misma solicitud. Conserva `rv_vender` para clientes anteriores. Aplica después del #94 y antes de publicar el navegador. |
 | 96 | `esquema-descuento-especial-mostrador.sql` | **Descuento especial en Mostrador sin tope del 10 %.** Cuando un cliente registrado tiene descuento asignado (`clientes.descuento_pct`), el Mostrador y la base ignoran el tope del 10 % y permiten cobrar o ajustar hasta ese descuento asignado íntegro sobre la etiqueta. Suma `descuento_especial_sin_tope` al final de `v_clientes`. Aplica después del #95 y antes de publicar el navegador. |
 | 97 | `esquema-nota-entrega.sql` | **Nota de entrega en PDF.** Expone al personal activo los precios congelados, cantidades, fotos y totales de un pedido o venta. Aplica después del #96 y antes de publicar el navegador. |
+| 98 | `esquema-nota-entrega-abonos.sql` | **Abonos en la nota de entrega.** Agrega los pagos vigentes, sus tasas históricas y el saldo tras los pagos comprobados. Aplica después del #97 y antes de publicar el navegador. |
 
 ### Los que NO se corren
 

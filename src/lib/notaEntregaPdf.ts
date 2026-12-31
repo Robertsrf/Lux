@@ -1,8 +1,10 @@
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import { cargarImagen } from './descargar';
-import { bsDeBcv, formatearBcv, formatearBs, formatearFecha, formatearMonto, restarCifras, totalDeLineas } from './dinero';
+import { bsDeBcv, formatearBcv, formatearBinance, formatearBs, formatearFecha, formatearMonto, restarCifras, totalDeLineas } from './dinero';
 import { nombreConVariante } from './familias';
+import { METODOS_PAGO } from './tipos';
+import type { MetodoPago } from './tipos';
 
 export type TipoNotaEntrega = 'pedido' | 'venta' | 'revendedor';
 
@@ -16,6 +18,17 @@ interface LineaNotaEntrega {
   unitario_bcv: number | null;
 }
 
+interface AbonoNotaEntrega {
+  fecha: string;
+  metodo: MetodoPago;
+  monto_bs: number;
+  monto_usd: number | null;
+  monto_bcv: number;
+  tasa_bcv: number;
+  tasa_venta: number;
+  verificado: boolean;
+}
+
 export interface NotaEntrega {
   referencia: string;
   fecha: string;
@@ -26,6 +39,11 @@ export interface NotaEntrega {
   extra_bs: number;
   extra_bcv: number | null;
   lineas: LineaNotaEntrega[];
+  abonos: AbonoNotaEntrega[];
+  abonos_por_verificar_bcv: number;
+  pagado_neto_bcv: number;
+  devuelto_bcv: number;
+  saldo_bcv: number | null;
 }
 
 interface FotoNota {
@@ -39,6 +57,7 @@ const CREMA = '#F6F2EB';
 const MARGEN = 14;
 const ANCHO = 182;
 const porcentaje = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 2, style: 'percent' });
+const tasaPorDolar = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 function montoDeTabla(valor: number | null): string {
   return formatearMonto(valor, valor !== null && valor !== bsDeBcv(valor, 1) ? 4 : 2).replace('−', '-');
@@ -75,8 +94,37 @@ function filasDeResumen(nota: NotaEntrega): string[][] {
   return resumen;
 }
 
+function filaDeAbono(abono: AbonoNotaEntrega): string[] {
+  const metodo = METODOS_PAGO.find((opcion) => opcion.valor === abono.metodo)?.texto ?? '—';
+  const monto = formatearBs(abono.monto_bs);
+  const tasa = `BCV ${tasaPorDolar.format(abono.tasa_bcv)}`;
+  return [
+    formatearFecha(abono.fecha), metodo,
+    abono.monto_usd === null ? monto : `${formatearBinance(abono.monto_usd)}\n${monto}`,
+    abono.monto_usd === null ? tasa : `${tasa}\nBinance ${tasaPorDolar.format(abono.tasa_venta)}`,
+    formatearBcv(abono.monto_bcv), abono.verificado ? 'Verificado' : 'Por verificar',
+  ];
+}
+
+function tablaDeTotales(doc: jsPDF, startY: number, filas: string[][]) {
+  autoTable(doc, {
+    startY, margin: { top: 24, left: 84, right: MARGEN, bottom: 18 },
+    body: filas, theme: 'plain', pageBreak: 'avoid',
+    styles: { fontSize: 10, textColor: VERDE, cellPadding: 2 },
+    columnStyles: { 0: { cellWidth: 54 }, 1: { halign: 'right' } },
+    didParseCell: ({ row, cell }) => {
+      if (row.index === filas.length - 1) {
+        cell.styles.fillColor = VERDE;
+        cell.styles.textColor = '#FFFFFF';
+        cell.styles.fontStyle = 'bold';
+      }
+    },
+  });
+}
+
 export function crearNotaEntregaPdf(nota: NotaEntrega, fotos: ReadonlyMap<string, FotoNota | null>) {
   const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
+  const finDeTabla = () => (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   doc.setProperties({ title: `Nota de entrega | ${nota.referencia}`, author: 'Lux by Emory' });
   doc.setTextColor(VERDE);
   doc.setFont('helvetica', 'bold').setFontSize(10).text('LUX BY EMORY', MARGEN, 17);
@@ -121,21 +169,30 @@ export function crearNotaEntregaPdf(nota: NotaEntrega, fotos: ReadonlyMap<string
     },
   });
 
-  const fin = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
-  const resumen = filasDeResumen(nota);
+  tablaDeTotales(doc, finDeTabla() + 6, filasDeResumen(nota));
+
+  const hayAbonos = nota.abonos.length > 0;
   autoTable(doc, {
-    startY: fin + 6, margin: { top: 24, left: 84, right: MARGEN, bottom: 18 },
-    body: resumen, theme: 'plain', pageBreak: 'avoid',
-    styles: { fontSize: 10, textColor: VERDE, cellPadding: 2 },
-    columnStyles: { 0: { cellWidth: 54 }, 1: { halign: 'right' } },
-    didParseCell: ({ row, cell }) => {
-      if (row.index === resumen.length - 1) {
-        cell.styles.fillColor = VERDE;
-        cell.styles.textColor = '#FFFFFF';
-        cell.styles.fontStyle = 'bold';
-      }
-    },
+    startY: finDeTabla() + 8, margin: { top: 24, left: MARGEN, right: MARGEN, bottom: 18 },
+    tableWidth: ANCHO, theme: 'striped', pageBreak: 'avoid', rowPageBreak: 'avoid',
+    head: hayAbonos ? [[{ content: 'Abonos', colSpan: 6 }],
+      ['Fecha de pago', 'Medio', 'Monto del pago', 'Tasa (Bs por $1)', 'Equivalente BCV', 'Estado']] : [['Abonos']],
+    body: hayAbonos ? nota.abonos.map(filaDeAbono) : [['Sin abonos registrados']],
+    styles: { fontSize: 9, textColor: VERDE, valign: 'middle', cellPadding: 2 },
+    headStyles: { fillColor: VERDE, textColor: '#FFFFFF' },
+    alternateRowStyles: { fillColor: CREMA },
+    columnStyles: hayAbonos ? {
+      0: { cellWidth: 24 }, 1: { cellWidth: 26 }, 2: { cellWidth: 33, halign: 'right' },
+      3: { cellWidth: 41, halign: 'right' }, 4: { cellWidth: 29, halign: 'right' }, 5: { cellWidth: 29 },
+    } : undefined,
   });
+
+  const saldo: string[][] = [];
+  if (nota.devuelto_bcv > 0) saldo.push(['Reintegros', formatearBcv(nota.devuelto_bcv)]);
+  saldo.push(['Pago comprobado neto', formatearBcv(nota.pagado_neto_bcv).replace('−', '-')]);
+  if (nota.abonos_por_verificar_bcv > 0) saldo.push(['Abonos por verificar', formatearBcv(nota.abonos_por_verificar_bcv)]);
+  saldo.push(['Saldo pendiente', nota.saldo_bcv === null ? 'Por confirmar' : formatearBcv(nota.saldo_bcv)]);
+  tablaDeTotales(doc, finDeTabla() + 4, saldo);
 
   const paginas = doc.getNumberOfPages();
   for (let pagina = 1; pagina <= paginas; pagina++) {

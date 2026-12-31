@@ -10,7 +10,7 @@ export function DescargarNotaEntrega({ tipo, id }: { tipo: TipoNotaEntrega; id: 
     setDescargando(true);
     setError(null);
     try {
-      const { data, error: fallo } = await supabase.rpc('nota_de_entrega', { p_tipo: tipo, p_id: id });
+      const { data, error: fallo } = await supabase.rpc('nota_de_entrega_con_abonos', { p_tipo: tipo, p_id: id });
       if (fallo) throw fallo;
       const { descargarNotaEntrega } = await import('../lib/notaEntregaPdf');
       await descargarNotaEntrega(data as NotaEntrega);
