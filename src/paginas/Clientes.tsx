@@ -5,6 +5,7 @@ import { mensajeDeError } from '../lib/supabase';
 import { Aviso, Campo, Cargando, ResumenErrores, Vacio } from '../componentes/Piezas';
 import { DescuentoClienta } from '../componentes/DescuentoClienta';
 import { CreditoClienta } from '../componentes/CreditoClienta';
+import { DescargarNotaEntrega } from '../componentes/DescargarNotaEntrega';
 import { MiniaturaTocable } from '../componentes/MiniaturaTocable';
 import { VisorFoto, useVisorFoto } from '../componentes/VisorFoto';
 import type { FotoAmpliada } from '../componentes/VisorFoto';
@@ -375,6 +376,10 @@ function Ficha({ id }: { id: number | null }) {
                   )}
                 </div>
               </div>
+
+              {!cabecera.anulada_sin_pago ? (
+                <div className="acciones"><DescargarNotaEntrega tipo="venta" id={cabecera.venta_id} /></div>
+              ) : null}
 
               {/* Los abonos de una venta por partes: cuando pago cada cosa
                   y con que referencia. Es el historico de su credito. */}

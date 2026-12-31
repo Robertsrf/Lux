@@ -8,6 +8,7 @@ import { supabase, mensajeDeError } from '../../lib/supabase';
 import { Aviso, Cargando, Vacio } from '../../componentes/Piezas';
 import { CompartirCatalogo } from '../../componentes/CompartirCatalogo';
 import { CargarAbono } from '../../componentes/CargarAbono';
+import { DescargarNotaEntrega } from '../../componentes/DescargarNotaEntrega';
 import { ListaAbonos, textoMetodo } from '../../componentes/ListaAbonos';
 import { MiniaturaTocable } from '../../componentes/MiniaturaTocable';
 import { VisorFoto, useVisorFoto } from '../../componentes/VisorFoto';
@@ -1302,6 +1303,7 @@ function PedidoDeTienda({ cabecera: c, items, codigo, abonos, cambios, armados, 
             {trabajando ? 'Guardando' : 'Entregar'}
           </button>
         ) : null}
+        <DescargarNotaEntrega tipo="pedido" id={c.reserva_id} />
         {c.cliente_telefono && abierto ? (
           <a className="boton boton--secundario" href={enlaceWhatsApp(c.cliente_telefono, mensaje)} target="_blank" rel="noreferrer">
             Mandarle su enlace
@@ -1689,6 +1691,7 @@ function VentaPorVerificar({ cabecera, items, codigo, abonos, cambios, tasa, esA
         <button type="button" className="boton boton--confirmar" disabled={trabajando || falta > 0} onClick={() => void verificar()}>
           {trabajando ? 'Guardando' : 'Pago verificado'}
         </button>
+        <DescargarNotaEntrega tipo="venta" id={cabecera.venta_id} />
         {!cabecera.pago_parcial && tasa ? (
           <button type="button" className="boton boton--secundario" disabled={trabajando} onClick={() => setAbonando((a) => !a)}>
             {abonando ? 'No cargar pago' : 'Cargar un pago'}
@@ -1887,6 +1890,7 @@ function PedidoDeRevendedor({ apartado: a, abonos, tasa, esAdmin, ahora, alTermi
             {trabajando ? 'Guardando' : 'Aprobar'}
           </button>
         ) : null}
+        <DescargarNotaEntrega tipo="revendedor" id={a.id} />
         {recibePagos && tasa ? (
           <button type="button" className="boton boton--secundario" disabled={trabajando} onClick={() => setAbonando((x) => !x)}>
             {abonando ? 'No cargar pago' : 'Cargar un pago'}
