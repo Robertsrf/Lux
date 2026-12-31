@@ -81,6 +81,11 @@ export type LineaCobroConCodigo = LineaCobro & {
   precio_oferta_bs: number;
   precio_oferta_usd: number;
   codigo: string | null;
+  /** Si el precio de la linea admite ajuste manual (en cliente especial, hasta su % asignado). */
+  editable_cliente: boolean;
+  /** Minimo efectivo en $ BCV y Bs (ignora el tope del 10% con descuento especial #96). */
+  piso_efectivo_usd: number;
+  piso_efectivo_bs: number;
 };
 
 /** Una linea del carrito, a partir de una fila de la vista del mostrador. */
@@ -109,14 +114,18 @@ function lineaDe(m: ModeloEnUbicacion, cantidad: number): LineaCarrito {
 }
 
 /*
-  LA CLIENTA CON DESCUENTO FIJO (esquema-descuento-clienta.sql)
-  Si la vendedora elige la ficha de una clienta con descuento, cada pieza
-  sale a la etiqueta menos ese %, nunca bajo el piso de margen: la misma
-  cuenta del tramo (`precioConTramo`). Con tramo manda el mayor de los dos,
-  y con codigo, el mayor de los tres; no se suman. Lo cobra la base con la
-  ficha que se le manda (`p_cliente_id`), no con este numero.
+  LA CLIENTA CON DESCUENTO FIJO (esquema-descuento-clienta.sql, #70 y #96)
+  Si la vendedora elige la ficha de una clienta con descuento asignado (propio
+  o de revendedor activo), con el #96 cada pieza ignora el tope del 10 % y se
+  aplica el % asignado integro sobre la etiqueta (y si quien cobra ajusta el
+  monto a mano, puede hacerlo hasta ese mismo % asignado). Sin el #96 se
+  conserva el piso de margen para coincidir con la base instalada.
 */
-export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | null = null) {
+export function useCarrito(
+  tasa: Tasas | null,
+  descuentoClientaPct: number | null = null,
+  sinTopeClienta = false,
+) {
   const operar = useOperacionDeVenta();
   const tipos = useTiposProducto();
   const [lineas, setLineas] = useState<LineaCarrito[]>([]);
@@ -229,6 +238,14 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
    * El tope es una comodidad, no una proteccion: el piso de verdad lo
    * valida `registrar_venta`.
    */
+  const pisoEfectivoDe = useCallback((l: LineaCarrito): number => {
+    if (sinTopeClienta && descuentoClientaPct !== null && descuentoClientaPct > 0) {
+      const pisoClienta = precioConTramo(l.precio_lista_usd, descuentoClientaPct, 0);
+      return Math.min(l.precio_minimo_usd, pisoClienta);
+    }
+    return l.precio_minimo_usd;
+  }, [sinTopeClienta, descuentoClientaPct]);
+
   const cambiarPrecio = useCallback((modeloId: number, ubicacionId: number, precioBs: number) => {
     const tasaBcv = tasa?.tasa_bcv ?? null;
     setLineas((prev) => prev.map((l) => {
@@ -236,11 +253,13 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       if (!Number.isFinite(precioBs) || precioBs <= 0 || precioBs >= l.precio_lista_bs) {
         return { ...l, precio_manual_usd: null };
       }
-      if (precioBs <= l.precio_minimo_bs) return { ...l, precio_manual_usd: l.precio_minimo_usd };
+      const pisoUsd = pisoEfectivoDe(l);
+      const pisoBs = tasaBcv ? bsDeBcv(pisoUsd, tasaBcv) : l.precio_minimo_bs;
+      if (precioBs <= pisoBs) return { ...l, precio_manual_usd: pisoUsd };
       const usd = bcvDesdeBs(precioBs, tasaBcv);
       return { ...l, precio_manual_usd: usd === null ? null : aCuatroDecimales(usd) };
     }));
-  }, [tasa?.tasa_bcv]);
+  }, [tasa?.tasa_bcv, pisoEfectivoDe]);
 
   const vaciar = useCallback(() => { setLineas([]); setExtra(SIN_EXTRA); setCodigos([]); setAvisoCodigo(null); setError(null); }, []);
 
@@ -269,19 +288,25 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
     const aplicados = codigosQueAplican(codigos.map(comoCodigo), delCarrito);
     const porCubrir = new Map<number, number>();
 
-    // Mismo orden de decisiones que `registrar_venta`, a proposito:
-    //   1. Con tramo, el tramo, sin bajar del piso de margen.
-    //   2. Sin tramo, lo que ella negocio, si negocio.
-    //   3. Si no, la etiqueta.
+    // Mismo orden de decisiones que `registrar_venta` y `precio_de_linea` (#96):
+    //   1. Con clienta especial (#96), su % asignado ignora el tope del 10 %;
+    //      si un tramo lo supera, gana el tramo sin cobrar mas caro que la clienta;
+    //      si quien cobra ajusta a mano, se permite entre el piso especial y la etiqueta.
+    //   2. Sin clienta especial: tramo (piso de margen), regateo (piso 10 %) o etiqueta.
     const calculadas: LineaCobroConCodigo[] = lineas.map((l) => {
       let usd = l.precio_lista_usd;
       let motivo: LineaCobro['motivo'] = null;
       const tramoLinea = tramo.porModelo.get(l.modelo_id) ?? null;
+      const clientaEspecial = sinTopeClienta && clienta !== null;
+      const pisoClientaUsd = clientaEspecial ? precioConTramo(l.precio_lista_usd, clienta, 0) : l.precio_minimo_usd;
+      const pisoEfectivoUsd = clientaEspecial ? Math.min(l.precio_minimo_usd, pisoClientaUsd) : l.precio_minimo_usd;
+      const pisoEfectivoBs = tasaBcv ? bsDeBcv(pisoEfectivoUsd, tasaBcv) : l.precio_minimo_bs;
       // El mayor entre el tramo de la linea y el de la clienta, como la base.
       const descuentoLinea = clienta !== null && clienta > (tramoLinea ?? 0) ? clienta : tramoLinea;
+      const tramoSuperaClienta = clientaEspecial && tramoLinea !== null && tramoLinea > clienta;
 
       // Con codigo, en las unidades que cubre manda el mayor descuento entre
-      // el tramo y la oferta (no se suman), y el precio a mano se ignora.
+      // el tramo, la clienta y la oferta (no se suman), y el precio a mano se ignora.
       const aplica = aplicados.get(l.modelo_id);
       let cubiertas = 0;
       let ofertaUsd = 0;
@@ -292,11 +317,26 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
         porCubrir.set(l.modelo_id, quedan - cubiertas);
       }
       if (cubiertas > 0) {
-        ofertaUsd = precioConTramo(l.precio_lista_usd, Math.max(descuentoLinea ?? 0, aplica!.pct), l.piso_tramo_usd);
+        const pctOferta = Math.max(descuentoLinea ?? 0, aplica!.pct);
+        const pisoOferta = clientaEspecial
+          ? (pctOferta > clienta ? Math.min(l.piso_tramo_usd, pisoClientaUsd) : 0)
+          : l.piso_tramo_usd;
+        ofertaUsd = precioConTramo(l.precio_lista_usd, pctOferta, pisoOferta);
         ofertaBs = tasaBcv ? bsDeBcv(ofertaUsd, tasaBcv) : l.precio_lista_bs;
       }
 
-      if (descuentoLinea) {
+      if (clientaEspecial) {
+        if (tramoSuperaClienta) {
+          usd = precioConTramo(l.precio_lista_usd, tramoLinea, Math.min(l.piso_tramo_usd, pisoClientaUsd));
+          if (usd < l.precio_lista_usd) motivo = 'tramo';
+        } else if (cubiertas === 0 && l.precio_manual_usd !== null && l.precio_manual_usd < l.precio_lista_usd) {
+          usd = Math.max(l.precio_manual_usd, pisoEfectivoUsd);
+          if (usd < l.precio_lista_usd) motivo = 'cliente';
+        } else {
+          usd = pisoClientaUsd;
+          if (usd < l.precio_lista_usd) motivo = 'cliente';
+        }
+      } else if (descuentoLinea) {
         usd = precioConTramo(l.precio_lista_usd, descuentoLinea, l.piso_tramo_usd);
         if (usd < l.precio_lista_usd) motivo = descuentoLinea === tramoLinea ? 'tramo' : 'cliente';
       } else if (cubiertas === 0 && l.precio_manual_usd !== null && l.precio_manual_usd < l.precio_lista_usd) {
@@ -306,9 +346,13 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
       // A etiqueta, los bolivares de la vista tal cual; rebajada, la misma
       // cuenta de la base: round(dolares x tasa BCV, 2).
       const bs = tasaBcv ? bsDeBcv(usd, tasaBcv) : l.precio_lista_bs;
+      const editableCliente = clientaEspecial && !tramoSuperaClienta && cubiertas === 0;
       return {
         ...l, precio_final_usd: usd, precio_final_bs: bs, motivo, en_tramo: descuentoLinea !== null,
         cubiertas, precio_oferta_usd: ofertaUsd, precio_oferta_bs: ofertaBs, codigo: cubiertas > 0 ? aplica!.codigo : null,
+        editable_cliente: editableCliente,
+        piso_efectivo_usd: pisoEfectivoUsd,
+        piso_efectivo_bs: pisoEfectivoBs,
       };
     });
 
@@ -379,42 +423,40 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
         : 0,
       lineas: calculadas,
     };
-  }, [lineas, lineasTramo, tramos, extra, codigos, tasa?.tasa_bcv, tasa?.tasa_venta, descuentoClientaPct]);
+  }, [lineas, lineasTramo, tramos, extra, codigos, tasa?.tasa_bcv, tasa?.tasa_venta, descuentoClientaPct, sinTopeClienta]);
 
   /*
-    LA REBAJA EN PORCENTAJE (26/11/2026)
-    Por pieza o a toda la venta. No es otra regla: el % se pasa a precio
-    (`precioConRebajaPct`, sin bajar del minimo de la pieza) y se guarda
-    como el precio a mano de siempre, que `registrar_venta` valida. Con
-    tramo, codigo o descuento de clienta ese precio no cuenta, asi que la
-    rebaja a toda la venta no toca esas lineas.
+    LA REBAJA EN PORCENTAJE (26/11/2026 y #96)
+    Por pieza o a toda la venta. Con cliente especial (#96), el minimo baja
+    hasta su descuento asignado (ignorando el tope del 10 %) para que quien
+    cobra pueda ajustar cualquier monto dentro del rango autorizado.
   */
   const rebajarPct = useCallback((modeloId: number, ubicacionId: number, pct: number) => {
     setLineas((prev) => prev.map((l) => {
       if (l.modelo_id !== modeloId || l.ubicacion_id !== ubicacionId) return l;
       if (pct === 0) return { ...l, precio_manual_usd: null };
-      const r = precioConRebajaPct(l.precio_lista_usd, l.precio_minimo_usd, pct);
+      const r = precioConRebajaPct(l.precio_lista_usd, pisoEfectivoDe(l), pct);
       return r === null ? l : { ...l, precio_manual_usd: r.usd < l.precio_lista_usd ? r.usd : null };
     }));
-  }, []);
+  }, [pisoEfectivoDe]);
 
   /** Rebaja a toda la venta. Devuelve cuantas lineas quedaron en su minimo. */
   const rebajarTodoPct = useCallback((pct: number): number => {
     const tocan = new Set(totales.lineas
-      .filter((l) => !l.en_tramo && l.cubiertas === 0 && l.precio_minimo_usd < l.precio_lista_usd)
+      .filter((l) => (!l.en_tramo || l.editable_cliente) && l.cubiertas === 0 && l.piso_efectivo_usd < l.precio_lista_usd)
       .map((l) => `${l.modelo_id}-${l.ubicacion_id}`));
     let enMinimo = 0;
     for (const l of lineas) {
       if (!tocan.has(`${l.modelo_id}-${l.ubicacion_id}`)) continue;
-      if (precioConRebajaPct(l.precio_lista_usd, l.precio_minimo_usd, pct)?.enMinimo) enMinimo++;
+      if (precioConRebajaPct(l.precio_lista_usd, pisoEfectivoDe(l), pct)?.enMinimo) enMinimo++;
     }
     setLineas((prev) => prev.map((l) => {
       if (!tocan.has(`${l.modelo_id}-${l.ubicacion_id}`)) return l;
-      const r = precioConRebajaPct(l.precio_lista_usd, l.precio_minimo_usd, pct);
+      const r = precioConRebajaPct(l.precio_lista_usd, pisoEfectivoDe(l), pct);
       return r === null ? l : { ...l, precio_manual_usd: r.usd < l.precio_lista_usd ? r.usd : null };
     }));
     return enMinimo;
-  }, [lineas, totales.lineas]);
+  }, [lineas, totales.lineas, pisoEfectivoDe]);
 
   /** Todas las piezas vuelven a su etiqueta (lo rebajado a mano se borra). */
   const quitarRebajas = useCallback(() => {
@@ -609,18 +651,21 @@ export function useCarrito(tasa: Tasas | null, descuentoClientaPct: number | nul
   function piezasParaLaBase() {
     // Linea por linea: un dije sin base o un reloj/cartera/perfume (#84), en
     // una venta con tramo, esta fuera del tramo y se puede regatear.
+    // Con clienta especial (#96), tambien se admite el ajuste manual hasta su %.
     const tramo = descuentosDeCarrito(tramos, lineasTramo);
-    // Con un codigo en la linea, el precio a mano se ignora (la base tambien).
-    // Y con el descuento de la clienta, como con el tramo.
     const conClienta = descuentoClientaPct !== null && descuentoClientaPct > 0;
-    return totales.lineas.map((l) => ({
-      modelo_id: l.modelo_id,
-      ubicacion_id: l.ubicacion_id,
-      cantidad: l.cantidad,
-      precio_unitario_usd: l.cubiertas === 0 && !conClienta && !tramo.porModelo.get(l.modelo_id) && l.precio_manual_usd !== null && l.precio_manual_usd < l.precio_lista_usd
-        ? l.precio_manual_usd
-        : null,
-    }));
+    return totales.lineas.map((l) => {
+      const permiteManual = l.cubiertas === 0
+        && (l.editable_cliente || (!conClienta && !tramo.porModelo.get(l.modelo_id)));
+      return {
+        modelo_id: l.modelo_id,
+        ubicacion_id: l.ubicacion_id,
+        cantidad: l.cantidad,
+        precio_unitario_usd: permiteManual && l.precio_manual_usd !== null && l.precio_manual_usd < l.precio_lista_usd
+          ? l.precio_manual_usd
+          : null,
+      };
+    });
   }
 
   return {

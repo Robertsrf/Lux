@@ -96,10 +96,13 @@ export function Mostrador() {
   const tiposProducto = useTiposProducto();
   // El descuento fijo de la clienta elegida (null: sin descuento, o sin el #70).
   const [descuentoClienta, setDescuentoClienta] = useState<number | null>(null);
+  // Con el #96 (descuento_efectivo_pct disponible), el cliente especial ignora
+  // la regla de maximo 10 % y permite registrar hasta su descuento asignado.
+  const [sinTopeClienta, setSinTopeClienta] = useState(false);
   // Mientras se lee, o si la lectura falló, no se cobra: el carrito diría un
   // total y la base cobraría otro.
   const [estadoDescuento, setEstadoDescuento] = useState<'listo' | 'cargando' | 'error'>('listo');
-  const carrito = useCarrito(tasa, descuentoClienta);
+  const carrito = useCarrito(tasa, descuentoClienta, sinTopeClienta);
   const visor = useVisorFoto();
   const navegar = useNavigate();
   const donde = useLocation();
@@ -131,17 +134,35 @@ export function Mostrador() {
   const clienteId = cliente?.id ?? null;
   useEffect(() => {
     setDescuentoClienta(null);
+    setSinTopeClienta(false);
     if (clienteId === null) { setEstadoDescuento('listo'); return; }
     setEstadoDescuento('cargando');
     let vigente = true;
     void (async () => {
+      // Con el #96 lee tambien `descuento_especial_sin_tope`: cuando existe y
+      // el cliente tiene descuento asignado, ignora el tope del 10 %. Si la
+      // base aun no tiene el #96 (42703), cae limpiamente al `descuento_pct` del #70.
+      const r96 = await supabase
+        .from('v_clientes')
+        .select('descuento_pct, descuento_especial_sin_tope')
+        .eq('id', clienteId)
+        .maybeSingle();
+      if (!vigente) return;
+      if (!r96.error) {
+        const fila = r96.data as { descuento_pct: number | null; descuento_especial_sin_tope: boolean | null } | null;
+        const pct = Number(fila?.descuento_pct ?? 0);
+        setDescuentoClienta(pct > 0 ? pct : null);
+        setSinTopeClienta(pct > 0 && Boolean(fila?.descuento_especial_sin_tope));
+        setEstadoDescuento('listo');
+        return;
+      }
+      if (r96.error.code !== '42703') { setEstadoDescuento('error'); return; }
       const { data, error: err } = await supabase.from('v_clientes').select('descuento_pct').eq('id', clienteId).maybeSingle();
       if (!vigente) return;
-      // 42703: la columna no existe (falta el #70). Entonces no hay
-      // descuentos en la base tampoco, y se cobra como siempre.
       if (err) { setEstadoDescuento(err.code === '42703' ? 'listo' : 'error'); return; }
       const pct = Number((data as { descuento_pct: number | null } | null)?.descuento_pct ?? 0);
       setDescuentoClienta(pct > 0 ? pct : null);
+      setSinTopeClienta(false);
       setEstadoDescuento('listo');
     })();
     return () => { vigente = false; };
@@ -626,7 +647,7 @@ export function Mostrador() {
 
   function escribirPct(l: LineaCobroConCodigo, texto: string) {
     const pct = leerPorcentaje(texto);
-    const r = pct === null ? null : precioConRebajaPct(l.precio_lista_usd, l.precio_minimo_usd, pct);
+    const r = pct === null ? null : precioConRebajaPct(l.precio_lista_usd, l.piso_efectivo_usd, pct);
     const bs = texto.trim() === '' ? l.precio_lista_bs : r && tasa ? bsDeBcv(r.usd, tasa.tasa_bcv) : null;
     setBorrador((b) => ({ pct: texto, bs: bs === null ? (b?.bs ?? '') : String(bs).replace('.', ','), ultimo: 'pct' }));
   }
@@ -658,11 +679,11 @@ export function Mostrador() {
     setEditando(null);
   }
 
-  /* La rebaja a toda la venta: cada pieza baja ese % o hasta su mínimo. */
+  /* La rebaja a toda la venta: cada pieza baja ese % o hasta su mínimo efectivo. */
   function rebajarTodo() {
     const pct = leerPorcentaje(rebajaTodo);
     if (pct === null) { setAvisoRebaja({ tono: 'error', texto: 'Escribe solo el porcentaje, por ejemplo 10 o 7,5.' }); return; }
-    const tocan = carrito.totales.lineas.filter((l) => !l.en_tramo && l.cubiertas === 0 && l.precio_minimo_usd < l.precio_lista_usd).length;
+    const tocan = carrito.totales.lineas.filter((l) => (!l.en_tramo || l.editable_cliente) && l.cubiertas === 0 && l.piso_efectivo_usd < l.precio_lista_usd).length;
     const enMinimo = carrito.rebajarTodoPct(pct);
     setAvisoRebaja({
       tono: 'exito',
@@ -755,10 +776,9 @@ export function Mostrador() {
           </Aviso>
         ) : null}
 
-        {/* La rebaja a toda la venta, en %. Solo a las piezas que la admiten
-            y no llevan tramo, código ni descuento de clienta (ahí su precio a
-            mano no cuenta). Cada una baja ese % o hasta su mínimo. */}
-        {tasa && t.lineas.some((l) => !l.en_tramo && l.cubiertas === 0 && l.precio_minimo_usd < l.precio_lista_usd) ? (
+        {/* La rebaja a toda la venta, en %. Con cliente especial (#96) permite
+            ajustar hasta su descuento asignado, ignorando el tope del 10 %. */}
+        {tasa && t.lineas.some((l) => (!l.en_tramo || l.editable_cliente) && l.cubiertas === 0 && l.piso_efectivo_usd < l.precio_lista_usd) ? (
           <div className="rebaja-todo">
             <Campo etiqueta="Rebaja a toda la venta · %" htmlFor="rebaja-todo">
               <div className="rebaja-todo__fila">
@@ -798,8 +818,9 @@ export function Mostrador() {
             const foto = urlPublicaFoto(l.foto_thumb_path);
             const clave = claveDe(l);
             const nombre = nombreConVariante(l.nombre, l.variante);
-            const admite = l.precio_minimo_bs < l.precio_lista_bs;
+            const admite = l.piso_efectivo_bs < l.precio_lista_bs;
             const rebajada = l.precio_final_bs < l.precio_lista_bs;
+            const bloqueadaPorTramo = l.en_tramo && !l.editable_cliente;
             return (
               <div className="linea-cobro" key={clave}>
                 {foto
@@ -807,8 +828,8 @@ export function Mostrador() {
                   : <span className="linea-cobro__foto" />}
                 <div>
                   <div className="linea-cobro__nombre">{nombre}</div>
-                  {editando === clave && borrador && !l.en_tramo ? (() => {
-                    const maximo = rebajaMaximaPct(l.precio_lista_bs, l.precio_minimo_bs);
+                  {editando === clave && borrador && !bloqueadaPorTramo ? (() => {
+                    const maximo = rebajaMaximaPct(l.precio_lista_bs, l.piso_efectivo_bs);
                     const pctEscrito = leerPorcentaje(borrador.pct);
                     const pasa = borrador.ultimo === 'pct' && pctEscrito !== null && pctEscrito > maximo;
                     const teclas = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -849,8 +870,8 @@ export function Mostrador() {
                         </div>
                         <span className="rebaja__piso" id={`piso-${clave}`} aria-live="polite">
                           {pasa
-                            ? `Esta pieza admite hasta ${maximo} %: queda en su mínimo, ${formatearBs(l.precio_minimo_bs)}.`
-                            : `Hasta ${maximo} % menos, mínimo ${formatearBs(l.precio_minimo_bs)}. Rebaja vacía: vuelve a la etiqueta.`}
+                            ? `Para esta venta admite hasta ${maximo} %: queda en su mínimo, ${formatearBs(l.piso_efectivo_bs)}.`
+                            : `Hasta ${maximo} % menos, mínimo ${formatearBs(l.piso_efectivo_bs)}. Rebaja vacía: vuelve al precio asignado.`}
                         </span>
                         <div className="rebaja__botones">
                           <button type="button" className="boton boton--secundario" onClick={cancelarRebaja}>Cancelar</button>
@@ -868,7 +889,7 @@ export function Mostrador() {
                           : `con el código ${l.codigo ?? ''}`}
                       </span>
                     </div>
-                  ) : l.en_tramo ? (
+                  ) : bloqueadaPorTramo ? (
                     <div className="linea-cobro__precio linea-cobro__precio--fijo">
                       <span>{formatearBs(l.precio_final_bs)} c/u</span>
                       {rebajada ? <s>{formatearBs(l.precio_lista_bs)}</s> : null}
@@ -886,14 +907,13 @@ export function Mostrador() {
                     >
                       <span>{formatearBs(l.precio_final_bs)} c/u</span>
                       {rebajada ? <s>{formatearBs(l.precio_lista_bs)}</s> : null}
-                      {/* Cuanto puede rebajar ESTA pieza. Puede ser menos que
-                          el maximo de la tienda: en las de margen fino, el
-                          minimo lo pone el margen. */}
                       <span className="rebaja__pista">
                         {rebajada
-                          ? `rebajaste ${porcentajeRebajado(l.precio_lista_bs, l.precio_final_bs)} %`
-                            + (l.precio_final_bs <= l.precio_minimo_bs ? ', su mínimo' : '') + ' · cambiar'
-                          : `puedes rebajar hasta ${rebajaMaximaPct(l.precio_lista_bs, l.precio_minimo_bs)} %`}
+                          ? (l.editable_cliente && l.precio_manual_usd === null
+                              ? `descuento especial ${porcentajeRebajado(l.precio_lista_bs, l.precio_final_bs)} % · cambiar`
+                              : `rebajaste ${porcentajeRebajado(l.precio_lista_bs, l.precio_final_bs)} %`
+                                + (l.precio_final_bs <= l.piso_efectivo_bs ? ', su mínimo' : '') + ' · cambiar')
+                          : `puedes rebajar hasta ${rebajaMaximaPct(l.precio_lista_bs, l.piso_efectivo_bs)} %`}
                       </span>
                     </button>
                   ) : (
@@ -1033,9 +1053,10 @@ export function Mostrador() {
             <p className="campo__pista">Mirando si tiene descuento…</p>
           ) : null}
           {t.descuentoClienta !== null ? (
-            <Aviso tono="exito" titulo={`Clienta con ${formatearDescuento(t.descuentoClienta)} de descuento`}>
-              Ya está en el precio de cada pieza. Con el descuento por cantidad o un código manda el
-              mayor: no se suman. Lo rebajado a mano no cuenta.
+            <Aviso tono="exito" titulo={`Clienta con ${formatearDescuento(t.descuentoClienta)} de descuento${sinTopeClienta ? ' especial' : ''}`}>
+              {sinTopeClienta
+                ? 'Se aplica su descuento asignado sobre el total real, ignorando el tope del 10 %. También puedes ajustar cada pieza hasta ese descuento.'
+                : 'Ya está en el precio de cada pieza. Con el descuento por cantidad o un código manda el mayor: no se suman. Lo rebajado a mano no cuenta.'}
             </Aviso>
           ) : null}
         </div>

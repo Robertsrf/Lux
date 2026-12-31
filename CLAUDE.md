@@ -487,7 +487,7 @@ conserva su `search_path` o califica esas llamadas con `lux_interno`.
 | `v_catalogo_base` | Las fórmulas que usan las vistas de venta, administración, disponibilidad pública y próximos modelos | acceso por sus vistas |
 | `v_proximamente` | Lo nuevo de un lote en camino: foto, nombre, precio. Sin cantidad, ubicación ni pisos. La leen el catálogo en línea, el PDF y la vitrina | cualquiera, sin sesión |
 | `v_por_llegar` | Lo que viene en cada lote, línea por línea: nueva o reposición (y cuántas hay ya), a dónde va, cuántas se esperan y cuántas llegaron | solo admin |
-| `v_clientes` | El maestro de clientes con su resumen de compras, su descuento fijo (`descuento_pct`), qué revendedor ES esa clienta (`es_revendedor`; `revendedor` es de quién es clienta) y su crédito (`credito_dias`, `credito_tope_usd`) | vendedora y admin |
+| `v_clientes` | El maestro de clientes con su resumen de compras, su descuento fijo (`descuento_pct`), qué revendedor ES esa clienta (`es_revendedor`; `revendedor` es de quién es clienta), su crédito (`credito_dias`, `credito_tope_usd`) y al final (#96) `descuento_especial_sin_tope` (con él el Mostrador ignora el tope del 10 % y cobra/ajusta hasta su `descuento_pct` asignado) | vendedora y admin |
 | `v_cliente_compras` | Qué se llevó cada clienta y cuándo, con cuántas devolvió de cada línea (las notas de crédito no salen como compra) | vendedora y admin |
 | `v_pedido_cambios` | Lo que se quitó de cada pedido: cuántas había y cuántas quedaron, el total antes y después, qué pasó con el dinero, quién y por qué | vendedora y admin |
 | `v_venta_cambios` | Lo mismo para una venta por verificar, con los totales en bolívares | vendedora y admin |
